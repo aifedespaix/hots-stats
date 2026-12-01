@@ -473,7 +473,7 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
                 :class="option.reliable ? '' : 'opacity-60'"
               >
                 <div class="flex items-start justify-between gap-2">
-                  <span class="text-xs font-medium leading-tight">{{ formatTalentName(option.talentName, selectedHeroName) }}</span>
+                  <UiTalentLabel class="text-xs font-medium leading-tight" :talent-name="option.talentName" :hero-name="selectedHeroName" :size="28" />
                   <button
                     type="button"
                     class="shrink-0 rounded-full p-1 text-muted transition-colors hover:bg-brand/15 hover:text-brand"

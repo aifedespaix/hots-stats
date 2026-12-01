@@ -289,7 +289,7 @@ const heroErrorMessage = computed(() => {
               :key="talent.talentId"
               class="flex items-center justify-between gap-2 text-sm"
             >
-              <span>{{ formatTalentName(talent.talentName, data.hero.heroName) }}</span>
+              <UiTalentLabel :talent-name="talent.talentName" :hero-name="data.hero.heroName" />
               <span class="flex shrink-0 gap-3 font-mono text-xs text-muted">
                 <span>{{ formatPercent(talent.pickRate) }} pick</span>
                 <span :class="TONE_TEXT_CLASS[winrateTone(talent.winrate)]">

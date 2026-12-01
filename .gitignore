@@ -38,3 +38,6 @@ prompts
 .claude/settings.local.json
 # superpowers brainstorming companion (local scratch)
 .superpowers/
+
+# Download cache of apps/web/scripts/sync-talents.ts
+apps/web/.talent-sync-cache/
