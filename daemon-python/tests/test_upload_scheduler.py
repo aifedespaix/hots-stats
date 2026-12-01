@@ -127,13 +127,56 @@ def test_auth_error_stops_everything_and_notifies_once():
     assert len(h.ingested) == 1
 
 
-def test_server_errors_back_off_exponentially_and_requeue_at_most_twice():
-    h = Harness(backoff_base=2.0, backoff_max=300.0, max_requeues=2)
+def test_server_errors_back_off_exponentially_up_to_the_cap():
+    h = Harness(backoff_base=2.0, backoff_max=30.0)
     h.outcomes[_p("flaky")] = IngestOutcome("error", "502", error_kind="server")
     h.scheduler.enqueue_new(_p("flaky"), None)
+    for _ in range(6):
+        assert h.scheduler.step() is True
+    assert h.waits == [2.0, 4.0, 8.0, 16.0, 30.0, 30.0]
+
+
+def test_a_file_is_never_dropped_while_the_api_is_down():
+    """Regression: after `max_requeues=2` server errors a file used to leave the in-memory
+    queue, so an hour-long API outage meant those replays only synced at the next restart."""
+    h = Harness(backoff_base=2.0, backoff_max=300.0)
+    down = IngestOutcome("error", "Failed to reach the ingestion API", error_kind="server")
+    h.outcomes[_p("new")] = down
+    h.outcomes[_p("old")] = down
+    h.scheduler.enqueue_new(_p("new"), None)
+    h.scheduler.enqueue_backlog([(_p("old"), None)])
+    for _ in range(40):  # ~3h of outage at the 300 s cap
+        h.scheduler.step()
+    assert h.scheduler.snapshot().live == {str(_p("new")): "pending", str(_p("old")): "pending"}
+    # Each failed attempt was followed by a backoff wait: no busy loop while the API is down.
+    assert len(h.waits) == len(h.ingested) >= 40
+    assert max(h.waits) == 300.0
+    # The API comes back: both files go through, and the queue empties.
+    h.outcomes.clear()
     h.drain()
-    assert len(h.ingested) == 3  # first try + 2 re-queues
-    assert h.waits == [2.0, 4.0, 8.0]
+    assert h.scheduler.snapshot().live == {}
+    assert h.ingested[-2:] in ([_p("new"), _p("old")], [_p("old"), _p("new")])
+
+
+def test_a_failing_file_goes_to_the_back_of_its_queue():
+    h = Harness(backoff_base=1.0)
+    h.outcomes[_p("a")] = IngestOutcome("error", "503", error_kind="server")
+    h.scheduler.enqueue_new(_p("a"), None)
+    h.scheduler.enqueue_new(_p("b"), None)
+    h.scheduler.step()  # a fails -> requeued behind b
+    h.outcomes.clear()
+    h.drain()
+    assert [p.stem.split(".")[0] for p in h.ingested] == ["a", "b", "a"]
+
+
+def test_a_requeued_file_shows_as_pending_during_the_backoff():
+    seen_during_wait: list[dict[str, str]] = []
+    h = Harness()
+    h.scheduler._wait = lambda _s: seen_during_wait.append(h.scheduler.snapshot().live)
+    h.outcomes[_p("a")] = IngestOutcome("error", "503", error_kind="server")
+    h.scheduler.enqueue_new(_p("a"), None)
+    h.scheduler.step()
+    assert seen_during_wait == [{str(_p("a")): "pending"}]
 
 
 def test_a_success_resets_the_backoff():

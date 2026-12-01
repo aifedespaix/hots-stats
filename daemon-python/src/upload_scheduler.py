@@ -10,8 +10,11 @@ one worker thread, one HTTP session (the one inside `ApiClient`), two queues.
   turned on "Synchroniser pendant le jeu"), while the player paused it, or while the
   `backlog_gate` says no (daemon's `heroprotocol` too old, see dependency_guard.py).
 - an auth failure stops *everything* (every later request would fail the same way, and
-  `ingest_file` would mark each file as an error); a network/5xx failure backs off
-  exponentially and re-queues the file at most `max_requeues` times.
+  `ingest_file` would mark each file as an error); a network/5xx failure (API down, the Pi
+  unreachable for an hour...) backs off exponentially -- capped at `backoff_max`, waited on the
+  worker thread so a dead API never turns into a busy loop -- and puts the file back at the end
+  of its queue. It is never dropped: it stays queued (shown as "pending") until the API answers
+  again, and the first success resets the backoff.
 
 `step()` does one unit of work and is what the tests drive; the thread just loops over it.
 """
@@ -68,7 +71,6 @@ class UploadScheduler:
         poll_seconds: float = 1.0,
         backoff_base: float = 2.0,
         backoff_max: float = 300.0,
-        max_requeues: int = 2,
     ) -> None:
         self._ingest = ingest
         self._stop = stop_event
@@ -83,7 +85,6 @@ class UploadScheduler:
         self._poll = poll_seconds
         self._backoff_base = backoff_base
         self._backoff_max = backoff_max
-        self._max_requeues = max_requeues
         self._cond = threading.Condition()
         self._new: deque[_Item] = deque()
         self._backlog: deque[_Item] = deque()
@@ -191,7 +192,6 @@ class UploadScheduler:
             logger.exception("Unexpected failure ingesting %s", item.path)
             outcome = IngestOutcome("error", f"{type(err).__name__}: {err}")
 
-        requeue = False
         if outcome.error_kind == "auth":
             with self._cond:
                 self._auth_blocked = True
@@ -201,22 +201,30 @@ class UploadScheduler:
                 self._on_auth_blocked()
             return
         if outcome.error_kind == "server":
-            delay = min(self._backoff_max, self._backoff_base * (2 ** self._consecutive_server_errors))
+            # Re-queued *before* waiting, so the UI shows it as pending during the backoff (and
+            # a stop during the wait leaves nothing in a stale "uploading" state).
+            exponent = min(self._consecutive_server_errors, 32)  # no float overflow on long outages
+            delay = min(self._backoff_max, self._backoff_base * (2**exponent))
             self._consecutive_server_errors += 1
-            self._wait(delay)
-            requeue = item.attempts < self._max_requeues
-        else:
-            self._consecutive_server_errors = 0
-
-        with self._cond:
-            if requeue:
+            with self._cond:
                 item.attempts += 1
                 (self._backlog if item.backlog else self._new).append(item)
                 self._live[str(item.path)] = "pending"
-            else:
-                self._live.pop(str(item.path), None)
+            if item.attempts == 1 or delay >= self._backoff_max:
+                logger.warning(
+                    "Upload of %s failed (%s); keeping it queued, next attempt in %.0fs",
+                    item.path,
+                    outcome.detail,
+                    delay,
+                )
+            self._wait(delay)
+            return
+
+        self._consecutive_server_errors = 0
+        with self._cond:
+            self._live.pop(str(item.path), None)
         # A cheap skip ("already synced", "parse retry budget exhausted") costs no network or
         # CPU, so pacing it only slows the drain down for nothing.
         cheap_skip = outcome.status == "skipped" and outcome.skip_reason is None
-        if item.backlog and not requeue and not cheap_skip:
+        if item.backlog and not cheap_skip:
             self._wait(self._backlog_pause)
