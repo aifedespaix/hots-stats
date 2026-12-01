@@ -8,10 +8,21 @@ system tray icon with the sync running quietly in the background.
 ## Setup
 
 ```
-python -m venv .venv
+python -m venv .venv            # Python 3.11 (what CI and the release build use)
 .venv\Scripts\activate
 pip install -e ".[dev]"
 ```
+
+Dependencies are pinned in `requirements/` (generated from `pyproject.toml`
+by `scripts/lock-deps.sh`, which needs [uv](https://docs.astral.sh/uv/)):
+`windows-build.txt` is exactly what the release build compiles into the
+`.exe`, `ci.txt` what CI's pytest job runs against. Both install with
+`pip install -r requirements/<lock>.txt && pip install --no-deps -e .`.
+After changing a dependency in `pyproject.toml`, re-run
+`scripts/lock-deps.sh` (`--upgrade` to move every pin) and commit the locks
+— `tests/test_dependency_locks.py` fails if they're out of sync. The
+Velopack CLI (`vpk`) is pinned in `build-daemon.yml` (`VPK_VERSION`) to the
+same release as the `velopack` SDK pin; bump them together.
 
 End users don't need any of that: the GitHub Release carries
 `hots-analytics-daemon-Setup.exe` (built by
@@ -99,8 +110,8 @@ tooltips — **Debug** (a read-only report of every replay currently in an
 error state: file path, whether the source file still exists, the error and
 its full traceback, with a **Copier** button for bug reports), **Dossier de
 données** (opens `%APPDATA%\hots-analytics\` in Explorer: `config.json`,
-`sync_state.db`, `update.log`, the crop config, and the live-draft debug
-folder) and **Ouvrir le site** — plus **« Réduire »** (closes the window) and
+`sync_state.db`, `daemon.log`, `update.log`, the crop config, and the
+live-draft debug folder) and **Ouvrir le site** — plus **« Réduire »** (closes the window) and
 **« Fermer »** (stops the whole daemon).
 
 The live-draft hotkey field doesn't take typed text: click **Modifier…**
@@ -345,7 +356,7 @@ ephemeral per-run extraction folder that is deleted the moment the process
 exits.
 
 **Your data is not inside the install directory.** `config.json`,
-`sync_state.db`, `update.log` and the live-draft folder all live under
+`sync_state.db`, `daemon.log`, `update.log` and the live-draft folder all live under
 `%APPDATA%\hots-analytics\`, which Velopack never touches — so an update
 replacing `current\` cannot lose settings, sync state or logs.
 
@@ -471,11 +482,37 @@ installed `heroprotocol` package. See `assets/generate_protocol_manifest.py`
 for why `parser.py` needs this instead of calling `heroprotocol.versions`
 directly, and regenerate it after bumping the `heroprotocol` dependency.
 
+## Logs
+
+The exe is built with `--windows-console-mode=attach`, so launched from the
+tray or at Windows startup it has no console. Every log record (INFO+) also
+goes to `%APPDATA%\hots-analytics\daemon.log` (rotating, 5 × 2 MB:
+`daemon.log`, `daemon.log.1`…`.4`; see `src/logging_setup.py`), including
+uncaught exceptions on any thread. `--resync` writes to `resync.log` in the
+same folder instead, since it can run while the tray daemon holds
+`daemon.log`. The settings window's **Dossier de données** button opens that
+folder.
+
 ## Tests
 
 ```
 pytest
 ```
+
+`tests/test_parser_golden.py` parses real replays from
+`tests/fixtures/replays/` (a standard map, Braxis Holdout, an ARAM, and a
+sandbox game with AI players that must be skipped) and compares the key
+fields against the committed `*.snapshot.json`; one full payload
+(`*.payload.json`) is also validated against the API's Zod
+`replayPayloadSchema` by `packages/shared-types/src/replay-payload.fixtures.test.ts`.
+After an intended parser change, regenerate and review the diff:
+
+```
+python -m tests.golden_replays        # or: pytest tests/test_parser_golden.py --update-golden
+```
+
+(and decide whether it needs a `PARSER_VERSION` / `MIN_PARSER_VERSION` bump,
+see the repo's CLAUDE.md).
 
 Note: `gui.py` and `tray.py` need a display (tkinter/pystray) and aren't
 exercised by the test suite, which runs headless in CI — their pure-logic

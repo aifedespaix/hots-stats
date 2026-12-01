@@ -58,6 +58,8 @@ pip install -e ".[dev]"
 pytest -q                                           # full suite
 pytest tests/test_parser.py -q                      # single file
 pytest tests/test_parser.py::test_name -q           # single test
+python -m tests.golden_replays                      # regenerate parser golden snapshots (tests/fixtures/replays/)
+scripts/lock-deps.sh                                # re-pin requirements/*.txt after editing pyproject deps (needs uv)
 
 python -m src.main                                  # tray app: settings window, then background sync
 python -m src.main --resync [path]                  # headless: upload every replay on disk, then exit

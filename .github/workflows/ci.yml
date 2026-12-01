@@ -90,8 +90,12 @@ jobs:
         with:
           python-version: "3.11"
 
+      # Same pinned set as the release build, Linux flavour (requirements/ci.txt, regenerated
+      # with scripts/lock-deps.sh) -- a dependency release can't turn CI red or green by itself.
       - name: Install daemon + dev dependencies
-        run: pip install -e ".[dev]"
+        run: |
+          pip install -r requirements/ci.txt
+          pip install --no-deps -e .
 
       - name: Run tests
         run: pytest -q

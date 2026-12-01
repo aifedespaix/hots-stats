@@ -56,6 +56,9 @@ env:
   # match `_EXE_NAME` in daemon-python/src/updater.py, which derives the
   # stable stub path Windows autostart points at.
   ASSET_NAME: hots-analytics-daemon.exe
+  # Velopack CLI used to pack/publish releases -- must match the `velopack`
+  # Python SDK pin in daemon-python/pyproject.toml (same Velopack release).
+  VPK_VERSION: "1.2.0"
 
 jobs:
   bump_version:
@@ -128,10 +131,15 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: daemon-python/pyproject.toml
+          cache-dependency-path: daemon-python/requirements/windows-build.txt
 
+      # Exact pins from the lock (regenerate with scripts/lock-deps.sh), then the daemon itself
+      # with --no-deps so pip can't resolve anything newer than what the lock says: two builds
+      # of the same commit ship the same dependency versions.
       - name: Install daemon + build dependencies
-        run: pip install -e ".[build]"
+        run: |
+          pip install -r requirements/windows-build.txt
+          pip install --no-deps -e .
 
       - name: Resolve binary version
         id: version
@@ -158,9 +166,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~\AppData\Local\Nuitka\Nuitka\Cache
-          key: nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/pyproject.toml') }}-${{ github.sha }}
+          key: nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/requirements/windows-build.txt') }}-${{ github.sha }}
           restore-keys: |
-            nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/pyproject.toml') }}-
+            nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/requirements/windows-build.txt') }}-
             nuitka-${{ runner.os }}-
 
       # The binary version (this tag / dev build) and PARSER_VERSION (in
@@ -290,13 +298,11 @@ jobs:
       # ever drops the preinstalled SDK, add that step back here.
       - name: Install vpk
         if: needs.bump_version.outputs.tag != '' || startsWith(github.ref, 'refs/tags/v')
-        # TODO: pin exact vpk version -- see commit message. Run
-        # `dotnet tool install -g vpk` locally (no --version) once, note the
-        # version it installs, and pin that exact value here with
-        # `--version <PIN_EXACT_VERSION>`, matching this repo's existing
-        # "pin exact versions" convention (see this file's Nuitka --mingw64
-        # rationale above).
-        run: dotnet tool install -g vpk
+        # Pinned to the same Velopack release as the Python SDK the daemon
+        # ships (`velopack==1.2.0` in pyproject.toml): the packages `vpk`
+        # builds are read back by that SDK's UpdateManager. Bump both
+        # together (VPK_VERSION above, shared with `pack-check`).
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
 
       # `vpk pack` packages the *entire* contents of --packDir, recursively.
       # Nuitka's `--output-dir=dist` leaves its build intermediates
@@ -366,18 +372,23 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: daemon-python/pyproject.toml
+          cache-dependency-path: daemon-python/requirements/windows-build.txt
 
+      # Exact pins from the lock (regenerate with scripts/lock-deps.sh), then the daemon itself
+      # with --no-deps so pip can't resolve anything newer than what the lock says: two builds
+      # of the same commit ship the same dependency versions.
       - name: Install daemon + build dependencies
-        run: pip install -e ".[build]"
+        run: |
+          pip install -r requirements/windows-build.txt
+          pip install --no-deps -e .
 
       - name: Cache Nuitka compilation cache
         uses: actions/cache@v4
         with:
           path: ~\AppData\Local\Nuitka\Nuitka\Cache
-          key: nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/pyproject.toml') }}-${{ github.sha }}
+          key: nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/requirements/windows-build.txt') }}-${{ github.sha }}
           restore-keys: |
-            nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/pyproject.toml') }}-
+            nuitka-${{ runner.os }}-${{ hashFiles('daemon-python/requirements/windows-build.txt') }}-
             nuitka-${{ runner.os }}-
 
       - name: Build with Nuitka
@@ -403,9 +414,7 @@ jobs:
           run.py
 
       - name: Install vpk
-        # Same unpinned-version TODO as `build-windows`'s copy of this step;
-        # pin both together.
-        run: dotnet tool install -g vpk
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
 
       - name: Stage the packaged app
         shell: bash
