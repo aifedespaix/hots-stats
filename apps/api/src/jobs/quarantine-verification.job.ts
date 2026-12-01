@@ -9,15 +9,15 @@ const _SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
  * `POST /_internal/quarantine/:buildId/verify`) does by hand, just on a
  * schedule instead of waiting for someone to notice a build piling up. Most
  * Heroes of the Storm patches don't change the replay JSON structure at all,
- * so this is expected to silently drain the common case; a build that fails
- * validation stays quarantined (rows marked `failed`, visible via
- * `GET /_internal/quarantine/:buildId`) for a hand-written adapter, which
+ * so this is expected to silently drain the common case; replays that fail
+ * validation stay quarantined (rows marked `failed`, retried each sweep,
+ * visible via `GET /_internal/quarantine/:buildId`) for a hand-written adapter, which
  * still needs a person (or Claude) to write -- this sweep only automates the
  * "is it actually different" check, not adapter authorship.
  */
 async function runQuarantineVerificationSweep(): Promise<void> {
   const overview = await getQuarantineOverview();
-  const pending = overview.filter((build) => build.pendingCount > 0);
+  const pending = overview.filter((build) => build.pendingCount > 0 || build.failedCount > 0);
   if (pending.length === 0) return;
 
   console.log(`[quarantine-verification] checking ${pending.length} build(s) with pending replays...`);
@@ -25,16 +25,12 @@ async function runQuarantineVerificationSweep(): Promise<void> {
     try {
       const result = await verifyQuarantinedBuild(build.baseBuild);
       if (result === null) continue;
-      if (result.compatible) {
-        console.log(
-          `[quarantine-verification] build ${result.baseBuild}: compatible, drained ${result.insertedCount}/${result.testedCount} replay(s).`,
-        );
-      } else {
-        console.warn(
-          `[quarantine-verification] build ${result.baseBuild}: NOT compatible with DefaultAdapter ` +
-            `(${result.failures.length}/${result.testedCount} failed validation) -- needs a custom adapter, see registry.ts.`,
-        );
-      }
+      const log = result.failures.length > 0 ? console.warn : console.log;
+      log(
+        `[quarantine-verification] build ${result.baseBuild}: drained ${result.insertedCount}/${result.testedCount} replay(s), ` +
+          `${result.failures.length} still failing` +
+          (result.insertedCount === 0 && result.failures.length > 0 ? " -- likely needs a custom adapter, see registry.ts." : "."),
+      );
     } catch (err) {
       // One build's DB hiccup shouldn't cancel the rest of the sweep, and
       // must never take down the API process it's running alongside.

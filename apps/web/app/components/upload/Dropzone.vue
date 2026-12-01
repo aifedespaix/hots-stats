@@ -74,7 +74,7 @@ const STATUS_META: Record<UploadItemStatus, { icon: string; class: string; iconC
   uploading: { icon: "i-heroicons-arrow-path", class: "text-brand", iconClass: "animate-spin", label: "Envoi" },
   uploaded: { icon: "i-heroicons-check-circle", class: "text-success", label: "Envoyée" },
   skipped: { icon: "i-heroicons-check-circle", class: "text-muted", label: "Déjà envoyée" },
-  quarantined: { icon: "i-heroicons-shield-exclamation", class: "text-accent", label: "Vérification en cours" },
+  quarantined: { icon: "i-heroicons-shield-exclamation", class: "text-accent", label: "En attente (format de replay à vérifier)" },
   error: { icon: "i-heroicons-x-circle", class: "text-danger", label: "Échec" },
 };
 </script>

@@ -1,15 +1,14 @@
 import { DefaultAdapter, ReplayValidationError, resolveAdapter } from "../adapters";
-import type { ReplayAdapter } from "../adapters";
-import { linkSelfBattletag } from "./player-accounts.service";
-import { checkReplayPlausibility } from "../lib/replay-plausibility";
-import { quarantineRawReplay } from "./quarantine.service";
-import type { UpsertResult } from "./replay-upsert.service";
-import { upsertReplay } from "./replay-upsert.service";
+import type { ParsedReplayData, ReplayAdapter } from "../adapters";
+import { drainQuarantinedBuildInBackground } from "./build-verification.service";
+import { markBuildVerified, quarantineRawReplay } from "./quarantine.service";
+import type { ProcessParsedReplayResult } from "./replay-process.service";
+import { processParsedReplay } from "./replay-process.service";
 
 export type IngestReplayResult =
   | { status: "invalid"; detail: unknown }
   | { status: "quarantined"; baseBuild: number }
-  | ({ status: "processed" } & UpsertResult);
+  | ProcessParsedReplayResult;
 
 /** `m_baseBuild` is Blizzard's own replay header field name -- kept as-is at the top level of the payload rather than camelCased, so adapters can read it the same way regardless of what else changed in a given build's structure. */
 function extractBaseBuild(body: Record<string, unknown>): number | null {
@@ -38,21 +37,48 @@ export async function ingestReplayPayload(
   }
 
   // No `m_baseBuild` at all: a daemon version predating this feature --
-  // always the default (and, until now, only) structure. A build number
-  // *is* present goes through adapter resolution/quarantine below.
-  let adapter: ReplayAdapter;
+  // always the default (and, until now, only) structure.
   if (baseBuild === null) {
-    adapter = DefaultAdapter;
-  } else {
-    const resolved = await resolveAdapter(baseBuild);
-    if (!resolved) {
-      await quarantineRawReplay({ baseBuild, rawPayload: record, uploadedByUserId: userId });
-      return { status: "quarantined", baseBuild };
-    }
-    adapter = resolved;
+    return parseAndProcess(DefaultAdapter, record, userId);
   }
 
-  let parsed: ReturnType<ReplayAdapter["parse"]>;
+  const resolved = await resolveAdapter(baseBuild);
+  if (resolved) {
+    return parseAndProcess(resolved, record, userId);
+  }
+
+  // Unknown build. Most HotS patches don't touch the replay JSON shape, so
+  // try `DefaultAdapter` right away -- the exact same check `check-build` /
+  // the daily quarantine sweep would run later -- instead of parking the
+  // replay for up to a day behind a "Vérification en cours" the uploader
+  // can't do anything about. Only a payload that genuinely fails schema
+  // validation is quarantined for a hand-written adapter.
+  let parsed: ParsedReplayData;
+  try {
+    parsed = DefaultAdapter.parse(record);
+  } catch (err) {
+    if (!(err instanceof ReplayValidationError)) throw err;
+    await quarantineRawReplay({ baseBuild, rawPayload: record, uploadedByUserId: userId });
+    return { status: "quarantined", baseBuild };
+  }
+
+  const result = await processParsedReplay(parsed, record, userId);
+  if (result.status === "processed") {
+    // A real replay of this build went all the way through: mark the build
+    // verified (so the next ones skip this fallback) and drain whatever was
+    // already waiting in quarantine for it.
+    await markBuildVerified(baseBuild, "auto-ingest");
+    drainQuarantinedBuildInBackground(baseBuild);
+  }
+  return result;
+}
+
+async function parseAndProcess(
+  adapter: ReplayAdapter,
+  record: Record<string, unknown>,
+  userId: string,
+): Promise<IngestReplayResult> {
+  let parsed: ParsedReplayData;
   try {
     parsed = adapter.parse(record);
   } catch (err) {
@@ -61,29 +87,5 @@ export async function ingestReplayPayload(
     }
     throw err;
   }
-
-  // Schema-valid but structurally impossible for a real match (see
-  // replay-plausibility.ts) -- caught here, before it ever reaches the DB,
-  // rather than relying solely on a `parserVersion` bump to notice after
-  // the fact.
-  const implausibilityReason = checkReplayPlausibility(parsed);
-  if (implausibilityReason !== null) {
-    return { status: "invalid", detail: implausibilityReason };
-  }
-
-  // Account auto-linking: the daemon stamps each payload with the BattleTag of
-  // the HotS account folder the replay came from (see accounts_discovery.py).
-  // Best-effort -- a linking hiccup must never fail the replay upload, and an
-  // ingest from an older daemon simply has no selfBattletag.
-  const selfBattletag = typeof record.selfBattletag === "string" ? record.selfBattletag : undefined;
-  if (selfBattletag) {
-    try {
-      await linkSelfBattletag(userId, selfBattletag, null, "daemon");
-    } catch (err) {
-      console.warn("Could not auto-link self battletag %s: %s", selfBattletag, err);
-    }
-  }
-
-  const result = await upsertReplay(parsed, userId);
-  return { status: "processed", ...result };
+  return processParsedReplay(parsed, record, userId);
 }

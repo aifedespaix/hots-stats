@@ -20,26 +20,18 @@ async function main() {
     return;
   }
 
-  console.log(
-    `Testing ${result.testedCount} quarantined replay(s) for build ${baseBuild} against DefaultAdapter...`,
-  );
+  console.log(`Tested ${result.testedCount} quarantined replay(s) for build ${baseBuild}.`);
+  console.log(`Inserted ${result.insertedCount}, failed ${result.failures.length}.`);
 
-  if (!result.compatible) {
-    console.error(
-      `\n✗ Build ${baseBuild} is NOT compatible with DefaultAdapter ` +
-        `(${result.failures.length}/${result.testedCount} replay(s) failed validation). A custom adapter is required.\n`,
-    );
-    for (const failure of result.failures) {
-      console.error(`Replay ${failure.id}:`);
-      console.error(JSON.stringify(failure.issues, null, 2));
-    }
-    process.exit(1);
+  for (const failure of result.failures) {
+    console.error(`\nReplay ${failure.id}:`);
+    console.error(JSON.stringify(failure.issues, null, 2));
   }
 
-  console.log(`\n✓ Build ${baseBuild} is compatible with DefaultAdapter. Marked as verified.`);
-  console.log(
-    `Done: ${result.insertedCount}/${result.testedCount} quarantined replay(s) inserted into the main tables.`,
-  );
+  if (result.insertedCount === 0 && result.failures.length > 0) {
+    console.error(`\n✗ No replay of build ${baseBuild} parsed with its adapter -- a custom adapter is likely required.`);
+    process.exit(1);
+  }
 }
 
 main()

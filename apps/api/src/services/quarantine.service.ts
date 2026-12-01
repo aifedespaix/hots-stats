@@ -1,5 +1,5 @@
 import { db, knownBuilds, rawReplaysQuarantine } from "@hots-stats/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 /** Inserts a raw ingestion payload for a build we don't have an adapter for yet -- see `raw_replays_quarantine`. */
 export async function quarantineRawReplay(params: {
@@ -44,12 +44,24 @@ export async function getQuarantineSamples(baseBuild: number, limit: number) {
     .limit(limit);
 }
 
-/** Every replay for a build still awaiting a working adapter, for `bun run check-build`. */
-export async function getPendingQuarantinedReplays(baseBuild: number) {
+/**
+ * Every replay for a build not yet inserted into the main tables, for
+ * `verifyQuarantinedBuild`. `failed` rows are included on purpose: a row is
+ * only `failed` because a previous attempt couldn't parse it, and retrying
+ * is what lets it recover once `DefaultAdapter` (or a custom adapter) learns
+ * its shape -- or, for rows failed by the old all-or-nothing verification,
+ * once the replays that actually broke it are no longer blocking the rest.
+ */
+export async function getUnprocessedQuarantinedReplays(baseBuild: number) {
   return db
     .select()
     .from(rawReplaysQuarantine)
-    .where(and(eq(rawReplaysQuarantine.baseBuild, baseBuild), eq(rawReplaysQuarantine.status, "pending")));
+    .where(
+      and(
+        eq(rawReplaysQuarantine.baseBuild, baseBuild),
+        inArray(rawReplaysQuarantine.status, ["pending", "failed"]),
+      ),
+    );
 }
 
 export async function markQuarantineProcessed(id: string) {
