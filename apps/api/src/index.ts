@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { startQuarantineVerificationJob } from "./jobs/quarantine-verification.job";
 import { env } from "./lib/env";
@@ -62,6 +63,15 @@ app.route("/_internal", internalRoute);
 app.route("/spatial", spatialAggregateRoute);
 app.route("/spatial", spatialRoute);
 app.route("/admin/spatial", adminSpatialRoute);
+
+// Uncaught errors become a JSON 500 (the shape every route already uses for
+// its own errors, and what the daemon's `_safe_json` logs) instead of Hono's
+// plain-text default. Details stay in the server log only.
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  console.error("Unhandled error on %s %s:", c.req.method, c.req.path, err);
+  return c.json({ error: "Internal server error" }, 500);
+});
 
 startQuarantineVerificationJob();
 

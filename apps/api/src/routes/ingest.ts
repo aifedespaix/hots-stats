@@ -1,6 +1,7 @@
 import type { User } from "@hots-stats/db";
 import { daemonErrorReportInputSchema, matchLookupInputSchema } from "@hots-stats/shared-types";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { API_VERSION, MIN_HEROPROTOCOL_VERSION, MIN_PARSER_VERSION } from "../constants";
 import { resolveScope } from "../lib/account-scope";
 import { authToken } from "../middleware/auth-token";
@@ -13,6 +14,14 @@ import { getStatsSummary } from "../services/stats.service";
 type Env = { Variables: { user: User } };
 
 /**
+ * Largest request body accepted from the daemon. The biggest real payload
+ * measured across the 62 replays in `debug/` (spatial block included) is
+ * ~250 KB, so this leaves ~20x headroom while keeping a forged multi-hundred-MB
+ * body from ever being buffered and JSON-parsed in memory on the Raspberry Pi.
+ */
+export const MAX_INGEST_BODY_BYTES = 5 * 1024 * 1024;
+
+/**
  * POST /ingest, POST /ingest/matches/lookup, GET /ingest/summary, GET /ingest/version — called by the
  * Python daemon, authenticated via Personal Access Token (Bearer), not the
  * session cookie (unlike every other route, which the web dashboard calls
@@ -20,6 +29,13 @@ type Env = { Variables: { user: User } };
  */
 export const ingestRoute = new Hono<Env>()
   .use("*", authToken)
+  .use(
+    "*",
+    bodyLimit({
+      maxSize: MAX_INGEST_BODY_BYTES,
+      onError: (c) => c.json({ error: `Payload too large (max ${MAX_INGEST_BODY_BYTES} bytes)` }, 413),
+    }),
+  )
   // Lets the daemon's settings window list the accounts linked to its token
   // (multi-account support) without needing a browser session.
   .get("/accounts", async (c) => {

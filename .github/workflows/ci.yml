@@ -13,7 +13,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.4"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -25,6 +25,53 @@ jobs:
         run: bun run build
         env:
           NUXT_PUBLIC_API_BASE: http://localhost:3001
+
+  test:
+    # Every TypeScript test suite (api, shared-types, db via `bun test`; web
+    # via vitest). The api's ingestion tests run against a real Postgres --
+    # idempotence, concurrent uploads and the overwrite guard can't be
+    # meaningfully mocked.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hots_stats_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/hots_stats_test
+      # Dummy values: apps/api/src/lib/env.ts validates these at import time,
+      # no test talks to Google or the internal routes.
+      GOOGLE_CLIENT_ID: ci
+      GOOGLE_CLIENT_SECRET: ci
+      SESSION_SECRET: ci-session-secret-at-least-32-characters-long
+      CLAUDE_INTERNAL_SECRET: ci-internal-secret-at-least-32-characters-long
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Migrate and seed the test database
+        run: |
+          bun run packages/db/src/migrate.ts
+          bun run packages/db/src/seed.ts
+
+      - name: Run tests
+        run: bun run test
 
   daemon-tests:
     # Separate from `build` (and from build-daemon.yml's Windows/Nuitka

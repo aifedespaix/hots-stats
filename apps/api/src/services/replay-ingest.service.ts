@@ -1,9 +1,20 @@
 import { DefaultAdapter, ReplayValidationError, resolveAdapter } from "../adapters";
 import type { ParsedReplayData, ReplayAdapter } from "../adapters";
 import { drainQuarantinedBuildInBackground } from "./build-verification.service";
-import { markBuildVerified, quarantineRawReplay } from "./quarantine.service";
+import { countPendingQuarantinedForUser, markBuildVerified, quarantineRawReplay } from "./quarantine.service";
 import type { ProcessParsedReplayResult } from "./replay-process.service";
 import { processParsedReplay } from "./replay-process.service";
+
+/**
+ * Max *pending* quarantined payloads kept per user. A quarantined payload is
+ * by definition one that failed schema validation, stored as raw JSON, so
+ * without a cap any token could fill the database with arbitrary JSON (each
+ * body is already capped by `MAX_INGEST_BODY_BYTES`). Above it the payload is
+ * acknowledged as quarantined but not stored: the daemon keeps it as a local
+ * `quarantine` error and re-sends it later (see daemon-python's
+ * `SyncState.rows_quarantined`), so nothing is lost.
+ */
+export const MAX_PENDING_QUARANTINE_PER_USER = 1_000;
 
 export type IngestReplayResult =
   | { status: "invalid"; detail: unknown }
@@ -58,7 +69,11 @@ export async function ingestReplayPayload(
     parsed = DefaultAdapter.parse(record);
   } catch (err) {
     if (!(err instanceof ReplayValidationError)) throw err;
-    await quarantineRawReplay({ baseBuild, rawPayload: record, uploadedByUserId: userId });
+    if ((await countPendingQuarantinedForUser(userId)) < MAX_PENDING_QUARANTINE_PER_USER) {
+      await quarantineRawReplay({ baseBuild, rawPayload: record, uploadedByUserId: userId });
+    } else {
+      console.warn("Quarantine cap reached for user %s, not storing build %d payload", userId, baseBuild);
+    }
     return { status: "quarantined", baseBuild };
   }
 

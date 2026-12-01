@@ -23,16 +23,45 @@ import {
   gridFromWireArrays,
   incrementCell,
 } from "@hots-stats/shared-types";
-import { eq, inArray, or } from "drizzle-orm";
+import { eq, inArray, or, sql } from "drizzle-orm";
+import { linkedBattletags } from "../lib/account-scope";
 import { displayNameFromSlug, ensureMapExists } from "../lib/ensure-map";
 import { computeGameFingerprint } from "../lib/game-fingerprint";
 import { isVersionGreater } from "../lib/parser-version";
 import { toDbLayer } from "../lib/spatial-layer";
 import { type SpatialGridContribution, applySpatialRollupDelta } from "./spatial-rollup.service";
 
+export type UpsertSkipReason = "stale_version" | "not_participant";
+
 export type UpsertResult =
   | { upserted: true; matchId: string }
-  | { upserted: false; reason: "stale_version"; matchId: string };
+  | { upserted: false; reason: UpsertSkipReason; matchId: string };
+
+/**
+ * Who may *overwrite* an already-stored match. Every field of a payload --
+ * `parserVersion` included -- is declared by the client, and the game
+ * fingerprint (map + roster) is computable by anyone who knows a match's
+ * roster, so without this any Personal Access Token could rewrite the stats
+ * of every player in any match just by sending `parserVersion: "99.0"`.
+ * Restricted to the account that first uploaded the match, or one whose
+ * linked BattleTags include a player of that match (i.e. someone whose own
+ * game client produced a copy of this replay). Creating a *new* match is
+ * not gated here.
+ */
+export function mayOverwriteMatch(params: {
+  uploaderUserId: string;
+  originalUploaderUserId: string | null;
+  uploaderBattletags: readonly string[];
+  rosterBattletags: readonly string[];
+}): boolean {
+  if (params.originalUploaderUserId === params.uploaderUserId) return true;
+  const roster = new Set(params.rosterBattletags);
+  return params.uploaderBattletags.some((battletag) => roster.has(battletag));
+}
+
+/** Advisory-lock namespaces (first key of `pg_advisory_xact_lock(int4, int4)`). */
+const LOCK_NAMESPACE_FINGERPRINT = 41_001;
+const LOCK_NAMESPACE_REPLAY_HASH = 41_002;
 
 /**
  * True if a same-or-older-`parserVersion` re-upload should still be let
@@ -168,30 +197,9 @@ export async function upsertReplay(payload: ReplayPayload, uploadedByUserId: str
     }
   }
 
-  // `replayHash` alone doesn't catch a duplicate: it's a hash of the raw
-  // replay file's bytes, and each participant's game client writes its own
-  // (non-byte-identical) copy of the same game's replay. `gameFingerprint`
-  // is the actual game identity, stable across who uploaded it -- matched
-  // in addition to `replayHash` so a resync of the exact same file (whose
-  // recomputed fingerprint could in principle drift after a parser fix)
-  // still finds its existing row too. See lib/game-fingerprint.ts.
+  // Existing-match lookup happens inside the transaction below, under a lock.
   const gameFingerprint = computeGameFingerprint(payload);
-  const [existing] = await db
-    .select({
-      id: matches.id,
-      parserVersion: matches.parserVersion,
-      mapId: matches.mapId,
-      spatialCalibratedAt: matches.spatialCalibratedAt,
-    })
-    .from(matches)
-    .where(or(eq(matches.replayHash, payload.replayHash), eq(matches.gameFingerprint, gameFingerprint)))
-    .limit(1);
-
-  if (existing && !isVersionGreater(payload.parserVersion, existing.parserVersion)) {
-    if (!needsSpatialRefresh(existing.spatialCalibratedAt, payload.spatial)) {
-      return { upserted: false, reason: "stale_version", matchId: existing.id };
-    }
-  }
+  const uploaderBattletags = await linkedBattletags(uploadedByUserId);
 
   // Grouped by battletag up front so the per-player loop below can look each
   // player's slice up in O(1) instead of re-filtering the whole match's
@@ -226,7 +234,57 @@ export async function upsertReplay(payload: ReplayPayload, uploadedByUserId: str
   // doesn't send it yet) and for a match with no objective event.
   const objectiveEvents: MatchObjectiveEvent[] = payload.timeline?.objectives ?? [];
 
-  return db.transaction(async (tx) => {
+  return db.transaction(async (tx): Promise<UpsertResult> => {
+    // Serializes concurrent uploads of the same game -- the common case is a
+    // whole premade whose daemons all upload the instant the match ends.
+    // Without it, both requests saw "no existing row" and the second INSERT
+    // hit the game_fingerprint unique index as a 500. Taken in a fixed order
+    // (fingerprint, then file hash) so two transactions can't deadlock; held
+    // until commit/rollback.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(${LOCK_NAMESPACE_FINGERPRINT}, hashtext(${gameFingerprint}))`,
+    );
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(${LOCK_NAMESPACE_REPLAY_HASH}, hashtext(${payload.replayHash}))`,
+    );
+
+    // `replayHash` alone doesn't catch a duplicate: it's a hash of the raw
+    // replay file's bytes, and each participant's game client writes its own
+    // (non-byte-identical) copy of the same game's replay. `gameFingerprint`
+    // is the actual game identity, stable across who uploaded it -- matched
+    // in addition to `replayHash` so a resync of the exact same file (whose
+    // recomputed fingerprint could in principle drift after a parser fix)
+    // still finds its existing row too. See lib/game-fingerprint.ts.
+    const [existing] = await tx
+      .select({
+        id: matches.id,
+        parserVersion: matches.parserVersion,
+        mapId: matches.mapId,
+        spatialCalibratedAt: matches.spatialCalibratedAt,
+        uploadedByUserId: matches.uploadedByUserId,
+      })
+      .from(matches)
+      .where(or(eq(matches.replayHash, payload.replayHash), eq(matches.gameFingerprint, gameFingerprint)))
+      .limit(1);
+
+    if (existing && !isVersionGreater(payload.parserVersion, existing.parserVersion)) {
+      if (!needsSpatialRefresh(existing.spatialCalibratedAt, payload.spatial)) {
+        return { upserted: false, reason: "stale_version", matchId: existing.id };
+      }
+    }
+
+    if (
+      existing &&
+      !mayOverwriteMatch({
+        uploaderUserId: uploadedByUserId,
+        originalUploaderUserId: existing.uploadedByUserId,
+        uploaderBattletags,
+        rosterBattletags: battletags,
+      })
+    ) {
+      return { upserted: false, reason: "not_participant", matchId: existing.id };
+    }
+
     let matchId: string;
 
     if (existing) {

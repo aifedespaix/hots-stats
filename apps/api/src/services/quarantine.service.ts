@@ -14,6 +14,15 @@ export async function quarantineRawReplay(params: {
   });
 }
 
+/** Pending quarantined payloads uploaded by one user -- see `MAX_PENDING_QUARANTINE_PER_USER`. */
+export async function countPendingQuarantinedForUser(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(rawReplaysQuarantine)
+    .where(and(eq(rawReplaysQuarantine.uploadedByUserId, userId), eq(rawReplaysQuarantine.status, "pending")));
+  return row?.count ?? 0;
+}
+
 /**
  * One row per `baseBuild` currently holding quarantined replays, for
  * `GET /_internal/quarantine` -- the discovery step before
