@@ -271,7 +271,7 @@ const teamImpactChartOptions = computed(() => ({
               {{ formatPercent(bucket.winrate) }} · {{ bucket.gamesPlayed }} partie{{ bucket.gamesPlayed > 1 ? "s" : "" }}
             </span>
           </div>
-          <UiWinrateBar :winrate="bucket.winrate" />
+          <UiWinrateBar :winrate="bucket.winrate" :games="bucket.gamesPlayed" />
         </li>
       </ol>
     </div>

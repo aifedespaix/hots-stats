@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PROGRESSION_MIN_MATCHES, type HeroStatsScope } from "@hots-stats/shared-types";
+import { PROGRESSION_MIN_MATCHES, type GameFlowResponse, type HeroStatsScope } from "@hots-stats/shared-types";
 import type { PillTabOption } from "~/components/ui/PillTabs.vue";
 import { useProgression } from "~/composables/useProgression";
 
@@ -60,6 +60,11 @@ const query = computed<Record<string, unknown>>(() => {
 });
 
 const { trend, patterns, drivers, context } = useProgression(query, scope);
+
+// Personal-only like the rest of the hub; follows the period and the header
+// mode filter (useApiFetch adds `mode`/`accounts`).
+const gameFlowQuery = computed<Record<string, unknown>>(() => (from.value ? { from: from.value } : {}));
+const gameFlow = useApiFetch<GameFlowResponse>("/stats/game-flow", { query: gameFlowQuery });
 </script>
 
 <template>
@@ -115,6 +120,13 @@ const { trend, patterns, drivers, context } = useProgression(query, scope);
         :insufficient-sample="(drivers.data.value?.matches ?? 0) < PROGRESSION_MIN_MATCHES"
         :loading="drivers.pending.value"
         :error="Boolean(drivers.error.value)"
+        :scrollable="false"
+      />
+
+      <ProgressGameFlowPanel
+        :flow="gameFlow.data.value"
+        :loading="gameFlow.pending.value"
+        :error="Boolean(gameFlow.error.value)"
         :scrollable="false"
       />
 

@@ -488,7 +488,7 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
                   :content="{ side: 'top' }"
                 >
                   <div class="mt-1.5">
-                    <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" size="sm" />
+                    <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" :games="option.picks" size="sm" />
                   </div>
                 </UTooltip>
                 <div class="mt-1 flex items-center justify-between font-mono text-[11px] text-muted">

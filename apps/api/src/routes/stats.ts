@@ -9,6 +9,7 @@ import { accountScope } from "../middleware/account-scope";
 import { authSession, requireUser } from "../middleware/auth-session";
 import { getContext } from "../services/context.service";
 import { getDrivers } from "../services/drivers.service";
+import { getGameFlow } from "../services/game-flow.service";
 import { getKillers } from "../services/killers.service";
 import { getSessionRecap } from "../services/session.service";
 import { getPatterns } from "../services/patterns.service";
@@ -29,6 +30,14 @@ const patternsQuerySchema = z.object({
   mode: gameModeListSchema.optional(),
   heroId: z.string().optional(),
   mapId: z.string().optional(),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+});
+
+const gameFlowQuerySchema = z.object({
+  scope: heroStatsScopeSchema.optional(),
+  accounts: accountsQuerySchema,
+  mode: gameModeListSchema.optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
 });
@@ -95,6 +104,17 @@ export const statsRoute = new Hono<Env>()
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
     const scope = withStatsScope(c.get("scope"), parsed.data.scope, user.heroStatsScope);
     return c.json(await getStatsSummary(scope, parsed.data.mode));
+  })
+  .get("/game-flow", async (c) => {
+    const parsed = gameFlowQuerySchema.safeParse(c.req.query());
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+    // Every metric is relative to the subject's team (level lead, first
+    // objective...): personal only, like /patterns.
+    const scope = withStatsScope(c.get("scope"), parsed.data.scope ?? "personal");
+    if (scope.mode === "global") {
+      return c.json({ error: "Le déroulé des parties n'est disponible que pour ton profil (scope=personal)." }, 400);
+    }
+    return c.json(await getGameFlow(scope, { mode: parsed.data.mode, from: parsed.data.from, to: parsed.data.to }));
   })
   .get("/patterns", async (c) => {
     const parsed = patternsQuerySchema.safeParse(c.req.query());
