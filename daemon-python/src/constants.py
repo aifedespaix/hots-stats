@@ -272,7 +272,24 @@ from __future__ import annotations
 # prefix either. Found via `scripts/diagnose_hero_mapping.py`. Not paired
 # with a `MIN_PARSER_VERSION` bump: those replays were never ingested, so
 # the daemon's normal retry picks them up.
-PARSER_VERSION = "1.19"
+# 1.20: `_apply_score_event` read only the *first* `SScoreResultEvent` in
+# the tracker stream and `break`-ed. A replay can hold several: the game also
+# emits mid-match snapshots, sometimes only seconds in (every value still at
+# its baseline 0), and only the last one is the final score screen. Found
+# 2026-12 while triaging ~100 recent games on builds 98348/98785 rejected
+# with "SScoreResultEvent decoded to all-zero stats" (the 1.9 guard), which
+# PARSER_VERSION 1.9 had blamed on the stale-decoder fallback: decoding
+# `debug/2026-08-11 19.29.32 La cité d'argent.StormReplay` with the 96477
+# decoder shows three score events at t=12s, 109s (all zeros) and 699s (the
+# real totals: 22 takedowns, 62763 XP...) -- the decoder was fine all along.
+# 20 of the 67 completed replays in `debug/` have more than one score event.
+# When the first snapshot was all zeros, the 1.9 guard rejected the match
+# (5 in the corpus); when it was a non-zero mid-game snapshot (e.g. t=819s
+# of an 1103s game), the match was silently stored with *partial* stats --
+# the worse case, invisible to every guardrail. Paired with
+# `MIN_PARSER_VERSION` and `MIN_RELIABLE_STATS_PARSER_VERSION` bumps: every
+# already-stored match may hold mid-game numbers.
+PARSER_VERSION = "1.20"
 
 
 # How many times a single replay is allowed to fail with a parse error (a

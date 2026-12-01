@@ -85,15 +85,15 @@ def main(replay_dir: Path) -> None:
     print()
     print(f"ok={ok} (of which on a build newer than any known decoder: {newer_build_ok})")
     print(f"skipped={sum(skipped_reasons.values())} {dict(skipped_reasons)}")
-    print(f"corrupt_score (stale-decoder all-zero stats)={corrupt_score}")
+    print(f"corrupt_score (all-zero stats)={corrupt_score}")
     print(f"hero_resolution_failures (missing UNIT_TYPE_HERO_OVERRIDES entry)={sum(hero_resolution_failures.values())}")
     print(f"other_errors={len(other_errors)}")
 
     if corrupt_score:
         print(
-            "\nCorrupt-score replays can't be recovered without a heroprotocol decoder "
-            "for their build -- see PARSER_VERSION 1.9's changelog entry. Nothing to fix "
-            "here beyond confirming the guard caught them (it already has, by construction)."
+            "\nCorrupt-score replays: dump every SScoreResultEvent (count, m_time, last "
+            "one's values) before blaming the decoder -- PARSER_VERSION 1.20 found the "
+            "parser reading an early snapshot instead of the final score."
         )
     if hero_resolution_failures:
         print(

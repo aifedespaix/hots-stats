@@ -726,6 +726,43 @@ def test_build_payload_rejects_all_zero_score_event_as_corrupt():
         )
 
 
+def _with_score_events(*score_events: dict) -> list[dict]:
+    """`_base_tracker_events()` with its single score event replaced by
+    `score_events`, in order, at the same position in the stream."""
+    events: list[dict] = []
+    for event in _base_tracker_events():
+        if event.get("_event") == "NNet.Replay.Tracker.SScoreResultEvent":
+            events.extend(score_events)
+        else:
+            events.append(event)
+    return events
+
+
+def test_build_payload_uses_the_last_of_several_score_events():
+    """Regression test (PARSER_VERSION 1.20): a real replay can hold several
+    `SScoreResultEvent`s -- mid-match snapshots, then the final score screen.
+    Reading only the first one either rejected the match as all-zero (an
+    early snapshot) or, worse, silently stored partial mid-game stats."""
+    zero_snapshot = _score_event({name: [0, 0] for name in REQUIRED_STATS})
+    mid_game = _score_event({name: [1, 1] for name in REQUIRED_STATS})
+    final = _score_event(REQUIRED_STATS)
+
+    payload = build_payload(
+        header=_header(610 + 16 * 600),
+        details=_details(),
+        initdata=_initdata(),
+        tracker_events=_with_score_events(zero_snapshot, mid_game, final),
+        attributes_events=_base_attributes_events(),
+        battletags=_battletags(),
+        replay_hash="a" * 64,
+    )
+
+    by_battletag = {p["battletag"]: p for p in payload["players"]}
+    assert by_battletag["Foo#1111"]["kills"] == 5
+    assert by_battletag["Bar#2222"]["healing"] == 40000
+    assert by_battletag["Foo#1111"]["heroDamage"] == 50000
+
+
 def test_build_payload_allows_all_zero_score_event_below_the_duration_floor():
     """A short match can legitimately end with every stat still at 0 (e.g.
     abandoned moments after loading in) -- only gated above

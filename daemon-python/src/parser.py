@@ -1275,9 +1275,14 @@ def _reconcile_score_event_slots(
 
 
 def _apply_score_event(tracker_events: list[dict], tracker_id_to_toon: dict[int, str], players: dict) -> None:
-    for event in tracker_events:
-        if event.get("_event") != "NNet.Replay.Tracker.SScoreResultEvent":
-            continue
+    # A replay can hold *several* `SScoreResultEvent`s, not just one at the
+    # end: the game also emits mid-match snapshots (as early as a few seconds
+    # in, where every value is still its baseline 0). Only the last one in
+    # the (chronological) tracker stream is the final score screen. This
+    # used to `break` after the *first* one -- see PARSER_VERSION 1.20's
+    # changelog entry for what that did.
+    score_events = [e for e in tracker_events if e.get("_event") == "NNet.Replay.Tracker.SScoreResultEvent"]
+    for event in score_events[-1:]:
         slot_aliases = _reconcile_score_event_slots(event["m_instanceList"], tracker_id_to_toon)
         for instance in event["m_instanceList"]:
             # Every stat the tracker reports is forwarded (generically
@@ -1322,7 +1327,6 @@ def _apply_score_event(tracker_events: list[dict], tracker_id_to_toon: dict[int,
                     # anything updated more than once, which is exactly
                     # kills/deaths/assists on any match with real combat.
                     player["stats"][field] = int(values[-1]["m_value"])
-        break
 
 
 def _read_archive_file(archive: mpyq.MPQArchive, filename: str) -> bytes:
@@ -1612,7 +1616,11 @@ def build_payload(
         # every player on a real, concluded, >3-minute match -- impossible
         # (even a total no-fight game still accrues non-zero
         # `experienceContribution` for everyone from mere presence). Observed
-        # in practice on replays whose `m_baseBuild` is newer than
+        # NOTE (PARSER_VERSION 1.20): the cause originally blamed below was
+        # wrong -- the real one was `_apply_score_event` reading the *first*
+        # of several `SScoreResultEvent`s, an early all-zero snapshot. Kept
+        # as a guard against any future regression of the same shape.
+        # Originally observed in practice on replays whose `m_baseBuild` is newer than
         # `heroprotocol`'s newest known decoder (see `_build_protocol`'s
         # fallback above): `SScoreResultEvent` still decodes *without
         # raising*, but its `m_values` come back as nothing but each field's
@@ -1628,9 +1636,8 @@ def build_payload(
         # silent answer (see PARSER_VERSION's 1.3 changelog entry).
         raise ReplayParseError(
             "SScoreResultEvent decoded to all-zero stats for every player in a "
-            f"{duration_seconds}s match -- almost certainly a stale-protocol-decoder "
-            "fallback (replay build newer than any known heroprotocol decoder) rather "
-            "than a real result; refusing to ingest corrupted stats."
+            f"{duration_seconds}s match -- not a plausible real result; refusing to "
+            "ingest corrupted stats."
         )
 
     if map_internal_name is None:

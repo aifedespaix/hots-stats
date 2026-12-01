@@ -105,25 +105,20 @@ unit-spawn, attribute-events scope) side by side.
 
 ### 3a. All-zero stats ("SScoreResultEvent decoded to all-zero...")
 
-Root cause found in production (2026-08, `PARSER_VERSION` 1.9): the
-replay's `m_baseBuild` is newer than every entry in
-`_protocol_versions.KNOWN_PROTOCOL_BUILDS` (check
-`daemon-python/pyproject.toml`'s pinned `heroprotocol` git tag for the
-newest one actually installed). `_build_protocol` falls back to the newest
-known decoder for those, and *usually* that's fine (the wire format rarely
-changes between consecutive builds) -- but for `SScoreResultEvent`
-specifically, on some builds it silently decodes down to nothing but each
-field's baseline-0 seed for every player.
+Originally (`PARSER_VERSION` 1.9) blamed on the stale-`heroprotocol`-decoder
+fallback -- **that diagnosis was wrong**. Real root cause, found 2026-12
+(`PARSER_VERSION` 1.20): a replay can hold *several* `SScoreResultEvent`s
+(mid-match snapshots, sometimes only seconds in, all zeros), and
+`_apply_score_event` used to read the *first* one. It now reads the last
+(the final score screen). The decoder fallback decodes these events fine.
 
-This is **not recoverable** without a real `heroprotocol` decoder for that
-build -- there's no fix to write in this repo beyond what already exists
-(`_score_event_looks_corrupt` in `parser.py` raises `ReplayParseError`
-instead of ingesting the zeros). If you're seeing this: confirm the guard
-is catching it (it raises `ReplayParseError`, not a silent bad payload),
-check whether a newer `heroprotocol` release now covers the build in
-question (bump the pin in `pyproject.toml` + regenerate
-`_protocol_versions.py` if so), and otherwise there's nothing more to do
-here.
+If this error shows up again on a parser >= 1.20, dump every
+`SScoreResultEvent` of the replay (count, `m_time` of each, values of the
+last one) before blaming the decoder: the guard (`_score_event_looks_corrupt`
+in `parser.py`, `isAllZeroCombat` in `replay-plausibility.ts`) only says
+"these numbers can't be real", not why. Also worth checking whether a newer
+`heroprotocol` tag exists (bump the pin in `pyproject.toml` *and*
+`apps/replay-parser/requirements.txt`, then regenerate `_protocol_versions.py`).
 
 ### 3b. Hero resolution failure ("Could not determine hero for player ...")
 

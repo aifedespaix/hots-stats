@@ -26,7 +26,11 @@ export const API_VERSION = "1.1.0";
 // timeline.structureEvents[] entry, so every stored match is missing its
 // structure history. Only a daemon this new can produce it, which makes this an
 // explicit resync of the whole backlog rather than an optional extra.
-export const MIN_PARSER_VERSION = "1.16";
+// Bumped to 1.20 (2026-12): the parser read the *first* of several
+// `SScoreResultEvent`s (a mid-match snapshot) instead of the last (the final
+// score screen) -- ~30% of replays in `debug/` have several, so a large share
+// of stored matches hold partial mid-game stats. See PARSER_VERSION 1.20.
+export const MIN_PARSER_VERSION = "1.20";
 
 
 /**
