@@ -8,7 +8,10 @@ logs) go through `ErrorReporter`, which keeps that from turning into a flood or 
   thousands of replays failing identically becomes a handful of requests);
 - sends are rate-limited (`min_interval` seconds apart, `max_per_minute` per rolling minute);
 - a report the API can't take (offline) is persisted in `SyncState`'s `pending_error_reports`
-  (or kept in memory when there is no state db) and retried by a later `flush()`;
+  (or kept in memory when there is no state db) and retried by a later `flush()`. That queue
+  holds one row per fingerprint (occurrences summed), and a queued row absorbs the in-memory
+  occurrences of the same report when it is finally sent: an outage of any length, with every
+  queued replay failing at every retry, ends in one report per distinct failure;
 - nothing the reporter itself does logs above DEBUG, and records emitted *during* a flush on
   the flushing thread are ignored, so reporting can never report itself.
 
@@ -149,7 +152,16 @@ class ErrorReporter:
                         # A corrupt row would otherwise block the queue forever.
                         self._state.delete_error_reports([row_id])
                         continue
+                    # Occurrences of the same report collected in memory since it was queued
+                    # ride along, so a long outage ends in one report per fingerprint, not two.
+                    fingerprint = queued_report.get("fingerprint") if isinstance(queued_report, dict) else None
+                    with self._lock:
+                        extra = self._pending.pop(fingerprint, None) if fingerprint else None
+                    if extra is not None:
+                        queued_report["occurrences"] = int(queued_report.get("occurrences") or 1) + extra["occurrences"]
                     if not self._safe_send(queued_report):
+                        if extra is not None:
+                            self._merge_back(fingerprint, extra)
                         break
                     self._state.delete_error_reports([row_id])
                 else:
@@ -201,8 +213,16 @@ class ErrorReporter:
         if self._state is not None:
             self._state.enqueue_error_report(fingerprint, json.dumps(report))
             return
+        self._merge_back(fingerprint, report)
+
+    def _merge_back(self, fingerprint: str, report: dict) -> None:
+        """Puts an unsent report back in memory, adding its occurrences to any newer one."""
         with self._lock:
-            self._pending.setdefault(fingerprint, report)
+            existing = self._pending.get(fingerprint)
+            if existing is None:
+                self._pending[fingerprint] = report
+            else:
+                existing["occurrences"] += report["occurrences"]
 
 
 class ReportingHandler(logging.Handler):

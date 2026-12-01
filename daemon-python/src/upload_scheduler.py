@@ -15,6 +15,11 @@ one worker thread, one HTTP session (the one inside `ApiClient`), two queues.
   worker thread so a dead API never turns into a busy loop -- and puts the file back at the end
   of its queue. It is never dropped: it stays queued (shown as "pending") until the API answers
   again, and the first success resets the backoff.
+- a 5xx on one *specific* payload while the API is otherwise healthy (`error_kind="rejected"`,
+  see `api_client.PayloadRejectedError`) is a server bug on that replay, not an outage: it is
+  retried `max_rejections` times in total, then dropped from the in-memory queue so it isn't
+  re-POSTed every 5 minutes forever. It keeps `status='error'` in `SyncState`, so the next daemon
+  start (typically after an API fix) retries it.
 
 `step()` does one unit of work and is what the tests drive; the thread just loops over it.
 """
@@ -45,6 +50,7 @@ class _Item:
     toon: str | None
     backlog: bool
     attempts: int = 0
+    rejections: int = 0
 
 
 @dataclass(frozen=True)
@@ -71,6 +77,7 @@ class UploadScheduler:
         poll_seconds: float = 1.0,
         backoff_base: float = 2.0,
         backoff_max: float = 300.0,
+        max_rejections: int = 3,
     ) -> None:
         self._ingest = ingest
         self._stop = stop_event
@@ -85,6 +92,7 @@ class UploadScheduler:
         self._poll = poll_seconds
         self._backoff_base = backoff_base
         self._backoff_max = backoff_max
+        self._max_rejections = max_rejections
         self._cond = threading.Condition()
         self._new: deque[_Item] = deque()
         self._backlog: deque[_Item] = deque()
@@ -219,6 +227,9 @@ class UploadScheduler:
                 )
             self._wait(delay)
             return
+        if outcome.error_kind == "rejected":
+            self._handle_rejection(item, outcome)
+            return
 
         self._consecutive_server_errors = 0
         with self._cond:
@@ -228,3 +239,25 @@ class UploadScheduler:
         cheap_skip = outcome.status == "skipped" and outcome.skip_reason is None
         if item.backlog and not cheap_skip:
             self._wait(self._backlog_pause)
+
+    def _handle_rejection(self, item: _Item, outcome: IngestOutcome) -> None:
+        # The API answered `/health/db` fine, so it isn't down: no global backoff (the next file
+        # may well go through), only a short pause so a lone rejected file doesn't spin.
+        self._consecutive_server_errors = 0
+        item.rejections += 1
+        if item.rejections >= self._max_rejections:
+            with self._cond:
+                self._live.pop(str(item.path), None)
+            logger.warning(
+                "Giving up on %s for this session: the server rejected it %d times (%s). It stays "
+                "marked as an error and will be retried at the next start.",
+                item.path,
+                item.rejections,
+                outcome.detail,
+            )
+            return
+        with self._cond:
+            item.attempts += 1
+            (self._backlog if item.backlog else self._new).append(item)
+            self._live[str(item.path)] = "pending"
+        self._wait(min(self._backoff_max, self._backoff_base * (2 ** (item.rejections - 1))))

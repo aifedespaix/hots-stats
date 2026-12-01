@@ -204,3 +204,72 @@ def test_idle_ticks_call_on_idle():
     h = Harness()
     assert h.scheduler.step() is False
     assert h.idle == 1
+
+
+# -- a payload the server keeps rejecting (5xx while healthy) vs an unreachable API --------------
+
+REJECTED = IngestOutcome("error", "Server error 500 on this replay", error_kind="rejected")
+DOWN = IngestOutcome("error", "Failed to reach the ingestion API", error_kind="server")
+
+
+def test_a_payload_rejected_by_a_healthy_api_leaves_the_queue_after_max_rejections():
+    h = Harness(max_rejections=3)
+    h.outcomes[_p("buggy")] = REJECTED
+    h.scheduler.enqueue_new(_p("buggy"), None)
+    h.drain()
+    assert h.ingested == [_p("buggy")] * 3
+    assert h.scheduler.snapshot().live == {}  # gone from memory; SyncState keeps status='error'
+    assert h.scheduler.step() is False
+
+
+def test_a_rejected_payload_does_not_hold_back_the_rest_of_the_queue():
+    h = Harness(max_rejections=2, backoff_base=2.0)
+    h.outcomes[_p("buggy")] = REJECTED
+    h.scheduler.enqueue_new(_p("buggy"), None)
+    h.scheduler.enqueue_new(_p("fine"), None)
+    h.drain()
+    assert [p.stem.split(".")[0] for p in h.ingested] == ["buggy", "fine", "buggy"]
+    # Only short per-file pauses, never the outage backoff.
+    assert h.waits == [2.0]
+
+
+def test_rejections_do_not_grow_the_outage_backoff():
+    h = Harness(backoff_base=2.0)
+    h.outcomes[_p("down")] = DOWN
+    h.scheduler.enqueue_new(_p("down"), None)
+    h.scheduler.step()
+    h.scheduler.step()
+    assert h.waits == [2.0, 4.0]
+    # The API answers again (healthy, rejecting one payload): the outage backoff resets.
+    h.outcomes[_p("down")] = REJECTED
+    h.scheduler.step()
+    h.outcomes[_p("down")] = DOWN
+    h.scheduler.step()
+    assert h.waits[-1] == 2.0
+
+
+def test_an_unreachable_api_never_counts_as_a_rejection():
+    """Outage attempts and rejections are counted separately: a file that failed 40 times
+    because the API was down still gets its full `max_rejections` once the API is back."""
+    h = Harness(max_rejections=2, backoff_max=300.0)
+    h.outcomes[_p("f")] = DOWN
+    h.scheduler.enqueue_new(_p("f"), None)
+    for _ in range(40):
+        h.scheduler.step()
+    assert h.scheduler.snapshot().live == {str(_p("f")): "pending"}
+    h.outcomes[_p("f")] = REJECTED
+    h.scheduler.step()
+    assert h.scheduler.snapshot().live == {str(_p("f")): "pending"}
+    h.scheduler.step()
+    assert h.scheduler.snapshot().live == {}
+
+
+def test_a_backlog_file_rejected_goes_back_to_the_backlog_then_leaves():
+    h = Harness(max_rejections=2)
+    h.outcomes[_p("old")] = REJECTED
+    h.scheduler.enqueue_backlog([(_p("old"), None)])
+    h.scheduler.step()
+    assert h.scheduler.snapshot().live == {str(_p("old")): "pending"}
+    assert len(h.scheduler._backlog) == 1 and not h.scheduler._new
+    h.drain()
+    assert h.scheduler.snapshot().live == {}

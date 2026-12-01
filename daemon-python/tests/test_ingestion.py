@@ -732,3 +732,156 @@ def test_sync_spatial_calibrations_invalidates_when_a_new_layer_is_added_to_a_kn
 
     assert calibrations == body
     assert sync_state.is_up_to_date("abc", constants.PARSER_VERSION) is False
+
+
+# -- retries: cached parsed payload, deduplicated reports (PayloadCache) ----------------------
+
+from src.error_reporter import ErrorReporter  # noqa: E402
+from src.ingestion import PayloadCache  # noqa: E402
+
+
+def _retry_setup(tmp_path):
+    client = api_client.ApiClient(_config(tmp_path))
+    replay = tmp_path / "game.StormReplay"
+    replay.write_bytes(b"some replay bytes")
+    sync_state = SyncState(tmp_path / "synced.db")
+    payload = {"replayHash": "h1", "parserVersion": constants.PARSER_VERSION, "players": [], "m_baseBuild": 97771}
+    return client, replay, sync_state, payload
+
+
+def test_a_retry_after_an_api_outage_reposts_the_cached_payload_without_reparsing(tmp_path):
+    client, replay, sync_state, payload = _retry_setup(tmp_path)
+    cache = PayloadCache()
+    down = api_client.ApiUnavailableError("Failed to reach the ingestion API after 4 attempts")
+    ok = api_client.IngestResult(upserted=True, match_id="m1")
+
+    with patch("src.ingestion.replay_parser.parse_replay", return_value=dict(payload)) as parse:
+        with patch.object(client, "post_replay", side_effect=[down, down, down, ok]) as post:
+            with patch.object(client, "post_ingest_error"):
+                outcomes = [ingest_file(client, replay, sync_state, payload_cache=cache) for _ in range(4)]
+
+    assert [o.error_kind for o in outcomes] == ["server", "server", "server", None]
+    assert outcomes[-1].status == "uploaded"
+    assert parse.call_count == 1  # parsed once, re-POSTed 4 times
+    assert post.call_count == 4
+    assert all(call.args[0]["replayHash"] == "h1" for call in post.call_args_list)
+    assert len(cache) == 0  # the successful upload dropped the entry
+
+
+def test_the_calibration_sample_is_not_resent_on_a_cached_retry(tmp_path):
+    client, replay, sync_state, payload = _retry_setup(tmp_path)
+    cache = PayloadCache()
+    with_sample = {**payload, "_pendingSpatialSample": {"mapId": "braxis-holdout", "points": [{"x": 1}]}}
+    down = api_client.ApiUnavailableError("down")
+
+    with patch("src.ingestion.replay_parser.parse_replay", return_value=with_sample):
+        with patch.object(client, "post_replay", side_effect=[down, api_client.IngestResult(True, "m1")]) as post:
+            with patch.object(client, "post_samples") as samples:
+                with patch.object(client, "post_ingest_error"):
+                    ingest_file(client, replay, sync_state, payload_cache=cache)
+                    ingest_file(client, replay, sync_state, payload_cache=cache)
+
+    samples.assert_called_once()
+    assert all("_pendingSpatialSample" not in call.args[0] for call in post.call_args_list)
+
+
+def test_a_modified_replay_file_is_parsed_again(tmp_path):
+    client, replay, sync_state, payload = _retry_setup(tmp_path)
+    cache = PayloadCache()
+    down = api_client.ApiUnavailableError("down")
+    with patch("src.ingestion.replay_parser.parse_replay", return_value=dict(payload)) as parse:
+        with patch.object(client, "post_replay", side_effect=down):
+            with patch.object(client, "post_ingest_error"):
+                ingest_file(client, replay, sync_state, payload_cache=cache)
+                replay.write_bytes(b"some replay bytes, now complete")  # size + mtime change
+                ingest_file(client, replay, sync_state, payload_cache=cache)
+    assert parse.call_count == 2
+    assert len(cache) == 1  # the stale entry for the old file was replaced, not kept beside it
+
+
+def test_a_cached_payload_is_not_reused_with_different_calibrations(tmp_path):
+    """The daemon resolves calibrations just after the scheduler starts: a payload parsed
+    without them must be parsed again (to get its `spatial` block) once they are known."""
+    client, replay, sync_state, payload = _retry_setup(tmp_path)
+    cache = PayloadCache()
+    down = api_client.ApiUnavailableError("down")
+    calibrations = {"braxis-holdout": {"": {}}}
+    with patch("src.ingestion.replay_parser.parse_replay", return_value=dict(payload)) as parse:
+        with patch.object(client, "post_replay", side_effect=down):
+            with patch.object(client, "post_ingest_error"):
+                ingest_file(client, replay, sync_state, calibrations=None, payload_cache=cache)
+                ingest_file(client, replay, sync_state, calibrations=calibrations, payload_cache=cache)
+                ingest_file(client, replay, sync_state, calibrations=calibrations, payload_cache=cache)
+    assert parse.call_count == 2
+
+
+def test_payload_cache_is_a_bounded_lru(tmp_path):
+    cache = PayloadCache(max_entries=2)
+    files = []
+    for name in ("a", "b", "c"):
+        f = tmp_path / f"{name}.StormReplay"
+        f.write_bytes(name.encode())
+        files.append(f)
+    cache.put(files[0], None, {"n": "a"})
+    cache.put(files[1], None, {"n": "b"})
+    assert cache.get(files[0], None) == {"n": "a"}  # touch a: b is now the oldest
+    cache.put(files[2], None, {"n": "c"})
+    assert cache.get(files[1], None) is None
+    assert cache.get(files[0], None) == {"n": "a"}
+    assert cache.get(files[2], None) == {"n": "c"}
+
+
+def test_a_payload_rejected_by_a_healthy_api_is_flagged_rejected_and_cached(tmp_path):
+    client, replay, sync_state, payload = _retry_setup(tmp_path)
+    cache = PayloadCache()
+    rejected = api_client.PayloadRejectedError("Server error 500 on this replay", 500)
+    with patch("src.ingestion.replay_parser.parse_replay", return_value=dict(payload)):
+        with patch.object(client, "post_replay", side_effect=rejected):
+            with patch.object(client, "post_ingest_error"):
+                outcome = ingest_file(client, replay, sync_state, payload_cache=cache)
+    assert (outcome.status, outcome.error_kind) == ("error", "rejected")
+    assert len(cache) == 1
+    assert [r.replay_hash for r in sync_state.get_error_records()] == ["h1"]
+
+
+def test_a_long_api_outage_sends_one_report_per_replay_once_the_api_is_back(tmp_path):
+    """Every retry of every queued replay goes through mark_error + _report_error. Over a
+    long outage (here 50 rounds of 3 replays, each followed by a failing flush like the
+    scheduler's) that must not pile up: one queued row per replay, then one report each."""
+    client, _replay, sync_state, payload = _retry_setup(tmp_path)
+    cache = PayloadCache()
+    api_up = {"value": False}
+    sent: list[dict] = []
+    clock = {"t": 0.0}
+
+    def send(report):
+        if api_up["value"]:
+            sent.append(report)
+        return api_up["value"]
+
+    reporter = ErrorReporter(send, sync_state, clock=lambda: clock["t"])
+    replays = []
+    for i in range(3):
+        f = tmp_path / f"r{i}.StormReplay"
+        f.write_bytes(f"replay {i}".encode())
+        replays.append(f)
+    by_path = {str(f): {**payload, "replayHash": f"h{i}"} for i, f in enumerate(replays)}
+    down = api_client.ApiUnavailableError("Failed to reach the ingestion API after 4 attempts")
+
+    with patch("src.ingestion.replay_parser.parse_replay", side_effect=lambda path, **_: dict(by_path[str(path)])) as parse:
+        with patch.object(client, "post_replay", side_effect=down):
+            for _ in range(50):
+                for f in replays:
+                    ingest_file(client, f, sync_state, reporter=reporter, payload_cache=cache)
+                    clock["t"] += 300
+                    reporter.flush()
+
+    assert parse.call_count == 3
+    assert len(sync_state.peek_error_reports(1000)) <= 3
+    api_up["value"] = True
+    for _ in range(10):
+        clock["t"] += 2
+        reporter.flush()
+    server_reports = [r for r in sent if r["errorType"] == "server"]
+    assert sorted(r["replayHash"] for r in server_reports) == ["h0", "h1", "h2"]
+    assert sum(r["occurrences"] for r in server_reports) == 150

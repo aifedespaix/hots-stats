@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from pathlib import Path
@@ -270,3 +271,52 @@ def test_message_and_log_fit_the_servers_utf16_limits_with_non_bmp_characters():
     assert len(report["errorMessage"].encode("utf-16-le")) // 2 <= 2000
     assert len(report["errorLog"].encode("utf-16-le")) // 2 <= 8000
     assert report["errorMessage"] and report["errorLog"]
+
+
+def test_offline_queue_keeps_one_row_per_fingerprint_with_summed_occurrences(tmp_path: Path):
+    state = SyncState(tmp_path / "s.db")
+    state.enqueue_error_report("fpA", json.dumps({"fingerprint": "fpA", "errorLog": "old", "occurrences": 2}))
+    state.enqueue_error_report("fpB", json.dumps({"fingerprint": "fpB", "occurrences": 1}))
+    state.enqueue_error_report("fpA", json.dumps({"fingerprint": "fpA", "errorLog": "new", "occurrences": 3}))
+    rows = [json.loads(payload) for _id, payload in state.peek_error_reports(10)]
+    assert [r["fingerprint"] for r in rows] == ["fpA", "fpB"]  # fpA kept its place in the queue
+    assert rows[0] == {"fingerprint": "fpA", "errorLog": "new", "occurrences": 5}
+
+
+def test_restarts_during_a_long_outage_do_not_duplicate_queued_reports(tmp_path: Path):
+    """Each daemon stop persists its pending reports; an outage spanning several restarts used
+    to leave one queued row per restart for the same failure."""
+    state = SyncState(tmp_path / "s.db")
+    clock = FakeClock()
+    for _restart in range(5):
+        sent: list = []
+        reporter = _reporter(sent, ok=lambda: False, state=state, clock=clock)
+        for _ in range(4):
+            reporter.report("server", "Failed to reach the ingestion API after 4 attempts", replay_hash="h1")
+            clock.advance(300)
+            reporter.flush()
+        reporter.persist_pending()
+    rows = [json.loads(payload) for _id, payload in state.peek_error_reports(100)]
+    assert len(rows) == 1
+    assert rows[0]["occurrences"] == 20
+
+    delivered: list = []
+    reporter = _reporter(delivered, state=state, clock=clock)
+    clock.advance(2)
+    reporter.flush()
+    assert [(r["replayHash"], r["occurrences"]) for r in delivered] == [("h1", 20)]
+
+
+def test_failed_send_without_a_state_db_keeps_every_occurrence():
+    sent: list = []
+    clock = FakeClock()
+    api_up = {"value": False}
+    reporter = _reporter(sent, ok=lambda: api_up["value"], clock=clock)
+    for _ in range(3):
+        reporter.report("server", "down", replay_hash="h1")
+        clock.advance(2)
+        reporter.flush()
+    api_up["value"] = True
+    clock.advance(2)
+    reporter.flush()
+    assert sent[-1]["occurrences"] == 3  # `sent` also logs the failed attempts

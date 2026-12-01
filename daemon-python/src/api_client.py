@@ -51,6 +51,29 @@ class QuarantinedError(ApiClientError):
         self.base_build = base_build
 
 
+class ApiUnavailableError(ApiClientError):
+    """The API couldn't be reached or said it's temporarily down: a network error, a gateway /
+    availability status (502/503/504, from the reverse proxy in front of a stopped API), a timeout
+    or rate limit (408/429), or a 5xx while `GET /health/db` fails too. Says nothing about the
+    replay itself: retry it, indefinitely, once the API is back (see upload_scheduler.py)."""
+
+
+class PayloadRejectedError(ApiClientError):
+    """`POST /ingest` keeps answering a 5xx (typically the API's own 500 for an uncaught
+    exception) for *this* payload while the API and its database are otherwise healthy (`GET
+    /health/db` is 200): a server-side bug on this replay. Retrying it every few minutes won't
+    help until the API is fixed, so the scheduler gives it a few tries and then drops it from its
+    in-memory queue (it stays `status='error'` in `SyncState`, retried at the next start)."""
+
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+# Statuses that mean "the API isn't available right now", not "this request is broken".
+_UNAVAILABLE_STATUSES = frozenset({408, 429, 502, 503, 504})
+
+
 @dataclass(frozen=True)
 class IngestResult:
     upserted: bool
@@ -70,8 +93,14 @@ class ApiClient:
         The daemon's PC can be offline or the API can be briefly unavailable;
         malformed-payload (400) and auth (401) failures are not retried since
         retrying won't change the outcome.
+
+        After the last attempt, raises `ApiUnavailableError` when the API looks down (network
+        error, 408/429/502/503/504, or another 5xx while `GET /health/db` fails too) and
+        `PayloadRejectedError` when the last answer was a 5xx and the API is otherwise healthy --
+        see those classes for what the caller does with each.
         """
         last_error: Exception | None = None
+        last_status: int | None = None
 
         for attempt in range(1, _MAX_ATTEMPTS + 1):
             try:
@@ -80,6 +109,7 @@ class ApiClient:
                 )
             except requests.RequestException as err:
                 last_error = err
+                last_status = None
                 logger.warning("Ingest request failed (attempt %d/%d): %s", attempt, _MAX_ATTEMPTS, err)
             else:
                 if response.status_code == 401:
@@ -87,7 +117,7 @@ class ApiClient:
                 if response.status_code == 400:
                     detail = _safe_json(response)
                     raise ValidationError("Server rejected the replay payload.", detail)
-                if response.status_code < 500:
+                if response.status_code < 500 and response.status_code not in _UNAVAILABLE_STATUSES:
                     response.raise_for_status()
                     body = response.json()
                     if body.get("quarantined"):
@@ -108,6 +138,7 @@ class ApiClient:
                         match_id=body["matchId"],
                         reason=body.get("reason"),
                     )
+                last_status = response.status_code
                 last_error = ApiClientError(f"Server error {response.status_code}: {_safe_json(response)}")
                 logger.warning("Ingest request failed (attempt %d/%d): %s", attempt, _MAX_ATTEMPTS, last_error)
 
@@ -115,7 +146,29 @@ class ApiClient:
                 time.sleep(_BACKOFF_SECONDS * (2 ** (attempt - 1)))
 
         assert last_error is not None
-        raise ApiClientError(f"Failed to reach the ingestion API after {_MAX_ATTEMPTS} attempts") from last_error
+        if (
+            last_status is not None
+            and last_status >= 500
+            and last_status not in _UNAVAILABLE_STATUSES
+            and self._database_reachable()
+        ):
+            raise PayloadRejectedError(
+                f"Server error {last_status} on this replay after {_MAX_ATTEMPTS} attempts "
+                "while the API is otherwise healthy",
+                last_status,
+            ) from last_error
+        raise ApiUnavailableError(
+            f"Failed to reach the ingestion API after {_MAX_ATTEMPTS} attempts"
+        ) from last_error
+
+    def _database_reachable(self) -> bool:
+        """`GET /health/db` answers 200: the API process *and* its database work, so a 5xx from
+        `/ingest` is about the request, not an outage. Never raises; one try, short timeout."""
+        try:
+            response = self._session.get(f"{self._base_url}/health/db", timeout=5)
+        except requests.RequestException:
+            return False
+        return response.status_code == 200
 
     def post_draft_snapshot(self, payload: dict, timeout: float = 10.0) -> bool:
         """POSTs a live-draft snapshot. Unlike `post_replay`, this is

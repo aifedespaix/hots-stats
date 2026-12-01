@@ -26,6 +26,7 @@ daemon startup.
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 import threading
@@ -106,6 +107,19 @@ CREATE TABLE IF NOT EXISTS pending_error_reports (
     created_at TEXT NOT NULL
 );
 """
+
+
+def _merge_error_reports(queued: str, new: str) -> str:
+    """`new`, with `occurrences` = both reports' (see `enqueue_error_report`). A row that isn't
+    a JSON object (corrupt) is simply replaced."""
+    try:
+        old_report, new_report = json.loads(queued), json.loads(new)
+    except ValueError:
+        return new
+    if not isinstance(old_report, dict) or not isinstance(new_report, dict):
+        return new
+    new_report["occurrences"] = int(old_report.get("occurrences") or 1) + int(new_report.get("occurrences") or 1)
+    return json.dumps(new_report)
 
 
 def _ensure_skip_reason_column(conn: sqlite3.Connection) -> None:
@@ -778,12 +792,27 @@ class SyncState:
 
     def enqueue_error_report(self, fingerprint: str, payload: str) -> None:
         """Persists one undelivered error report, dropping the oldest ones past the cap
-        so a long outage can't grow this table without bound."""
+        so a long outage can't grow this table without bound.
+
+        At most one row per `fingerprint`: a report already queued under it absorbs the new
+        one (newest payload, `occurrences` summed) and keeps its place in the queue. Without
+        this, an API outage re-queued the same report at every failed flush -- one row per
+        replay per retry -- and those duplicates pushed distinct reports out past the cap."""
         with self._lock:
-            self._conn.execute(
-                "INSERT INTO pending_error_reports (fingerprint, payload, created_at) VALUES (?, ?, ?)",
-                (fingerprint, payload, _now()),
-            )
+            existing = self._conn.execute(
+                "SELECT id, payload FROM pending_error_reports WHERE fingerprint = ? ORDER BY id LIMIT 1",
+                (fingerprint,),
+            ).fetchone()
+            if existing is not None:
+                self._conn.execute(
+                    "UPDATE pending_error_reports SET payload = ? WHERE id = ?",
+                    (_merge_error_reports(str(existing[1]), payload), existing[0]),
+                )
+            else:
+                self._conn.execute(
+                    "INSERT INTO pending_error_reports (fingerprint, payload, created_at) VALUES (?, ?, ?)",
+                    (fingerprint, payload, _now()),
+                )
             self._conn.execute(
                 "DELETE FROM pending_error_reports WHERE id NOT IN "
                 "(SELECT id FROM pending_error_reports ORDER BY id DESC LIMIT ?)",

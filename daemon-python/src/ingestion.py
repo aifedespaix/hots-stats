@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import traceback
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Sequence
@@ -38,10 +40,71 @@ class IngestOutcome:
     # the plain "already synced" / server no-op skips, which stay `None`
     # here since there's nothing notable to report about them.
     skip_reason: str | None = None
-    # Set on `status == "error"` for the two kinds the scheduler reacts to: "auth" (every later
-    # request will fail the same way -- stop) and "server" (network/5xx after `post_replay`'s own
-    # retries -- back off). None for everything else (a bad replay says nothing about the API).
+    # Set on `status == "error"` for the kinds the scheduler reacts to: "auth" (every later
+    # request will fail the same way -- stop), "server" (API unreachable/down after
+    # `post_replay`'s own retries -- back off, keep it queued for as long as it takes) and
+    # "rejected" (a 5xx on this payload while the API is healthy -- give up on it after a few
+    # tries, see upload_scheduler.py). None for everything else (a bad replay says nothing about
+    # the API).
     error_kind: str | None = None
+
+
+class PayloadCache:
+    """Parsed payloads of replays whose upload failed for a reason worth retrying (API down, 5xx),
+    so the scheduler's next attempt -- 5 minutes later, or 100 attempts later during a long outage
+    -- re-POSTs them instead of re-parsing the whole replay each time (seconds of CPU per file,
+    on a player's gaming PC).
+
+    Keyed by path + size + mtime: a replay file whose bytes changed is parsed again. An entry is
+    only reused with the same `calibrations` object it was parsed with (the daemon resolves them
+    once per start, just after the scheduler starts, so the first attempts can run without them).
+    Bounded LRU (`max_entries`; a payload is ~100 KB of JSON, so a few hundred KB to ~1 MB in
+    memory), since a long outage can queue every replay on disk; anything
+    evicted is simply parsed again. Thread-safe (the tray's `--resync` and the scheduler never
+    share one, but it costs nothing)."""
+
+    def __init__(self, max_entries: int = 16) -> None:
+        self._max = max_entries
+        self._entries: OrderedDict[tuple[str, int, int], tuple[object, dict]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _key(path: Path) -> tuple[str, int, int] | None:
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        return (str(path), stat.st_size, stat.st_mtime_ns)
+
+    def get(self, path: Path, calibrations: object) -> dict | None:
+        key = self._key(path)
+        with self._lock:
+            entry = self._entries.get(key) if key is not None else None
+            if entry is None or entry[0] is not calibrations:
+                return None
+            self._entries.move_to_end(key)
+            return dict(entry[1])
+
+    def put(self, path: Path, calibrations: object, payload: dict) -> None:
+        key = self._key(path)
+        if key is None:
+            return
+        with self._lock:
+            self._entries.pop(key, None)  # a stale entry for an older mtime goes too, below
+            for stale in [k for k in self._entries if k[0] == key[0]]:
+                del self._entries[stale]
+            self._entries[key] = (calibrations, dict(payload))
+            while len(self._entries) > self._max:
+                self._entries.popitem(last=False)
+
+    def discard(self, path: Path) -> None:
+        with self._lock:
+            for key in [k for k in self._entries if k[0] == str(path)]:
+                del self._entries[key]
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._entries)
 
 
 def _report_error(
@@ -113,6 +176,7 @@ def ingest_file(
     calibrations: dict[str, dict] | None = None,
     toon_handle: str | None = None,
     reporter: ErrorReporter | None = None,
+    payload_cache: PayloadCache | None = None,
 ) -> IngestOutcome:
     """Parses and uploads one replay.
 
@@ -165,6 +229,11 @@ def ingest_file(
     settings window frozen on "en cours de synchronisation : <this file>"
     forever with the remaining replays never attempted and no error shown
     anywhere.
+
+    `payload_cache` (the scheduler's retries, see app.py): a replay whose upload failed with an
+    API error ("server"/"rejected") keeps its parsed payload there, and the next attempt
+    re-POSTs it instead of parsing the file again. A successful upload drops the entry; other
+    failures leave it to the cache's LRU eviction.
     """
     replay_hash: str | None = None
     if sync_state is not None:
@@ -210,10 +279,18 @@ def ingest_file(
 
     payload: dict | None = None
     try:
-        payload = replay_parser.parse_replay(
-            path, calibrations=calibrations, expected_toon_handle=toon_handle
-        )
-        pending_sample = payload.pop("_pendingSpatialSample", None)
+        cached_payload = payload_cache.get(path, calibrations) if payload_cache is not None else None
+        if cached_payload is not None:
+            # A previous attempt parsed this exact file and its calibration sample (if any) was
+            # already sent then: just re-POST.
+            logger.debug("Retrying %s with its cached parsed payload", path)
+            payload = cached_payload
+            pending_sample = None
+        else:
+            payload = replay_parser.parse_replay(
+                path, calibrations=calibrations, expected_toon_handle=toon_handle
+            )
+            pending_sample = payload.pop("_pendingSpatialSample", None)
         if pending_sample is not None:
             client.post_samples(pending_sample["mapId"], pending_sample["points"])
             logger.info(
@@ -304,7 +381,14 @@ def ingest_file(
         )
         return IngestOutcome("error", message)
     except api_client.ApiClientError as err:
+        # API unreachable/down (`ApiUnavailableError`), or a 5xx on this payload while the API is
+        # healthy (`PayloadRejectedError`). Either way the parsed payload is still good: keep it
+        # for the scheduler's next attempt. A long outage repeats this branch every few minutes
+        # for every queued replay; `mark_error` just refreshes the same row and the reporter
+        # collapses identical reports by fingerprint (also in its offline queue), so neither grows.
         logger.error("Failed to ingest %s: %s", path, err)
+        if payload_cache is not None:
+            payload_cache.put(path, calibrations, payload)
         if sync_state is not None:
             sync_state.mark_error(payload["replayHash"], str(path), str(err), traceback.format_exc())
         _report_error(
@@ -316,7 +400,8 @@ def ingest_file(
             message=str(err),
             reporter=reporter,
         )
-        return IngestOutcome("error", str(err), error_kind="server")
+        kind = "rejected" if isinstance(err, api_client.PayloadRejectedError) else "server"
+        return IngestOutcome("error", str(err), error_kind=kind)
     except Exception as err:  # noqa: BLE001 -- deliberate catch-all, see docstring
         # Not something any handler above recognizes -- e.g. the server (or
         # a proxy/WAF in front of it) returning a 2xx response with a
@@ -342,6 +427,8 @@ def ingest_file(
         )
         return IngestOutcome("error", message)
 
+    if payload_cache is not None:
+        payload_cache.discard(path)
     if sync_state is not None:
         try:
             sync_state.mark_synced(

@@ -24,7 +24,7 @@ from .dependency_guard import DependencyGuard
 from .error_reporter import ErrorReporter, ReportingHandler, install_logging_handler, uninstall_logging_handler
 from .game_process import GameDetector
 from .history_enricher import HistoryEnricher
-from .ingestion import IngestOutcome, ingest_file, sync_spatial_calibrations
+from .ingestion import IngestOutcome, PayloadCache, ingest_file, sync_spatial_calibrations
 from .status import StatusTracker
 from .sync_state import SyncState
 from .upload_scheduler import SYNC_DURING_GAME_META_KEY, UploadScheduler
@@ -399,6 +399,9 @@ class _DaemonRunner:
         # network round trip.
         api_version_box: dict[str, str | None] = {"value": None}
         calibrations_box: dict[str, dict | None] = {"value": None}
+        # Parsed payloads of uploads that failed on an API error, so the scheduler's retries
+        # re-POST instead of re-parsing (see `ingestion.PayloadCache`).
+        payload_cache = PayloadCache()
 
         def _ingest_and_track(path: Path, toon_handle: str | None) -> IngestOutcome:
             self.status.start_syncing(path.name)
@@ -410,6 +413,7 @@ class _DaemonRunner:
                 calibrations=calibrations_box["value"],
                 toon_handle=toon_handle,
                 reporter=reporter,
+                payload_cache=payload_cache,
             )
             self.status.finish_syncing(
                 path.name,

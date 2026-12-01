@@ -385,3 +385,76 @@ def test_fetch_version_passes_the_min_heroprotocol_version_through():
     with patch("src.api_client.requests.get", return_value=response):
         info = api_client.fetch_version("https://api.example.com", "tok")
     assert info["minHeroprotocolVersion"] == "2.55.16.1"
+
+
+# -- "API unreachable" vs "500 on this payload" ------------------------------------------------
+
+from src.api_client import ApiUnavailableError, PayloadRejectedError  # noqa: E402
+
+
+def _post_replay_with(client, post_side_effect, health_status=200):
+    health = MagicMock(side_effect=requests.ConnectionError("down")) if health_status is None else MagicMock(
+        return_value=_response(health_status, {"status": "ok"})
+    )
+    with patch.object(client._session, "post", side_effect=post_side_effect) as post:
+        with patch.object(client._session, "get", health):
+            with patch("src.api_client.time.sleep"):
+                try:
+                    client.post_replay({"replayHash": "abc"})
+                except ApiClientError as err:
+                    return err, post, health
+    raise AssertionError("post_replay did not raise")
+
+
+@pytest.mark.parametrize("status", [502, 503, 504, 408, 429])
+def test_gateway_and_availability_statuses_mean_the_api_is_unavailable(tmp_path, status):
+    err, post, health = _post_replay_with(ApiClient(_config(tmp_path)), [_response(status, {})] * 4)
+    assert type(err) is ApiUnavailableError
+    assert post.call_count == 4
+    health.assert_not_called()  # no need to ask: these statuses say it already
+
+
+def test_network_errors_mean_the_api_is_unavailable(tmp_path):
+    err, _post, health = _post_replay_with(
+        ApiClient(_config(tmp_path)), requests.ConnectionError("offline")
+    )
+    assert type(err) is ApiUnavailableError
+    health.assert_not_called()
+
+
+def test_a_500_while_the_api_and_its_db_are_healthy_is_a_payload_rejection(tmp_path):
+    err, post, health = _post_replay_with(
+        ApiClient(_config(tmp_path)), [_response(500, {"error": "Internal server error"})] * 4, health_status=200
+    )
+    assert type(err) is PayloadRejectedError
+    assert err.status_code == 500
+    assert post.call_count == 4  # still retried first: a 500 can be a transient hiccup
+    health.assert_called_once()
+    assert health.call_args.args[0] == "https://api.example.com/health/db"
+
+
+@pytest.mark.parametrize("health_status", [503, 500, None])
+def test_a_500_while_the_db_health_check_fails_is_an_outage(tmp_path, health_status):
+    err, _post, _health = _post_replay_with(
+        ApiClient(_config(tmp_path)), [_response(500, {})] * 4, health_status=health_status
+    )
+    assert type(err) is ApiUnavailableError
+
+
+def test_only_the_last_failure_decides(tmp_path):
+    """Network errors then a 500 on the last try, with the API healthy: rejected. A 500 then the
+    network going away: unavailable (the payload never got a definitive answer)."""
+    client = ApiClient(_config(tmp_path))
+    offline = requests.ConnectionError("offline")
+    err, _p, _h = _post_replay_with(client, [offline, offline, offline, _response(500, {})])
+    assert type(err) is PayloadRejectedError
+    err, _p, health = _post_replay_with(client, [_response(500, {})] * 3 + [offline])
+    assert type(err) is ApiUnavailableError
+    health.assert_not_called()
+
+
+def test_both_new_errors_are_api_client_errors(tmp_path):
+    """`ingest_file` and older callers catch `ApiClientError`: the split must stay under it."""
+    assert issubclass(ApiUnavailableError, ApiClientError)
+    assert issubclass(PayloadRejectedError, ApiClientError)
+    assert not issubclass(PayloadRejectedError, (AuthError, ValidationError, QuarantinedError))
