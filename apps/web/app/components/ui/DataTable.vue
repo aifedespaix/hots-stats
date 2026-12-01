@@ -159,12 +159,15 @@ function toggleSortDir() {
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="truncate font-medium">
+            <!-- <div>, not <p>: cell slots often render block content (e.g. the
+                 hero avatar row), and a <div> inside a <p> is closed early by
+                 the HTML parser -- a hydration mismatch on every SSR load. -->
+            <div class="truncate font-medium">
               <slot v-if="primaryKey" :name="`cell-${primaryKey}`" :row="row">{{ row[primaryKey] }}</slot>
-            </p>
-            <p v-if="mobileSecondaryKey" class="mt-0.5 truncate text-xs text-muted">
+            </div>
+            <div v-if="mobileSecondaryKey" class="mt-0.5 truncate text-xs text-muted">
               <slot :name="`cell-${mobileSecondaryKey}`" :row="row">{{ row[mobileSecondaryKey] }}</slot>
-            </p>
+            </div>
           </div>
           <div v-if="mobileBadgeKey" class="shrink-0 font-mono text-sm">
             <slot :name="`cell-${mobileBadgeKey}`" :row="row">{{ row[mobileBadgeKey] }}</slot>

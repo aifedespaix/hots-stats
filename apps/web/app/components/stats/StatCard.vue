@@ -18,41 +18,30 @@ withDefaults(
   { tone: "primary", value: undefined, valueSub: undefined, loading: false },
 );
 
-const toneClasses: Record<string, string> = {
-  primary: "border-brand/25 bg-gradient-to-br from-brand/10 via-surface to-surface hover:border-brand/40",
-  accent: "border-accent/25 bg-gradient-to-br from-accent/10 via-surface to-surface hover:border-accent/40",
-  success: "border-success/25 bg-gradient-to-br from-success/10 via-surface to-surface hover:border-success/40",
-  danger: "border-danger/25 bg-gradient-to-br from-danger/10 via-surface to-surface hover:border-danger/40",
-};
-
+// Tone only tints the small icon. The card itself stays a plain surface: a
+// red frame around "Analyse des cartes" or a green one around "Héros
+// favoris" read as a verdict (good/bad) the data doesn't make -- colour is
+// reserved for winrates and results.
 const iconToneClasses: Record<string, string> = {
-  primary: "bg-brand/15 text-brand",
-  accent: "bg-accent/15 text-accent",
-  success: "bg-success/15 text-success",
-  danger: "bg-danger/15 text-danger",
+  primary: "text-brand",
+  accent: "text-accent",
+  success: "text-success",
+  danger: "text-danger",
 };
 </script>
 
 <template>
-  <div
-    class="group relative overflow-hidden rounded-xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg sm:p-5"
-    :class="toneClasses[tone]"
-  >
+  <div class="relative rounded-lg border border-border bg-surface p-4 sm:p-5">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0 flex-1">
         <p class="text-xs font-medium uppercase tracking-wide text-muted">{{ title }}</p>
         <UiSkeletonBlock v-if="loading" class="mt-2 h-8 w-16 rounded bg-border/50" />
-        <p v-else-if="value !== undefined" class="mt-1 truncate font-heading text-2xl font-bold leading-none sm:text-3xl">
+        <p v-else-if="value !== undefined" class="mt-1 truncate font-mono text-2xl font-semibold leading-none tabular-nums sm:text-3xl">
           {{ value }}
         </p>
         <p v-if="!loading && valueSub" class="mt-1.5 truncate text-xs text-muted">{{ valueSub }}</p>
       </div>
-      <div
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110"
-        :class="iconToneClasses[tone]"
-      >
-        <UIcon :name="icon" class="h-5 w-5" />
-      </div>
+      <UIcon :name="icon" class="h-4 w-4 shrink-0" :class="iconToneClasses[tone]" />
     </div>
 
     <div class="mt-3.5">

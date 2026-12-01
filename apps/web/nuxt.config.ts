@@ -36,6 +36,13 @@ export default defineNuxtConfig({
     // `throwOnError` defaults to false: a fonts.gstatic.com hiccup during the
     // Docker build now logs a warning and falls back instead of failing the build.
   },
+  icon: {
+    // Collections are installed locally (@iconify-json/*), so SSR renders
+    // icons without calling the Iconify API at runtime (it failed or flashed
+    // on every page when that host was unreachable), and the icons actually
+    // used in the app are inlined in the client bundle.
+    clientBundle: { scan: true },
+  },
   runtimeConfig: {
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || "http://localhost:3001",

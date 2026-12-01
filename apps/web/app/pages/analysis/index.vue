@@ -77,11 +77,13 @@ const topStrengths = computed(() =>
 // --- Matchups: searchable + sortable, worst winrate first by default ---
 type MatchupSortKey = "heroName" | "gamesPlayed" | "winrate";
 const matchupsSearch = ref("");
+// Most-played first: sorting by ascending winrate put 1-game 0% matchups on top,
+// i.e. pure noise ahead of the matchups that actually say something.
 const {
   sortKey: matchupsSortKey,
   sortDir: matchupsSortDir,
   onSort: onMatchupsSort,
-} = useSortState<MatchupSortKey>("winrate", "asc");
+} = useSortState<MatchupSortKey>("gamesPlayed", "desc");
 
 const filteredMatchups = computed(() => {
   const term = matchupsSearch.value.trim().toLowerCase();
@@ -133,6 +135,7 @@ const talentColumns = [
         Basé uniquement sur tes parties classées ({{ totalRankedGames }} au total) -- au moins
         {{ DRAFT_MIN_RANKED_GAMES_FOR_RANKING }} parties sont nécessaires avant qu'une carte ou un matchup soit
         retenu comme point faible ou fort.
+        <span class="block">Le filtre de modes de l'en-tête ne s'applique pas à cette page.</span>
       </p>
     </div>
 

@@ -5,6 +5,8 @@
 // already has a battletag, so no extra route guard is needed here.
 export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.hook("app:mounted", () => {
-    useBattletagSuggestion().promptIfApplicable();
+    // Hooks run outside the Vue app's injection context: without this,
+    // useToast()'s inject() warned on every page load and got no toaster.
+    nuxtApp.runWithContext(() => useBattletagSuggestion().promptIfApplicable());
   });
 });

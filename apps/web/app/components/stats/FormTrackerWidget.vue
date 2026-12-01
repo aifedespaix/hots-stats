@@ -56,7 +56,7 @@ const open = ref(false);
       <p v-else-if="errored" class="mt-1 text-sm text-danger">Indisponible.</p>
       <p v-else-if="gamesPlayed === 0" class="mt-1 text-sm text-muted">Aucune partie enregistrée.</p>
       <div v-else class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span class="font-mono text-lg font-semibold sm:text-xl" :class="(winrate ?? 0) >= 0.5 ? 'text-success' : 'text-danger'">
+        <span class="font-mono text-lg font-semibold sm:text-xl" :class="TONE_TEXT_CLASS[sampledWinrateTone(winrate, gamesPlayed)]">
           {{ formatPercent(winrate ?? 0) }}
         </span>
         <span class="text-xs text-muted">{{ wins }}V - {{ losses }}D sur {{ gamesPlayed }} parties</span>
