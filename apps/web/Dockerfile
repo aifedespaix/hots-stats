@@ -4,8 +4,14 @@ FROM oven/bun:1-slim AS base
 WORKDIR /app
 
 FROM base AS deps
-COPY package.json bunfig.toml ./
+# bun.lock + *every* workspace's package.json: without the lockfile,
+# `--frozen-lockfile` has nothing to freeze and resolves the newest published
+# versions on every build (a Nitro/Vite minor bump broke the web build in
+# prod, 2026-12); without all workspace manifests the lockfile wouldn't match.
+COPY package.json bunfig.toml bun.lock ./
 COPY apps/web/package.json apps/web/package.json
+COPY apps/api/package.json apps/api/package.json
+COPY packages/db/package.json packages/db/package.json
 COPY packages/shared-types/package.json packages/shared-types/package.json
 COPY packages/config/tsconfig-base/base.json packages/config/tsconfig-base/base.json
 # lightningcss (pulled in by Tailwind CSS 4 / @nuxt/ui) ships per-platform
