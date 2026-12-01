@@ -10,21 +10,43 @@ from __future__ import annotations
 
 import argparse
 import logging
+import sys
+import threading
 from pathlib import Path
 
-from . import accounts_discovery, api_client, updater
+from . import accounts_discovery, api_client, constants, updater
 from .accounts_discovery import WatchDir
 from .config import ConfigError, load_config
 from .error_reporter import ErrorReporter
 from .ingestion import resync, sync_spatial_calibrations
+from .logging_setup import DAEMON_LOG_NAME, RESYNC_LOG_NAME, configure_logging
 from .sync_state import SyncState
 
 logger = logging.getLogger(__name__)
 
 
-def main(argv: list[str] | None = None) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+def _install_excepthooks() -> None:
+    def _log_thread_exception(args: threading.ExceptHookArgs) -> None:
+        if args.exc_type is SystemExit:
+            return
+        thread_name = args.thread.name if args.thread is not None else "?"
+        logger.critical(
+            "Uncaught exception in thread %s",
+            thread_name,
+            exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+        )
 
+    def _log_exception(exc_type, exc_value, exc_traceback) -> None:
+        if issubclass(exc_type, KeyboardInterrupt):
+            sys.__excepthook__(exc_type, exc_value, exc_traceback)
+            return
+        logger.critical("Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback))
+
+    threading.excepthook = _log_thread_exception
+    sys.excepthook = _log_exception
+
+
+def main(argv: list[str] | None = None) -> int:
     arg_parser = argparse.ArgumentParser(description="HotS Analytics replay daemon")
     arg_parser.add_argument(
         "--resync",
@@ -35,6 +57,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Parse and upload every replay already in the replays folder (or DIR, if given), then exit.",
     )
     args = arg_parser.parse_args(argv)
+    # After parse_args, so `--help` doesn't create the data folder / log file. Also catches
+    # uncaught exceptions on background threads, which would otherwise vanish with no console.
+    log_path = configure_logging(log_name=RESYNC_LOG_NAME if args.resync else DAEMON_LOG_NAME)
+    _install_excepthooks()
+    logger.info(
+        "HotS Analytics daemon v%s (parser %s) starting, log file: %s",
+        constants.APP_VERSION,
+        constants.PARSER_VERSION,
+        log_path,
+    )
 
     if args.resync:
         try:

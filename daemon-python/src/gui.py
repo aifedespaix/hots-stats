@@ -831,7 +831,7 @@ class _SettingsWindow:
                 "Debug : parties en erreur ou ignorées, avec un rapport à copier",
                 self._open_debug_window,
             )
-        icon_button("data_folder", "📁", "Ouvrir le dossier de données du daemon", self._open_data_folder)
+        icon_button("data_folder", "📁", "Ouvrir le dossier de données du daemon (config, journaux daemon.log)", self._open_data_folder)
         icon_button("site", "🌐", "Ouvrir le site HotS Analytics", self._open_site)
 
         # Fermer is the ghost one; Réduire (icon + text, solid) is the preferred action.

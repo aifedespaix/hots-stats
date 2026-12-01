@@ -85,10 +85,10 @@ def open_path(path: Path) -> None:
 
 def open_config_folder() -> None:
     """Opens `%APPDATA%\\hots-analytics\\` (config.json, sync_state.db,
-    update.log, live-draft/) in the OS file explorer -- what the settings
-    window's "Ouvrir le dossier de données" button calls. Creates the folder
-    first if it doesn't exist yet (e.g. clicked before ever saving a
-    config)."""
+    daemon.log -- see logging_setup.py --, update.log, live-draft/) in the
+    OS file explorer -- what the settings window's "Ouvrir le dossier de
+    données" button calls. Creates the folder first if it doesn't exist yet
+    (e.g. clicked before ever saving a config)."""
     path = config_file_path().parent
     try:
         path.mkdir(parents=True, exist_ok=True)
