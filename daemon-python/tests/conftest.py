@@ -3,6 +3,15 @@ import tkinter as tk
 import pytest
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--update-golden",
+        action="store_true",
+        default=False,
+        help="Rewrite the parser golden snapshots in tests/fixtures/replays/ (see tests/golden_replays.py).",
+    )
+
+
 @pytest.fixture(scope="session")
 def tk_root():
     """One Tk root for the whole run: creating/destroying several roots in a row

@@ -1,0 +1,24 @@
+{
+ "replayHash": "fdaf52aff4790af773fe9bc6c74ca1ca2b9f47471504466c88e1fd17ae906004",
+ "m_baseBuild": 97650,
+ "gameVersion": "2.55.17.97650",
+ "map": "industrial-district",
+ "gameMode": "ARAM",
+ "region": "2",
+ "playedAt": "2026-08-11T19:24:23.783Z",
+ "durationSeconds": 329,
+ "players": [
+  {"battletag": "Petinho#21556", "heroId": "fenix", "team": 0, "winner": true, "kills": 4, "deaths": 0, "assists": 3, "heroDamage": 12090},
+  {"battletag": "Hepatitiz#2866", "heroId": "kharazim", "team": 0, "winner": true, "kills": 1, "deaths": 0, "assists": 6, "heroDamage": 3693},
+  {"battletag": "Gforce#2411", "heroId": "zul-jin", "team": 0, "winner": true, "kills": 1, "deaths": 0, "assists": 6, "heroDamage": 12856},
+  {"battletag": "Shw#21796", "heroId": "deckard", "team": 0, "winner": true, "kills": 0, "deaths": 0, "assists": 7, "heroDamage": 3484},
+  {"battletag": "aife#21170", "heroId": "varian", "team": 0, "winner": true, "kills": 1, "deaths": 1, "assists": 5, "heroDamage": 7129},
+  {"battletag": "Zunjin#21232", "heroId": "varian", "team": 1, "winner": false, "kills": 0, "deaths": 2, "assists": 1, "heroDamage": 3285},
+  {"battletag": "Leontiy#21528", "heroId": "zagara", "team": 1, "winner": false, "kills": 0, "deaths": 0, "assists": 1, "heroDamage": 5780},
+  {"battletag": "PushFromBush#1997", "heroId": "the-butcher", "team": 1, "winner": false, "kills": 0, "deaths": 2, "assists": 1, "heroDamage": 4376},
+  {"battletag": "Hegin#2575", "heroId": "li-li", "team": 1, "winner": false, "kills": 0, "deaths": 0, "assists": 1, "heroDamage": 3125},
+  {"battletag": "LionneRare#21789", "heroId": "falstad", "team": 1, "winner": false, "kills": 1, "deaths": 3, "assists": 0, "heroDamage": 16813}
+ ],
+ "timelineCounts": {"deaths": 8, "levelSnapshots": 80, "structureEvents": 10},
+ "spatial": {"schemaVersion": 1, "grid": {"cols": 128, "rows": 128}, "presencePlayers": 10, "trajectoryPlayers": 10}
+}

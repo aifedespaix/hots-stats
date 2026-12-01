@@ -1,0 +1,24 @@
+{
+ "replayHash": "fd0e117b112ca047db11cd27bccaede616f7a064b8c3b01c07d7cd1b60e0090e",
+ "m_baseBuild": 97771,
+ "gameVersion": "2.55.17.97771",
+ "map": "braxis-holdout",
+ "gameMode": "QuickMatch",
+ "region": "2",
+ "playedAt": "2026-08-16T15:03:13.900Z",
+ "durationSeconds": 987,
+ "players": [
+  {"battletag": "Hasse#2209", "heroId": "kael-thas", "team": 0, "winner": false, "kills": 1, "deaths": 4, "assists": 3, "heroDamage": 30970},
+  {"battletag": "Lou2#2679", "heroId": "nazeebo", "team": 0, "winner": false, "kills": 2, "deaths": 6, "assists": 5, "heroDamage": 40061},
+  {"battletag": "Zargiz#2720", "heroId": "abathur", "team": 0, "winner": false, "kills": 4, "deaths": 0, "assists": 5, "heroDamage": 43462},
+  {"battletag": "surviver#21771", "heroId": "leoric", "team": 0, "winner": false, "kills": 1, "deaths": 8, "assists": 3, "heroDamage": 26862},
+  {"battletag": "Dminorseven#2204", "heroId": "kerrigan", "team": 0, "winner": false, "kills": 4, "deaths": 12, "assists": 3, "heroDamage": 10030},
+  {"battletag": "LiterallyMe#2735", "heroId": "kel-thuzad", "team": 1, "winner": true, "kills": 2, "deaths": 2, "assists": 18, "heroDamage": 23418},
+  {"battletag": "aife#21170", "heroId": "zarya", "team": 1, "winner": true, "kills": 4, "deaths": 3, "assists": 3, "heroDamage": 19020},
+  {"battletag": "Liu#21581", "heroId": "genji", "team": 1, "winner": true, "kills": 10, "deaths": 2, "assists": 8, "heroDamage": 34903},
+  {"battletag": "木子0肖#3433", "heroId": "deathwing", "team": 1, "winner": true, "kills": 3, "deaths": 1, "assists": 17, "heroDamage": 33113},
+  {"battletag": "Omich#21234", "heroId": "maiev", "team": 1, "winner": true, "kills": 8, "deaths": 4, "assists": 15, "heroDamage": 49369}
+ ],
+ "timelineCounts": {"deaths": 38, "levelSnapshots": 180, "objectives": 13, "structureEvents": 21},
+ "spatial": {"schemaVersion": 1, "grid": {"cols": 128, "rows": 128}, "presencePlayers": 10, "trajectoryPlayers": 10}
+}
