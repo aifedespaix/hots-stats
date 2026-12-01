@@ -13,7 +13,8 @@
     "migrate": "bun run src/migrate.ts",
     "seed": "bun run src/seed.ts",
     "studio": "drizzle-kit studio",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2",

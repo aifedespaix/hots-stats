@@ -1,5 +1,32 @@
 import { z } from "zod";
 
+/**
+ * Upper bounds on the ingestion payload, so a forged or runaway request can't
+ * make the API allocate/store arbitrarily large rows (POST /ingest is open to
+ * any Personal Access Token). Each one is >= 20x the largest value observed
+ * across the 62 real replays in `debug/` (2026-08, PARSER_VERSION 1.19, spatial
+ * included) -- e.g. 97 deaths, 285 level snapshots, 1452 occupied cells, a
+ * 128x128 grid -- so a real match never comes close.
+ */
+export const REPLAY_PAYLOAD_LIMITS = {
+  players: 10,
+  talentsPerPlayer: 7,
+  shortString: 64,
+  longString: 256,
+  deaths: 5_000,
+  killersPerDeath: 10,
+  levelSnapshots: 5_000,
+  structureEvents: 1_000,
+  objectives: 2_000,
+  spatialEntries: 40,
+  gridSide: 512,
+  cellsPerEntry: 100_000,
+  trajectorySamples: 20_000,
+} as const;
+const L = REPLAY_PAYLOAD_LIMITS;
+const shortString = z.string().max(L.shortString);
+const longString = z.string().max(L.longString);
+
 export const gameModeSchema = z.enum([
   "QuickMatch",
   "UnrankedDraft",
@@ -22,8 +49,8 @@ export const talentPickSchema = z.object({
     z.literal(16),
     z.literal(20),
   ]),
-  talentId: z.string(),
-  talentName: z.string(),
+  talentId: longString,
+  talentName: longString,
 });
 export type TalentPick = z.infer<typeof talentPickSchema>;
 
@@ -47,7 +74,7 @@ export const killTypeSchema = z.enum(["hero", "other"]);
 export type KillType = z.infer<typeof killTypeSchema>;
 
 export const matchTimelineDeathSchema = z.object({
-  battletag: z.string(),
+  battletag: shortString,
   team: z.union([z.literal(0), z.literal(1)]),
   atSeconds: z.number().int().nonnegative(),
   x: z.number().min(0).max(1).optional(),
@@ -57,8 +84,8 @@ export const matchTimelineDeathSchema = z.object({
   // default/only level, same convention as `spatialPresenceEntrySchema.layer`
   // below. Only meaningful alongside `x`/`y`; a death with no position never
   // has a layer either.
-  layer: z.string().nullable().optional(),
-  killers: z.array(z.string()).optional(),
+  layer: shortString.nullable().optional(),
+  killers: z.array(shortString).max(L.killersPerDeath).optional(),
   killType: killTypeSchema.optional(),
 });
 export type MatchTimelineDeath = z.infer<typeof matchTimelineDeathSchema>;
@@ -85,7 +112,7 @@ export type MatchStructureEvent = z.infer<typeof matchStructureEventSchema>;
  * event (see `_extract_level_snapshots`). Powers the Coach tab's
  * `talentDelay` pillar. */
 export const matchTimelineLevelSnapshotSchema = z.object({
-  battletag: z.string(),
+  battletag: shortString,
   atSeconds: z.number().int().nonnegative(),
   level: z.number().int().positive(),
 });
@@ -123,40 +150,47 @@ export const matchObjectiveEventSchema = z.object({
   kind: objectiveEventKindSchema,
   team: z.union([z.literal(0), z.literal(1)]).nullable(),
   atSeconds: z.number().int().nonnegative(),
-  detail: z.string().nullable().optional(),
+  detail: longString.nullable().optional(),
 });
 export type MatchObjectiveEvent = z.infer<typeof matchObjectiveEventSchema>;
 
 export const matchTimelineSchema = z.object({
-  deaths: z.array(matchTimelineDeathSchema),
-  levelSnapshots: z.array(matchTimelineLevelSnapshotSchema),
+  deaths: z.array(matchTimelineDeathSchema).max(L.deaths),
+  levelSnapshots: z.array(matchTimelineLevelSnapshotSchema).max(L.levelSnapshots),
   // Optional so a daemon build older than PARSER_VERSION 1.11 (which
   // doesn't send this yet) still validates -- see replay-upsert.service.ts,
   // which simply skips writing structure-event rows when it's absent.
-  structureEvents: z.array(matchStructureEventSchema).optional(),
+  structureEvents: z.array(matchStructureEventSchema).max(L.structureEvents).optional(),
   // Optional so a daemon older than PARSER_VERSION 1.15 (which doesn't send
   // this yet) still validates -- see replay-upsert.service.ts, which simply
   // skips writing objective rows when it's absent.
-  objectives: z.array(matchObjectiveEventSchema).optional(),
+  objectives: z.array(matchObjectiveEventSchema).max(L.objectives).optional(),
 });
 export type MatchTimeline = z.infer<typeof matchTimelineSchema>;
 
-export const replayPlayerSchema = z.object({
-  battletag: z.string(),
-  heroId: z.string(),
-  team: z.union([z.literal(0), z.literal(1)]),
-  winner: z.boolean(),
-  kills: z.number().int().nonnegative(),
-  deaths: z.number().int().nonnegative(),
-  assists: z.number().int().nonnegative(),
-  heroDamage: z.number().int().nonnegative(),
-  siegeDamage: z.number().int().nonnegative(),
-  healing: z.number().int().nonnegative(),
-  selfHealing: z.number().int().nonnegative(),
-  damageTaken: z.number().int().nonnegative(),
-  experienceContribution: z.number().int().nonnegative(),
-  talents: z.array(talentPickSchema),
-});
+export const replayPlayerSchema = z
+  .object({
+    battletag: shortString.min(1),
+    heroId: shortString.min(1),
+    team: z.union([z.literal(0), z.literal(1)]),
+    winner: z.boolean(),
+    kills: z.number().int().nonnegative(),
+    deaths: z.number().int().nonnegative(),
+    assists: z.number().int().nonnegative(),
+    heroDamage: z.number().int().nonnegative(),
+    siegeDamage: z.number().int().nonnegative(),
+    healing: z.number().int().nonnegative(),
+    selfHealing: z.number().int().nonnegative(),
+    damageTaken: z.number().int().nonnegative(),
+    experienceContribution: z.number().int().nonnegative(),
+    talents: z.array(talentPickSchema).max(L.talentsPerPlayer),
+  })
+  // One pick per tier (also a DB unique index on talent_picks) -- rejected
+  // here as a 400 instead of surfacing as a 500 from the constraint.
+  .refine((player) => new Set(player.talents.map((t) => t.tier)).size === player.talents.length, {
+    message: "Duplicate talent tier for a player",
+    path: ["talents"],
+  });
 export type ReplayPlayer = z.infer<typeof replayPlayerSchema>;
 
 /**
@@ -166,16 +200,21 @@ export type ReplayPlayer = z.infer<typeof replayPlayerSchema>;
  * seconds}` objects, to avoid repeating JSON keys per cell in a match with
  * hundreds of occupied cells across 10 heroes.
  */
-export const spatialPresenceEntrySchema = z.object({
-  battletag: z.string(),
-  heroId: z.string(),
-  // Always null today (single-layer maps only) -- reserved for a map like
-  // Haunted Mines whose surface/underground may need distinct calibrations.
-  // See epic-10 section 1.4.
-  layer: z.string().nullable(),
-  cellIndex: z.array(z.number().int().nonnegative()),
-  secondsInCell: z.array(z.number().nonnegative()),
-});
+export const spatialPresenceEntrySchema = z
+  .object({
+    battletag: shortString,
+    heroId: shortString,
+    // Always null today (single-layer maps only) -- reserved for a map like
+    // Haunted Mines whose surface/underground may need distinct calibrations.
+    // See epic-10 section 1.4.
+    layer: shortString.nullable(),
+    cellIndex: z.array(z.number().int().nonnegative()).max(L.cellsPerEntry),
+    secondsInCell: z.array(z.number().nonnegative()).max(L.cellsPerEntry),
+  })
+  .refine((entry) => entry.cellIndex.length === entry.secondsInCell.length, {
+    message: "cellIndex and secondsInCell must have the same length",
+    path: ["secondsInCell"],
+  });
 export type SpatialPresenceEntry = z.infer<typeof spatialPresenceEntrySchema>;
 
 /**
@@ -189,24 +228,32 @@ export type SpatialPresenceEntry = z.infer<typeof spatialPresenceEntrySchema>;
  * heatmaps, literal rotation pathing -- see
  * apps/web/app/composables/useHeatmapSync.ts) needs this instead.
  */
-export const matchHeroTrajectorySchema = z.object({
-  battletag: z.string(),
-  heroId: z.string(),
-  layer: z.string().nullable(),
-  atSeconds: z.array(z.number().int().nonnegative()),
-  x: z.array(z.number().min(0).max(1)),
-  y: z.array(z.number().min(0).max(1)),
-});
+export const matchHeroTrajectorySchema = z
+  .object({
+    battletag: shortString,
+    heroId: shortString,
+    layer: shortString.nullable(),
+    atSeconds: z.array(z.number().int().nonnegative()).max(L.trajectorySamples),
+    x: z.array(z.number().min(0).max(1)).max(L.trajectorySamples),
+    y: z.array(z.number().min(0).max(1)).max(L.trajectorySamples),
+  })
+  .refine((t) => t.atSeconds.length === t.x.length && t.x.length === t.y.length, {
+    message: "atSeconds, x and y must have the same length",
+    path: ["x"],
+  });
 export type MatchHeroTrajectory = z.infer<typeof matchHeroTrajectorySchema>;
 
 export const spatialSchema = z.object({
   schemaVersion: z.number().int().positive(),
-  grid: z.object({ cols: z.number().int().positive(), rows: z.number().int().positive() }),
-  presence: z.array(spatialPresenceEntrySchema),
+  grid: z.object({
+    cols: z.number().int().positive().max(L.gridSide),
+    rows: z.number().int().positive().max(L.gridSide),
+  }),
+  presence: z.array(spatialPresenceEntrySchema).max(L.spatialEntries),
   // Optional so a daemon build older than PARSER_VERSION 1.11 (which
   // doesn't send this yet) still validates -- see replay-upsert.service.ts,
   // which simply skips writing trajectory rows when it's absent.
-  trajectories: z.array(matchHeroTrajectorySchema).optional(),
+  trajectories: z.array(matchHeroTrajectorySchema).max(L.spatialEntries).optional(),
   // ISO timestamp of the map/layer calibration(s) used to normalize this
   // payload's coordinates -- the max `updatedAt` across every layer the
   // daemon had calibrations for when it parsed this replay (see
@@ -218,7 +265,7 @@ export const spatialSchema = z.object({
   // latter shouldn't. Optional so an older daemon build's payload still
   // validates; absent means "can't prove this is fresher", never treated as
   // newer than a stored value.
-  calibratedAt: z.string().optional(),
+  calibratedAt: shortString.optional(),
 });
 export type Spatial = z.infer<typeof spatialSchema>;
 
@@ -237,33 +284,43 @@ export type Spatial = z.infer<typeof spatialSchema>;
  * rebuild needed. A rebuild is only required when the daemon can't *decode*
  * a stat at all (a `heroprotocol` update for a new replay build).
  */
-export const replayPayloadSchema = z.object({
-  replayHash: z.string().min(32),
-  // BattleTag of the player whose machine wrote this replay, derived by the
-  // daemon from the HotS account folder name (the folder *is* the toon
-  // handle -- see daemon-python/src/accounts_discovery.py). Drives account
-  // auto-linking at ingest; never stored on the match itself. Absent for
-  // older daemon builds and for replays whose folder toon handle is not in
-  // the player list, so it must stay optional.
-  selfBattletag: z.string().optional(),
-  parserVersion: z.string(),
-  map: z.string(),
-  gameMode: gameModeSchema,
-  region: z.string(),
-  // "major.minor.revision.baseBuild" (e.g. "2.55.15.96477"), from the
-  // replay header -- see daemon-python/src/parser.py's `_game_version`.
-  gameVersion: z.string(),
-  playedAt: z.string().datetime(),
-  durationSeconds: z.number().int().positive(),
-  players: z.array(replayPlayerSchema).min(2),
-  // Optional so a daemon build older than PARSER_VERSION 1.4 (which doesn't
-  // send this yet) still validates -- see replay-upsert.service.ts, which
-  // simply skips writing timeline rows when it's absent.
-  timeline: matchTimelineSchema.optional(),
-  // Optional: only present when the replay's map has a spatial calibration
-  // at parse time -- absent for an uncalibrated map (the daemon instead
-  // POSTs raw samples to /spatial/samples, see spatial-calibration docs) or
-  // a daemon build older than PARSER_VERSION 1.7.
-  spatial: spatialSchema.optional(),
-});
+export const replayPayloadSchema = z
+  .object({
+    replayHash: z.string().min(32).max(128),
+    // BattleTag of the player whose machine wrote this replay, derived by the
+    // daemon from the HotS account folder name (the folder *is* the toon
+    // handle -- see daemon-python/src/accounts_discovery.py). Drives account
+    // auto-linking at ingest; never stored on the match itself. Absent for
+    // older daemon builds and for replays whose folder toon handle is not in
+    // the player list, so it must stay optional.
+    selfBattletag: shortString.optional(),
+    // Numeric dotted version ("1.19"): compared segment-by-segment by
+    // apps/api/src/lib/parser-version.ts, where a non-numeric segment would
+    // silently compare as 0.
+    parserVersion: z.string().regex(/^\d{1,4}(\.\d{1,4}){1,3}$/, "parserVersion must look like 1.19"),
+    map: shortString.min(1),
+    gameMode: gameModeSchema,
+    region: shortString,
+    // "major.minor.revision.baseBuild" (e.g. "2.55.15.96477"), from the
+    // replay header -- see daemon-python/src/parser.py's `_game_version`.
+    gameVersion: shortString,
+    playedAt: z.string().datetime(),
+    durationSeconds: z.number().int().positive(),
+    players: z.array(replayPlayerSchema).min(2).max(L.players),
+    // Optional so a daemon build older than PARSER_VERSION 1.4 (which doesn't
+    // send this yet) still validates -- see replay-upsert.service.ts, which
+    // simply skips writing timeline rows when it's absent.
+    timeline: matchTimelineSchema.optional(),
+    // Optional: only present when the replay's map has a spatial calibration
+    // at parse time -- absent for an uncalibrated map (the daemon instead
+    // POSTs raw samples to /spatial/samples, see spatial-calibration docs) or
+    // a daemon build older than PARSER_VERSION 1.7.
+    spatial: spatialSchema.optional(),
+  })
+  // The whole pipeline keys per-player data by BattleTag (timeline, spatial,
+  // the (match_id, battletag) unique index) -- a duplicate would 500 at insert.
+  .refine((payload) => new Set(payload.players.map((p) => p.battletag)).size === payload.players.length, {
+    message: "Duplicate battletag in players",
+    path: ["players"],
+  });
 export type ReplayPayload = z.infer<typeof replayPayloadSchema>;

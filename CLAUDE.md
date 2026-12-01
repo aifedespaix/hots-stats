@@ -35,13 +35,16 @@ bun run dev:web                                     # http://localhost:3000
 bun run dev                                         # both, in parallel
 
 bun run typecheck                                   # every workspace (tsc / nuxt typecheck)
+bun run test                                        # every workspace's tests (needs DATABASE_URL for api DB tests)
+bun run test:db:up                                  # local Postgres + migrated/seeded hots_stats_test DB
 bun run build                                       # every workspace
 ```
 
 Per-workspace:
 
 ```bash
-bun run --filter './apps/web' test                  # vitest run (apps/web only has JS tests)
+bun run --filter './apps/api' test                  # bun test; DB-backed suites skip without DATABASE_URL
+bun run --filter './apps/web' test                  # nuxt prepare && vitest run
 bun run --filter './apps/web' test <path/to.test.ts> # single file
 
 bun run --filter './apps/api' check-build <buildId>  # see "Replay ingestion" below
@@ -60,8 +63,8 @@ python -m src.main                                  # tray app: settings window,
 python -m src.main --resync [path]                  # headless: upload every replay on disk, then exit
 ```
 
-CI (`.github/workflows/ci.yml`) runs `bun run typecheck`, `bun run build`, and the daemon's
-`pytest` as separate jobs — there is no repo-wide lint/format command (no ESLint/Biome/Prettier
+CI (`.github/workflows/ci.yml`) runs `bun run typecheck` + `bun run build`, `bun run test` (against a
+Postgres service, migrated and seeded), and the daemon's `pytest` as separate jobs — there is no repo-wide lint/format command (no ESLint/Biome/Prettier
 config at the root).
 
 ## Architecture: replay ingestion, adapters, and versioning
@@ -84,6 +87,15 @@ stored in `raw_replays_quarantine` (`quarantine.service.ts`) instead of being pa
 compatible, the build is marked verified and the queued replays are inserted; if not, a
 build-specific adapter must be hand-written and registered in `CUSTOM_ADAPTERS`
 (`adapters/registry.ts`) before those replays can be processed.
+
+**Ingestion trust rules** (`POST /ingest` accepts any valid PAT, and every payload field is
+client-declared): bodies are capped (`MAX_INGEST_BODY_BYTES`, `routes/ingest.ts`) and the Zod schema
+bounds every array/string (`REPLAY_PAYLOAD_LIMITS`, `replay-payload.ts`, sized from real replays);
+`selfBattletag` is only auto-linked when it is a player of the replay; an existing match is only
+overwritten by its original uploader or an account linked to one of its players
+(`mayOverwriteMatch`, `replay-upsert.service.ts`); concurrent uploads of one game are serialized by
+advisory locks inside the upsert transaction; pending quarantine rows are capped per user. Keep these
+when touching ingestion -- `replay-ingest.service.test.ts` covers them against a real DB.
 
 **Two independent version gates, both bumped only when actually needed:**
 - `MIN_PARSER_VERSION` (`apps/api/src/constants.ts`) vs. the daemon's `PARSER_VERSION`

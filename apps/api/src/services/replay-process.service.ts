@@ -34,9 +34,14 @@ export async function processParsedReplay(
   // Account auto-linking: the daemon stamps each payload with the BattleTag of
   // the HotS account folder the replay came from (see accounts_discovery.py).
   // Best-effort -- a linking hiccup must never fail the replay upload, and an
-  // ingest from an older daemon simply has no selfBattletag.
+  // ingest from an older daemon simply has no selfBattletag. Only a BattleTag
+  // that actually played in this replay is linked: the field is
+  // client-declared, so an arbitrary value would let any token attach any
+  // player's BattleTag (and with it their personal stats) to its account.
   const selfBattletag = typeof rawRecord.selfBattletag === "string" ? rawRecord.selfBattletag : undefined;
-  if (selfBattletag) {
+  if (selfBattletag && !parsed.players.some((player) => player.battletag === selfBattletag)) {
+    console.warn("Ignoring selfBattletag %s: not a player of this replay", selfBattletag);
+  } else if (selfBattletag) {
     try {
       await linkSelfBattletag(userId, selfBattletag, null, "daemon");
     } catch (err) {

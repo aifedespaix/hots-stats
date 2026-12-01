@@ -8,6 +8,7 @@
     "start": "bun run src/index.ts",
     "build": "bun build src/index.ts --outdir dist --target bun",
     "typecheck": "tsc --noEmit",
+    "test": "bun test",
     "check-build": "bun run scripts/check-build.ts",
     "promote-admin": "bun run scripts/promote-admin.ts"
   },

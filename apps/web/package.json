@@ -8,7 +8,7 @@
     "build": "nuxt build",
     "start": "bun .output/server/index.mjs",
     "typecheck": "nuxt typecheck",
-    "test": "vitest run",
+    "test": "nuxt prepare && vitest run",
     "generate:og": "bun run scripts/generate-og.ts",
     "mirror:hero-images": "bun run scripts/mirror-hero-images.ts"
   },
