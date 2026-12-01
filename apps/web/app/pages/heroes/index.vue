@@ -143,7 +143,7 @@ function goToHero(row: Record<string, unknown>) {
         </template>
         <template #cell-heroRole="{ row }">{{ formatHeroRole(row.heroRole as string | null) }}</template>
         <template #cell-winrate="{ row }">
-          <span :class="TONE_TEXT_CLASS[winrateTone(row.winrate as number)]">
+          <span :class="TONE_TEXT_CLASS[sampledWinrateTone(row.winrate as number, row.gamesPlayed as number)]">
             {{ formatPercent(row.winrate as number) }}
           </span>
         </template>

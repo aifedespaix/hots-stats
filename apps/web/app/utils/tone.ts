@@ -12,6 +12,25 @@ export function winrateTone(winrate: number | null | undefined, threshold = 0.5)
   return winrate >= threshold ? "success" : "danger";
 }
 
+/** Below this many games a winrate is noise, not a signal (1 win = "100%"). */
+export const MIN_GAMES_FOR_WINRATE_TONE = 5;
+/** Winrates within this distance of 50% read as a coin flip, not as good/bad. */
+export const NEUTRAL_WINRATE_BAND = 0.02;
+
+/**
+ * `winrateTone` for a winrate measured over `games` games: neutral ("default")
+ * when the sample is too small to mean anything, or when the winrate sits
+ * within the coin-flip band around 50%. Use it wherever the games count is at
+ * hand -- painting a 1-game 0% bright red (or 1-game 100% green) is the most
+ * common way a stats page misleads.
+ */
+export function sampledWinrateTone(winrate: number | null | undefined, games: number | null | undefined): Tone {
+  if (winrate === null || winrate === undefined) return "default";
+  if (games === null || games === undefined || games < MIN_GAMES_FOR_WINRATE_TONE) return "default";
+  if (Math.abs(winrate - 0.5) < NEUTRAL_WINRATE_BAND) return "default";
+  return winrateTone(winrate);
+}
+
 export const TONE_TEXT_CLASS: Record<Tone, string> = {
   default: "text-foreground",
   success: "text-success",

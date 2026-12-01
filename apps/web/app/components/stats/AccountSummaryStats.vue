@@ -24,7 +24,7 @@ const props = withDefaults(
       <UiStatTile
         label="Winrate"
         :value="summary ? formatPercent(summary.winrate ?? 0) : '-'"
-        :tone="winrateTone(summary?.winrate)"
+        :tone="sampledWinrateTone(summary?.winrate, summary?.gamesPlayed)"
       />
       <UiStatTile label="Parties jouées" :value="summary ? String(summary.gamesPlayed) : '-'" />
       <UiStatTile label="Victoires" :value="summary ? String(summary.wins) : '-'" />

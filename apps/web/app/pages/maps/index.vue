@@ -124,7 +124,7 @@ function formLabel(recentForm: boolean[]): string {
           <div v-if="map.gamesPlayed > 0" class="mt-3">
             <div class="flex items-center justify-between gap-2">
               <UiWinrateBar :winrate="map.winrate" class="flex-1" />
-              <p class="shrink-0 font-mono text-sm font-semibold" :class="TONE_TEXT_CLASS[winrateTone(map.winrate)]">
+              <p class="shrink-0 font-mono text-sm font-semibold" :class="TONE_TEXT_CLASS[sampledWinrateTone(map.winrate, map.gamesPlayed)]">
                 {{ formatPercent(map.winrate) }}
               </p>
             </div>

@@ -69,7 +69,10 @@ export function buildDriverRows(drivers: DriverMetric[]): DriverRow[] {
     label: driver.label,
     valueInWins: formatDriverMetric(driver.key, driver.meanInWins),
     valueInLosses: formatDriverMetric(driver.key, driver.meanInLosses),
-    effect: formatEffectSize(driver.effectSize),
+    // Cohen's d over a handful of games is meaningless (a near-zero spread
+    // makes it explode, e.g. +10.94 on 1 win vs 2 losses): the means stay
+    // visible, the effect size only once both sides are reliable.
+    effect: driver.reliable ? formatEffectSize(driver.effectSize) : "—",
     sample: `${driver.winsSample} V / ${driver.lossesSample} D`,
     tone: driverTone(driver),
     reliable: driver.reliable,

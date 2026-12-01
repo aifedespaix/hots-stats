@@ -165,7 +165,7 @@ async function handleLogout() {
               item.featured
                 ? isActive(item.to)
                   ? 'bg-brand font-semibold text-white shadow-md shadow-brand/30'
-                  : 'bg-brand/15 font-semibold text-brand hover:bg-brand/25'
+                  : 'font-semibold text-foreground hover:bg-background'
                 : isActive(item.to)
                   ? 'bg-brand/15 text-brand'
                   : 'text-muted hover:bg-background hover:text-foreground',

@@ -24,4 +24,10 @@ export type GameModeTagKey = GameModeTag["key"];
 
 export const GAME_MODE_TAG_KEYS: GameModeTagKey[] = GAME_MODE_TAGS.map((tag) => tag.key);
 
-export const DEFAULT_GAME_MODE_TAG_KEYS: GameModeTagKey[] = ["ranked"];
+/**
+ * Every real-game mode except custom lobbies. Defaulting to "Classé" alone hid
+ * most of a typical player's history (e.g. 3 of 62 replays for a QM/ARAM
+ * player): empty dashboards and "héros introuvable" on heroes they play every
+ * day. Narrowing stays one click away in the header.
+ */
+export const DEFAULT_GAME_MODE_TAG_KEYS: GameModeTagKey[] = ["ranked", "quickmatch", "aram"];

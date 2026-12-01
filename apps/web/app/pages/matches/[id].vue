@@ -300,7 +300,7 @@ const displayedInsights = computed(() =>
       </div>
       <p class="mt-1 text-sm text-muted">
         {{ formatGameMode(data.match.gameMode) }} · {{ formatDate(data.match.playedAt) }} ·
-        {{ formatDuration(data.match.durationSeconds) }} · {{ data.match.region }}
+        {{ formatDuration(data.match.durationSeconds) }}<template v-if="formatRegion(data.match.region)"> · {{ formatRegion(data.match.region) }}</template>
       </p>
     </div>
 

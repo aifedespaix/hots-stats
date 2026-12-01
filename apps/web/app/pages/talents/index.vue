@@ -485,14 +485,14 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
                 </div>
                 <UTooltip
                   :text="`Borne basse de Wilson (95%) : ${formatPercent(option.wilsonLowerBound)} -- winrate garanti au-delà de ce trait avec ${option.picks} parties observées`"
-                  :popper="{ placement: 'top' }"
+                  :content="{ side: 'top' }"
                 >
                   <div class="mt-1.5">
                     <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" size="sm" />
                   </div>
                 </UTooltip>
                 <div class="mt-1 flex items-center justify-between font-mono text-[11px] text-muted">
-                  <span :class="TONE_TEXT_CLASS[winrateTone(option.winrate)]">{{ formatPercent(option.winrate) }} win</span>
+                  <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks)]">{{ formatPercent(option.winrate) }} win</span>
                   <span>{{ formatPercent(option.pickRate) }} pick · {{ option.picks }}</span>
                 </div>
                 <p v-if="!option.reliable" class="mt-1 flex items-center gap-1 text-[10px] text-accent">

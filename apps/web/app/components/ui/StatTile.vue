@@ -17,8 +17,8 @@ withDefaults(
   >
     <div class="flex items-center gap-1">
       <p class="text-xs uppercase tracking-wide text-muted">{{ label }}</p>
-      <UTooltip v-if="$slots.tooltip" :popper="{ placement: 'top' }">
-        <template #text>
+      <UTooltip v-if="$slots.tooltip" :content="{ side: 'top' }">
+        <template #content>
           <div class="max-w-xs space-y-1.5 py-0.5 text-left text-xs leading-relaxed">
             <slot name="tooltip" />
           </div>

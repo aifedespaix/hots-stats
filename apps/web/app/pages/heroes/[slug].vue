@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { HeroDetailResponse, HeroListResponse, HeroMatchupsResponse, HeroTalentsResponse } from "~/types/analytics";
+import { GAME_MODE_TAGS } from "~/utils/gameModeTags";
 
 definePageMeta({ middleware: "auth" });
 
@@ -109,13 +110,25 @@ const talentsByTier = computed(() => {
   }
   return map;
 });
+
+const heroModeStore = useGameModeStore();
+// A 404 here usually means "no game with this hero *in the active modes*",
+// not "no game at all" -- say which filter is hiding them, since the header
+// filter is global and easy to forget.
+const heroErrorMessage = computed(() => {
+  if (error.value?.statusCode !== 404) return "Impossible de charger ce héros pour le moment.";
+  const modes = GAME_MODE_TAGS.filter((tag) => heroModeStore.activeTags.includes(tag.key))
+    .map((tag) => tag.label)
+    .join(" + ");
+  return `Aucune partie avec ce héros dans les modes sélectionnés (${modes}). Active d'autres modes dans l'en-tête pour l'inclure.`;
+});
 </script>
 
 <template>
   <UiErrorState
     v-if="error"
-    :status-code="404"
-    message="Héros introuvable - tu n'as pas encore de partie enregistrée avec ce héros."
+    :status-code="error.statusCode === 404 ? 404 : error.statusCode"
+    :message="heroErrorMessage"
     back-to="/heroes"
     back-label="Retour aux héros"
   />
@@ -154,7 +167,7 @@ const talentsByTier = computed(() => {
         <UiStatTile
           label="Winrate"
           :value="formatPercent(data.hero.winrate)"
-          :tone="winrateTone(data.hero.winrate)"
+          :tone="sampledWinrateTone(data.hero.winrate, data.hero.gamesPlayed)"
         >
           <template v-if="personalStats && globalStats" #tooltip>
             <p class="flex items-center justify-between gap-3">
