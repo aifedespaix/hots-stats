@@ -133,7 +133,7 @@ const teamImpactChartOptions = computed(() => ({
       >
         <template #cell-heroRole="{ row }">{{ formatHeroRole(row.heroRole as string | null) }}</template>
         <template #cell-winrate="{ row }">
-          <span :class="TONE_TEXT_CLASS[winrateTone(row.winrate as number)]">
+          <span :class="TONE_TEXT_CLASS[sampledWinrateTone(row.winrate as number, row.gamesPlayed as number)]">
             {{ formatPercent(row.winrate as number) }}
           </span>
         </template>
@@ -160,7 +160,7 @@ const teamImpactChartOptions = computed(() => ({
             <UiStatTile
               label="Winrate ici"
               :value="formatPercent(data.personalRanking.winrate)"
-              :tone="winrateTone(data.personalRanking.winrate)"
+              :tone="sampledWinrateTone(data.personalRanking.winrate, data.personalRanking.gamesPlayed)"
               :sublabel="`${data.personalRanking.gamesPlayed} parties`"
             />
             <UiStatTile
@@ -194,7 +194,7 @@ const teamImpactChartOptions = computed(() => ({
         </h2>
         <UiDataTable :columns="personalColumns" :rows="data.personalHeroes" row-key="heroId" mobile-badge-key="winrate">
           <template #cell-winrate="{ row }">
-            <span :class="TONE_TEXT_CLASS[winrateTone(row.winrate as number)]">
+            <span :class="TONE_TEXT_CLASS[sampledWinrateTone(row.winrate as number, row.gamesPlayed as number)]">
               {{ formatPercent(row.winrate as number) }}
             </span>
           </template>
@@ -211,8 +211,8 @@ const teamImpactChartOptions = computed(() => ({
       <div class="mb-3 flex items-center gap-1.5">
         <UIcon name="i-heroicons-shield-check" class="h-4 w-4 text-success" />
         <h2 class="font-heading text-sm font-medium">Impact d'équipe sur cette carte</h2>
-        <UTooltip :popper="{ placement: 'top' }">
-          <template #text>
+        <UTooltip :content="{ side: 'top' }">
+          <template #content>
             <div class="max-w-xs space-y-1.5 py-0.5 text-left text-xs leading-relaxed">
               <p>
                 Participation aux kills, XP générée, survie et une stat propre à ton rôle (dégâts, soins ou dégâts
@@ -246,8 +246,8 @@ const teamImpactChartOptions = computed(() => ({
       <div class="mb-3 flex items-center gap-1.5">
         <UIcon name="i-heroicons-bolt" class="h-4 w-4 text-role-support" />
         <h2 class="font-heading text-sm font-medium">Winrate par niveau de soak</h2>
-        <UTooltip :popper="{ placement: 'top' }">
-          <template #text>
+        <UTooltip :content="{ side: 'top' }">
+          <template #content>
             <div class="max-w-xs space-y-1.5 py-0.5 text-left text-xs leading-relaxed">
               <p>
                 Indicateur relatif : XP générée par minute comparée à ta participation aux kills, sur tes propres

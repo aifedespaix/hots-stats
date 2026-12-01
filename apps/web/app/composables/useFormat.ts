@@ -108,3 +108,17 @@ export function formatTalentName(talentName: string, heroName: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+const REGION_LABELS: Record<string, string> = {
+  "1": "Amériques",
+  "2": "Europe",
+  "3": "Asie",
+  "5": "Chine",
+  "98": "PTR",
+};
+
+/** Battle.net region id from the replay header ("2") -> readable server name. Unknown ids are kept as "Région N"; empty -> "". */
+export function formatRegion(region: string | null | undefined): string {
+  if (!region) return "";
+  return REGION_LABELS[region] ?? `Région ${region}`;
+}

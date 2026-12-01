@@ -3,6 +3,7 @@ import type { DriversResponse, SessionRecapResponse, TrendResponse } from "@hots
 import type { MatchListResponse, StatsSummary } from "~/types/matches";
 import type { NavCardColor } from "~/components/ui/NavCard.vue";
 import { selectWorkAxes } from "~/composables/useProgression";
+import { formatDriverMetric } from "~/utils/driverDisplay";
 import { useSessionRecap } from "~/composables/useSessionRecap";
 
 definePageMeta({ middleware: "auth" });
@@ -226,13 +227,35 @@ function goToMatch(row: Record<string, unknown>) {
         size="sm"
         message="Impossible de charger ton chantier n°1."
       />
+      <NuxtLink
+        v-else-if="topAxis"
+        to="/progress"
+        class="group flex flex-col rounded-lg border border-border bg-surface p-4 transition-colors hover:border-brand/40"
+      >
+        <p class="text-xs uppercase tracking-wide text-muted">Ton chantier n°1</p>
+        <p class="mt-1 font-heading text-lg font-medium">{{ topAxis.label }}</p>
+        <dl class="mt-4 grid grid-cols-2 gap-3">
+          <div>
+            <dt class="text-xs text-muted">En victoire</dt>
+            <dd class="font-mono text-2xl tabular-nums">{{ formatDriverMetric(topAxis.key, topAxis.meanInWins) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">En défaite</dt>
+            <dd class="font-mono text-2xl tabular-nums">{{ formatDriverMetric(topAxis.key, topAxis.meanInLosses) }}</dd>
+          </div>
+        </dl>
+        <p class="mt-auto pt-4 text-xs text-muted">
+          Sur {{ topAxis.winsSample }} victoires et {{ topAxis.lossesSample }} défaites ·
+          <span class="text-brand group-hover:underline">Voir la progression</span>
+        </p>
+      </NuxtLink>
       <UiTeaserLink
         v-else
         to="/progress"
         icon="i-heroicons-arrow-trending-up"
         eyebrow="Ton chantier n°1"
       >
-        {{ topAxis ? topAxis.label : "Pas encore assez de parties — découvre la page Progression" }}
+        Pas encore assez de parties — découvre la page Progression
       </UiTeaserLink>
 
       <ProgressSessionSummaryCard
@@ -240,6 +263,30 @@ function goToMatch(row: Record<string, unknown>) {
         :loading="sessionPending"
         :error="Boolean(sessionError)"
       />
+    </div>
+
+    <div>
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="font-heading text-lg font-medium">Dernières parties</h2>
+        <UiArrowLink to="/matches">Voir tout l'historique</UiArrowLink>
+      </div>
+
+      <UiDataTable
+        :columns="columns"
+        :rows="recentMatches?.matches ?? []"
+        clickable
+        mobile-primary-key="mapName"
+        mobile-secondary-key="playedAt"
+        mobile-badge-key="result"
+        @row-click="goToMatch"
+      >
+        <template #cell-playedAt="{ row }">{{ formatDate(row.playedAt as string) }}</template>
+        <template #cell-gameMode="{ row }">{{ formatGameMode(row.gameMode as never) }}</template>
+        <template #cell-durationSeconds="{ row }">{{ formatDuration(row.durationSeconds as number) }}</template>
+        <template #cell-result="{ row }">
+          <UiResultBadge :won="Boolean(row.winner)" />
+        </template>
+      </UiDataTable>
     </div>
 
     <div class="space-y-6 lg:hidden">
@@ -310,30 +357,6 @@ function goToMatch(row: Record<string, unknown>) {
           />
         </div>
       </div>
-    </div>
-
-    <div>
-      <div class="mb-3 flex items-center justify-between">
-        <h2 class="font-heading text-lg font-medium">Dernières parties</h2>
-        <UiArrowLink to="/matches">Voir tout l'historique</UiArrowLink>
-      </div>
-
-      <UiDataTable
-        :columns="columns"
-        :rows="recentMatches?.matches ?? []"
-        clickable
-        mobile-primary-key="mapName"
-        mobile-secondary-key="playedAt"
-        mobile-badge-key="result"
-        @row-click="goToMatch"
-      >
-        <template #cell-playedAt="{ row }">{{ formatDate(row.playedAt as string) }}</template>
-        <template #cell-gameMode="{ row }">{{ formatGameMode(row.gameMode as never) }}</template>
-        <template #cell-durationSeconds="{ row }">{{ formatDuration(row.durationSeconds as number) }}</template>
-        <template #cell-result="{ row }">
-          <UiResultBadge :won="Boolean(row.winner)" />
-        </template>
-      </UiDataTable>
     </div>
   </div>
 </template>

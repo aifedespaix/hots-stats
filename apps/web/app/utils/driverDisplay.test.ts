@@ -95,6 +95,12 @@ describe("buildDriverRows", () => {
     expect(rows[1]).toMatchObject({ valueInWins: "612.40", effect: "+0.61" });
   });
 
+  test("hides the effect size of an unreliable driver but keeps its means", () => {
+    const rows = buildDriverRows([driver({ effectSize: 10.94, reliable: false })]);
+    expect(rows[0]?.effect).toBe("—");
+    expect(rows[0]?.valueInWins).not.toBe("—");
+  });
+
   test("never renders a signed zero effect", () => {
     const rows = buildDriverRows([driver({ effectSize: -0.001 })]);
     expect(rows[0]?.effect).toBe("0.00");

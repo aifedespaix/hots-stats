@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { outcomeGlyph, winrateGlyph } from "./tone";
+import { outcomeGlyph, sampledWinrateTone, winrateGlyph } from "./tone";
 
 describe("outcomeGlyph", () => {
   test("points up for a win and down for a loss", () => {
@@ -27,5 +27,28 @@ describe("winrateGlyph", () => {
   test("honours a custom threshold like winrateTone does", () => {
     expect(winrateGlyph(0.2, 0)).toBe("▲");
     expect(winrateGlyph(-0.1, 0)).toBe("▼");
+  });
+});
+
+describe("sampledWinrateTone", () => {
+  test("stays neutral below the minimum sample, whatever the winrate", () => {
+    expect(sampledWinrateTone(1, 1)).toBe("default");
+    expect(sampledWinrateTone(0, 4)).toBe("default");
+    expect(sampledWinrateTone(0.8, undefined)).toBe("default");
+  });
+
+  test("stays neutral inside the coin-flip band around 50%", () => {
+    expect(sampledWinrateTone(0.5, 40)).toBe("default");
+    expect(sampledWinrateTone(0.51, 40)).toBe("default");
+    expect(sampledWinrateTone(0.485, 40)).toBe("default");
+  });
+
+  test("colours a clear winrate over a real sample", () => {
+    expect(sampledWinrateTone(0.6, 5)).toBe("success");
+    expect(sampledWinrateTone(0.4, 12)).toBe("danger");
+  });
+
+  test("is neutral without a winrate", () => {
+    expect(sampledWinrateTone(null, 10)).toBe("default");
   });
 });
