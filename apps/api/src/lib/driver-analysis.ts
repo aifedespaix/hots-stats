@@ -55,7 +55,8 @@ export interface DriverMatchInput {
   assists: number;
   heroDamage: number;
   experienceContribution: number;
-  /** Kills by every player on the subject's team, subject included. */
+  /** Takedowns available to the subject's team: the opposing team's hero deaths
+   * (kill participation denominator -- keeps KP within [0, 1]). */
   teamKills: number;
   /** Subject deaths before EARLY_DEATH_BEFORE_SECONDS; null when the match has
    * no death log at all (never read as "zero early deaths"). */

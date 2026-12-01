@@ -41,12 +41,15 @@ function targetCondition(target: FaceAFaceTarget, mode?: GameMode[]) {
  * scope -- it would still render, just compare nonsense.
  */
 export async function getPlayerOverviewStats(target: FaceAFaceTarget, mode?: GameMode[]): Promise<FaceAFaceOverviewStats> {
+  // Kill participation denominator: the *opposing* team's hero deaths, i.e. every
+  // takedown this team could have taken part in. Not this team's summed kills --
+  // an assist on a death with no hero killer (tower, minions) made KP exceed 100%.
   const teamKills = db.$with("team_kills").as(
     db
       .select({
         matchId: matchPlayers.matchId,
         team: matchPlayers.team,
-        teamKills: sql<number>`sum(${matchPlayers.kills})`.as("team_kills"),
+        teamKills: sql<number>`sum(${matchPlayers.deaths})`.as("team_kills"),
       })
       .from(matchPlayers)
       .groupBy(matchPlayers.matchId, matchPlayers.team),
@@ -76,7 +79,7 @@ export async function getPlayerOverviewStats(target: FaceAFaceTarget, mode?: Gam
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
-    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), eq(teamKills.team, matchPlayers.team)))
+    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), ne(teamKills.team, matchPlayers.team)))
     .where(targetCondition(target, mode));
 
   const gamesPlayed = row?.gamesPlayed ?? 0;

@@ -1,6 +1,6 @@
 import { db, heroes, matchPlayers, matches, talentPicks } from "@hots-stats/db";
 import type { GameMode, NormalizedMetrics, TalentTierStats } from "@hots-stats/shared-types";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { type Scope, scopeConditions } from "../lib/account-selection";
 import { normalizeMetrics } from "./metrics.service";
 
@@ -29,12 +29,15 @@ async function heroStatsQuery(
   mode?: GameMode[],
   mapId?: string,
 ) {
+  // Kill participation denominator: the *opposing* team's hero deaths, i.e. every
+  // takedown this team could have taken part in. Not this team's summed kills --
+  // an assist on a death with no hero killer (tower, minions) made KP exceed 100%.
   const teamKills = db.$with("team_kills").as(
     db
       .select({
         matchId: matchPlayers.matchId,
         team: matchPlayers.team,
-        teamKills: sql<number>`sum(${matchPlayers.kills})`.as("team_kills"),
+        teamKills: sql<number>`sum(${matchPlayers.deaths})`.as("team_kills"),
       })
       .from(matchPlayers)
       .groupBy(matchPlayers.matchId, matchPlayers.team),
@@ -76,7 +79,7 @@ async function heroStatsQuery(
     .from(matchPlayers)
     .innerJoin(heroes, eq(heroes.id, matchPlayers.heroId))
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
-    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), eq(teamKills.team, matchPlayers.team)))
+    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), ne(teamKills.team, matchPlayers.team)))
     .where(and(...conditions))
     .groupBy(matchPlayers.heroId, heroes.name, heroes.role);
 }

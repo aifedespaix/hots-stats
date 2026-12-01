@@ -32,12 +32,15 @@ const emptyBaseline: Baseline = {
  * select, and touching its shape would ripple into the Heroes list/detail
  * pages that already depend on it. */
 async function getBaseline(scope: Scope, heroId: string, mode?: GameMode[]): Promise<Baseline> {
+  // Kill participation denominator: the *opposing* team's hero deaths, i.e. every
+  // takedown this team could have taken part in. Not this team's summed kills --
+  // an assist on a death with no hero killer (tower, minions) made KP exceed 100%.
   const teamKills = db.$with("team_kills").as(
     db
       .select({
         matchId: matchPlayers.matchId,
         team: matchPlayers.team,
-        teamKills: sql<number>`sum(${matchPlayers.kills})`.as("team_kills"),
+        teamKills: sql<number>`sum(${matchPlayers.deaths})`.as("team_kills"),
       })
       .from(matchPlayers)
       .groupBy(matchPlayers.matchId, matchPlayers.team),
@@ -66,7 +69,7 @@ async function getBaseline(scope: Scope, heroId: string, mode?: GameMode[]): Pro
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
-    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), eq(teamKills.team, matchPlayers.team)))
+    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), ne(teamKills.team, matchPlayers.team)))
     .where(and(...conditions));
 
   if (!row || row.gamesPlayed === 0) return emptyBaseline;
@@ -106,12 +109,15 @@ async function getAllMatchupEntries(
   const a = alias(matchPlayers, "a");
   const b = alias(matchPlayers, "b");
   const heroB = alias(heroes, "hero_b");
+  // Kill participation denominator: the *opposing* team's hero deaths, i.e. every
+  // takedown this team could have taken part in. Not this team's summed kills --
+  // an assist on a death with no hero killer (tower, minions) made KP exceed 100%.
   const teamKills = db.$with("team_kills").as(
     db
       .select({
         matchId: matchPlayers.matchId,
         team: matchPlayers.team,
-        teamKills: sql<number>`sum(${matchPlayers.kills})`.as("team_kills"),
+        teamKills: sql<number>`sum(${matchPlayers.deaths})`.as("team_kills"),
       })
       .from(matchPlayers)
       .groupBy(matchPlayers.matchId, matchPlayers.team),
@@ -145,7 +151,7 @@ async function getAllMatchupEntries(
     .innerJoin(b, and(eq(b.matchId, a.matchId), ne(b.team, a.team), ne(b.id, a.id)))
     .innerJoin(matches, eq(matches.id, a.matchId))
     .innerJoin(heroB, eq(heroB.id, b.heroId))
-    .innerJoin(teamKills, and(eq(teamKills.matchId, a.matchId), eq(teamKills.team, a.team)))
+    .innerJoin(teamKills, and(eq(teamKills.matchId, a.matchId), ne(teamKills.team, a.team)))
     .where(and(...conditions))
     .groupBy(b.heroId, heroB.name, heroB.role);
 

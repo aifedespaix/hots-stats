@@ -16,7 +16,7 @@ import {
   type SoakWinrateStats,
   type TeamImpactStats,
 } from "@hots-stats/shared-types";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { type Scope, scopeConditions } from "../lib/account-selection";
 import { normalCdf } from "../lib/normal-cdf";
 import { wilsonLowerBound } from "../lib/wilson";
@@ -244,17 +244,20 @@ interface RoleMapAggregate {
  * Mean and population stddev of the four Team Impact rate stats, for every
  * ranked game played with `role` on `mapId` -- app-wide when `scope` is
  * omitted (the reference population), or just this user's when given. Rates
- * are computed inline in SQL (per-minute, kill-participation against that
- * match's team total kills) and aggregated directly with `avg`/`stddev_pop`
+ * are computed inline in SQL (per-minute, kill-participation against the
+ * opposing team's hero deaths) and aggregated directly with `avg`/`stddev_pop`
  * rather than fetched per-row, since only the two moments are needed.
  */
 async function roleMapAggregate(mapId: string, role: HeroRole, scope?: Scope): Promise<RoleMapAggregate> {
+  // Kill participation denominator: the *opposing* team's hero deaths, i.e. every
+  // takedown this team could have taken part in. Not this team's summed kills --
+  // an assist on a death with no hero killer (tower, minions) made KP exceed 100%.
   const teamKills = db.$with("team_kills_impact").as(
     db
       .select({
         matchId: matchPlayers.matchId,
         team: matchPlayers.team,
-        teamKills: sql<number>`sum(${matchPlayers.kills})`.as("team_kills"),
+        teamKills: sql<number>`sum(${matchPlayers.deaths})`.as("team_kills"),
       })
       .from(matchPlayers)
       .groupBy(matchPlayers.matchId, matchPlayers.team),
@@ -285,7 +288,7 @@ async function roleMapAggregate(mapId: string, role: HeroRole, scope?: Scope): P
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
     .innerJoin(heroes, eq(heroes.id, matchPlayers.heroId))
-    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), eq(teamKills.team, matchPlayers.team)))
+    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), ne(teamKills.team, matchPlayers.team)))
     .where(and(...conditions));
 
   return (
@@ -373,12 +376,15 @@ interface SoakRow {
 }
 
 async function getSoakRows(scope: Scope, mapId: string): Promise<SoakRow[]> {
+  // Kill participation denominator: the *opposing* team's hero deaths, i.e. every
+  // takedown this team could have taken part in. Not this team's summed kills --
+  // an assist on a death with no hero killer (tower, minions) made KP exceed 100%.
   const teamKills = db.$with("team_kills_soak").as(
     db
       .select({
         matchId: matchPlayers.matchId,
         team: matchPlayers.team,
-        teamKills: sql<number>`sum(${matchPlayers.kills})`.as("team_kills"),
+        teamKills: sql<number>`sum(${matchPlayers.deaths})`.as("team_kills"),
       })
       .from(matchPlayers)
       .groupBy(matchPlayers.matchId, matchPlayers.team),
@@ -393,7 +399,7 @@ async function getSoakRows(scope: Scope, mapId: string): Promise<SoakRow[]> {
     })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
-    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), eq(teamKills.team, matchPlayers.team)))
+    .innerJoin(teamKills, and(eq(teamKills.matchId, matchPlayers.matchId), ne(teamKills.team, matchPlayers.team)))
     .where(and(...scopeConditions([eq(matches.mapId, mapId), rankedModeCondition()], scope, matchPlayers.battletag)));
 }
 

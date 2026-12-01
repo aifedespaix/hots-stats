@@ -142,7 +142,7 @@ const EFFICIENCY_READY = {
   pillar: "efficiency",
   status: "ready",
   verdict: "positive",
-  summary: "KDA de 5.00, au-dessus de la moyenne de ton équipe (2.23), avec 65% de participation aux kills.",
+  summary: "KDA de 5.00, au-dessus de la moyenne de ton équipe (2.23), avec 60% de participation aux kills.",
   metricLabel: "KDA",
   metricValue: "5.00",
 };

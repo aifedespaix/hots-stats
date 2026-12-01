@@ -30,10 +30,13 @@ export { TALENT_TIER_LEVELS } from "@hots-stats/shared-types";
 /** Enriches the raw per-player box score with match-relative ratios (kill
  * participation, damage/death, XP share) and the viewer's ally/self flags. */
 export function buildScoreboardRows(players: MatchDetailPlayer[], myBattletags: Set<string>): ScoreboardRow[] {
-  const teamKills = new Map<number, number>();
+  // Kill participation denominator = the opposing team's hero deaths (every
+  // takedown this team could have joined), not the team's summed kills: an
+  // assist on a tower/minion kill made the latter exceed 100%.
+  const teamDeaths = new Map<number, number>();
   const teamXp = new Map<number, number>();
   for (const p of players) {
-    teamKills.set(p.team, (teamKills.get(p.team) ?? 0) + p.kills);
+    teamDeaths.set(p.team, (teamDeaths.get(p.team) ?? 0) + p.deaths);
     teamXp.set(p.team, (teamXp.get(p.team) ?? 0) + p.experienceContribution);
   }
   // Falls back to team 0 as the reference "ally" side when the viewer isn't
@@ -43,11 +46,11 @@ export function buildScoreboardRows(players: MatchDetailPlayer[], myBattletags: 
   const myTeam = players.find((p) => myBattletags.has(p.battletag.toLowerCase()))?.team ?? 0;
 
   return players.map((p) => {
-    const teamKillTotal = teamKills.get(p.team) ?? 0;
+    const takedownsAvailable = teamDeaths.get(p.team === 0 ? 1 : 0) ?? 0;
     const teamXpTotal = teamXp.get(p.team) ?? 0;
     return {
       ...p,
-      killParticipation: teamKillTotal > 0 ? (p.kills + p.assists) / teamKillTotal : 0,
+      killParticipation: takedownsAvailable > 0 ? Math.min(1, (p.kills + p.assists) / takedownsAvailable) : 0,
       damagePerDeath: p.heroDamage / Math.max(p.deaths, 1),
       xpShare: teamXpTotal > 0 ? p.experienceContribution / teamXpTotal : 0,
       isAlly: p.team === myTeam,
