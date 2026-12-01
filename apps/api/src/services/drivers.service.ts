@@ -107,16 +107,19 @@ export async function loadDriverMatchInputs(
     .select({
       matchId: matchPlayers.matchId,
       team: matchPlayers.team,
-      kills: matchPlayers.kills,
+      deaths: matchPlayers.deaths,
     })
     .from(matchPlayers)
     .where(inArray(matchPlayers.matchId, matchIds));
 
+  // Kill participation denominator: the opposing team's hero deaths (every
+  // takedown the subject's team could have taken part in) -- not the team's
+  // summed kills, which an assist on a tower/minion kill pushed above 100%.
   const teamKillsByMatch = new Map<string, number>();
   for (const row of rosterRows) {
     const subject = subjectsByMatch.get(row.matchId);
-    if (!subject || row.team !== subject.team) continue;
-    teamKillsByMatch.set(row.matchId, (teamKillsByMatch.get(row.matchId) ?? 0) + row.kills);
+    if (!subject || row.team === subject.team) continue;
+    teamKillsByMatch.set(row.matchId, (teamKillsByMatch.get(row.matchId) ?? 0) + row.deaths);
   }
 
   const deathRows = await db
