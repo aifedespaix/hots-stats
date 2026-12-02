@@ -928,3 +928,29 @@ def test_heroprotocol_bump_resets_parse_retry_budget(tmp_path):
 
     assert exhausted.status == "skipped"
     assert bumped.status == "error"
+
+
+def test_a_426_spends_no_retry_and_reposts_the_cached_payload_after_the_update(tmp_path):
+    """The API refusing this daemon's release says nothing about the replay: no local error row, no
+    error report, no parse attempt counted -- just an "outdated" outcome for the scheduler to hold
+    the queue on, and the parsed payload kept for the upload after the update."""
+    client, replay, sync_state, payload = _retry_setup(tmp_path)
+    cache = PayloadCache()
+    refused = api_client.DaemonOutdatedError("Cette version du daemon n'est plus acceptée", "1.0.90")
+    ok = api_client.IngestResult(upserted=True, match_id="m1")
+
+    with patch("src.ingestion.replay_parser.parse_replay", return_value=dict(payload)) as parse:
+        with patch.object(client, "post_replay", side_effect=[refused, ok]):
+            with patch.object(client, "post_ingest_error") as report:
+                outcome = ingest_file(client, replay, sync_state, payload_cache=cache)
+                assert outcome.status == "error"
+                assert outcome.error_kind == "outdated"
+                assert outcome.min_daemon_version == "1.0.90"
+                assert sync_state.get_error_records() == []
+                assert len(cache) == 1
+
+                retried = ingest_file(client, replay, sync_state, payload_cache=cache)
+
+    report.assert_not_called()
+    assert retried.status == "uploaded"
+    assert parse.call_count == 1

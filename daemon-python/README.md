@@ -330,6 +330,27 @@ jour** button runs a check on demand instead of waiting for the next
 scheduled cycle — useful right after a release goes out. All of this only
 runs in the compiled build; `python -m src.main` in dev never self-updates.
 
+**Channels (stable / beta).** Every release is first published as a GitHub
+*pre-release* (`build-daemon.yml`): only daemons with **Canal bêta** ticked
+(Config › Mises à jour, stored as `betaChannelEnabled` in `config.json`)
+install it, through a Velopack `GithubSource` that includes pre-releases.
+Everyone else (the default) only sees releases promoted to stable by
+`.github/workflows/promote-daemon.yml`. A new parser therefore runs on a few
+players' machines first; `/admin/errors` breaks the reported errors down per
+daemon version to spot a regression before promoting. Versions are shared
+between channels, so unticking the box never downgrades: the daemon stays on
+its version until stable catches up. The setting is read at every check — no
+restart needed.
+
+**Minimum daemon version.** Every request carries `X-Daemon-Version`. When the
+API's `MIN_DAEMON_VERSION` is above this build, `POST /ingest` answers `426`
+(also announced by `GET /ingest/version` as `minDaemonVersion`): the upload
+scheduler holds every upload (Sync tab: *Suspendu : mise à jour du daemon
+requise*, tray hover text *mise à jour requise*) without counting an attempt
+or recording an error, a tray toast explains why, and an update check is forced
+— installed right away when auto-update is on, offered otherwise. The hold lifts
+after the update restarts the daemon (or if the API lowers its minimum).
+
 **How the install and the swap actually work:** updates are handled by
 [Velopack](https://velopack.io/), not by any hand-rolled download-and-
 overwrite logic in this repo. `src/updater.py` holds a

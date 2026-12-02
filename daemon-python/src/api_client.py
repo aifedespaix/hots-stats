@@ -9,9 +9,15 @@ from typing import Sequence
 
 import requests
 
+from . import constants
 from .config import Config
 
 logger = logging.getLogger(__name__)
+
+# Every request names this daemon's release, so the API can refuse uploads from one older than its
+# `MIN_DAEMON_VERSION` (426, see `DaemonOutdatedError`). Must match `DAEMON_VERSION_HEADER` in
+# apps/api/src/lib/daemon-version.ts (apps/api/src/constants.test.ts checks it).
+DAEMON_VERSION_HEADER = "X-Daemon-Version"
 
 _MAX_ATTEMPTS = 4
 _BACKOFF_SECONDS = 2.0
@@ -51,6 +57,18 @@ class QuarantinedError(ApiClientError):
         self.base_build = base_build
 
 
+class DaemonOutdatedError(ApiClientError):
+    """`POST /ingest` answered 426 (`code: "daemon_outdated"`): this daemon's `APP_VERSION` is below
+    the API's `MIN_DAEMON_VERSION`. Says nothing about the replay, and no retry can succeed before
+    the daemon updates: the caller keeps the replay queued without spending a retry, holds the
+    queue, and forces an update check (see app.py's `_on_daemon_outdated`). Raised on the first
+    426, never retried within `post_replay`."""
+
+    def __init__(self, message: str, min_version: str | None) -> None:
+        super().__init__(message)
+        self.min_version = min_version
+
+
 class ApiUnavailableError(ApiClientError):
     """The API couldn't be reached or said it's temporarily down: a network error, a gateway /
     availability status (502/503/504, from the reverse proxy in front of a stopped API), a timeout
@@ -86,6 +104,7 @@ class ApiClient:
         self._base_url = config.api_base_url
         self._session = requests.Session()
         self._session.headers["Authorization"] = f"Bearer {config.access_token}"
+        self._session.headers[DAEMON_VERSION_HEADER] = constants.APP_VERSION
 
     def post_replay(self, payload: dict) -> IngestResult:
         """POSTs a replay payload, retrying on network errors and 5xx responses.
@@ -114,6 +133,8 @@ class ApiClient:
             else:
                 if response.status_code == 401:
                     raise AuthError("Access token was rejected (invalid or revoked).")
+                if response.status_code == 426:
+                    raise _daemon_outdated_error(response)
                 if response.status_code == 400:
                     detail = _safe_json(response)
                     raise ValidationError("Server rejected the replay payload.", detail)
@@ -268,6 +289,19 @@ class ApiClient:
             return None
 
 
+def _daemon_outdated_error(response: requests.Response) -> DaemonOutdatedError:
+    body = _safe_json(response)
+    body = body if isinstance(body, dict) else {}
+    min_version = body.get("minDaemonVersion")
+    message = body.get("error")
+    return DaemonOutdatedError(
+        message
+        if isinstance(message, str) and message
+        else f"This daemon (v{constants.APP_VERSION}) is older than the API accepts; update it.",
+        min_version if isinstance(min_version, str) and min_version else None,
+    )
+
+
 def _safe_json(response: requests.Response) -> object:
     try:
         return response.json()
@@ -305,7 +339,7 @@ def fetch_version(base_url: str, access_token: str, timeout: float = 5.0) -> dic
     try:
         response = requests.get(
             f"{base_url.rstrip('/')}/ingest/version",
-            headers={"Authorization": f"Bearer {access_token}"},
+            headers={"Authorization": f"Bearer {access_token}", DAEMON_VERSION_HEADER: constants.APP_VERSION},
             timeout=timeout,
         )
     except requests.RequestException:

@@ -92,11 +92,13 @@ Nothing was pushed automatically. Procedure (from `daemon-python/`):
    Matches stored before 1.21 have no `protocolBuild` (the page shows how many): ones of build B
    were fallback-decoded too if B was newer than the decoder bundled at the time. Count them with
    `SELECT count(*) FROM matches WHERE protocol_build IS NULL AND game_version LIKE '%.B'`.
-   Otherwise (CLAUDE.md, "Two independent version gates"): replays refused as incoherent need no
+   Otherwise (CLAUDE.md, "Version gates"): replays refused as incoherent need no
    bump, their retry budget is keyed on the heroprotocol version too (`parse_attempt_key`); and
    `MIN_HEROPROTOCOL_VERSION` (`apps/api/src/constants.ts`) only if a build cannot be read at all
    without the new decoder, to make old daemons self-update.
-7. Release the daemon (`.github/workflows/build-daemon.yml`) and close this issue.
+7. Release the daemon (`.github/workflows/build-daemon.yml`: published as a beta), check its row in
+   `/admin/errors` ("Par version du daemon"), promote it (`.github/workflows/promote-daemon.yml`)
+   and close this issue.
 """
 
 

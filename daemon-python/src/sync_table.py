@@ -230,7 +230,17 @@ class SyncTable(ttk.Frame):
 
     def _update_controls(self, snapshot) -> None:
         required = self._dependency_required()
-        if required:
+        outdated = snapshot is not None and snapshot.blocked == "outdated"
+        if outdated:
+            minimum = getattr(snapshot, "required_daemon_version", None)
+            self._banner.configure(
+                text="⚠ Mise à jour requise"
+                + (f" (daemon ≥ v{minimum})" if minimum else "")
+                + " : le serveur n'accepte plus cette version, la synchronisation est suspendue. "
+                "Ouvrez Config › Mises à jour."
+            )
+            self._banner.pack(fill="x", before=self._tree.master, pady=(0, 6))
+        elif required:
             self._banner.configure(
                 text=f"⚠ Mise à jour requise (heroprotocol ≥ {required}) : la synchronisation des anciennes "
                 "parties est suspendue. Ouvrez Config › Mises à jour."
@@ -247,6 +257,7 @@ class SyncTable(ttk.Frame):
         )
         reasons = {
             "auth": "Suspendu : jeton refusé",
+            "outdated": "Suspendu : mise à jour du daemon requise",
             "paused": "En pause",
             "game": "En attente de la fin de la partie",
             "dependency": "Mise à jour requise avant de continuer",

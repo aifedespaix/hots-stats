@@ -1,7 +1,8 @@
-import { type DaemonIngestError, daemonIngestErrors, db } from "@hots-stats/db";
+import { type DaemonIngestError, daemonIngestErrorVersions, daemonIngestErrors, db } from "@hots-stats/db";
 import type { DaemonErrorReportInput } from "@hots-stats/shared-types";
 import { type SQL, and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { isVersionGreater } from "../lib/parser-version";
 
 type ErrorValues = typeof daemonIngestErrors.$inferInsert;
 
@@ -84,22 +85,118 @@ export async function recordDaemonError(userId: string, input: DaemonErrorReport
     lastOccurredAt: now,
     resolvedAt: null,
   };
-  const insert = db.insert(daemonIngestErrors).values(plan.values);
-  if (plan.kind === "fingerprint") {
-    await insert.onConflictDoUpdate({
-      target: [daemonIngestErrors.userId, daemonIngestErrors.fingerprint],
-      targetWhere: sql`${daemonIngestErrors.fingerprint} IS NOT NULL`,
-      set,
-    });
-  } else if (plan.kind === "replay") {
-    await insert.onConflictDoUpdate({
-      target: [daemonIngestErrors.userId, daemonIngestErrors.replayHash],
-      targetWhere: sql`${daemonIngestErrors.fingerprint} IS NULL`,
-      set,
-    });
-  } else {
-    await insert;
-  }
+  await db.transaction(async (tx) => {
+    const insert = tx.insert(daemonIngestErrors).values(plan.values);
+    const returning = { id: daemonIngestErrors.id };
+    const [row] =
+      plan.kind === "fingerprint"
+        ? await insert
+            .onConflictDoUpdate({
+              target: [daemonIngestErrors.userId, daemonIngestErrors.fingerprint],
+              targetWhere: sql`${daemonIngestErrors.fingerprint} IS NOT NULL`,
+              set,
+            })
+            .returning(returning)
+        : plan.kind === "replay"
+          ? await insert
+              .onConflictDoUpdate({
+                target: [daemonIngestErrors.userId, daemonIngestErrors.replayHash],
+                targetWhere: sql`${daemonIngestErrors.fingerprint} IS NULL`,
+                set,
+              })
+              .returning(returning)
+          : await insert.returning(returning);
+    if (!row) return;
+    // Per-release counter (see daemon_ingest_error_versions): what the parent row's "newest
+    // version" can't say -- which release a failure started with, and how much each one reports.
+    await tx
+      .insert(daemonIngestErrorVersions)
+      .values({
+        errorId: row.id,
+        daemonVersion: input.daemonVersion ?? UNKNOWN_DAEMON_VERSION,
+        occurrenceCount: input.occurrences,
+        firstOccurredAt: now,
+        lastOccurredAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [daemonIngestErrorVersions.errorId, daemonIngestErrorVersions.daemonVersion],
+        set: {
+          occurrenceCount: sql`${daemonIngestErrorVersions.occurrenceCount} + ${input.occurrences}`,
+          lastOccurredAt: now,
+        },
+      });
+  });
+}
+
+/** `daemon_ingest_error_versions.daemon_version` of a report that carried none. */
+export const UNKNOWN_DAEMON_VERSION = "unknown";
+
+export interface DaemonVersionBreakdownRow {
+  daemonVersion: string;
+  /** Distinct fingerprints (triage keys) this release reported, open or resolved. */
+  fingerprints: number;
+  /** Of those, the ones still open. */
+  openFingerprints: number;
+  /** Fingerprints this release was the *first* to report: a regression it introduced shows up here. */
+  newFingerprints: number;
+  occurrences: number;
+  affectedUsers: number;
+  firstOccurredAt: string;
+  lastOccurredAt: string;
+}
+
+/**
+ * `GET /admin/errors/versions`: daemon-reported errors per daemon release (from
+ * `daemon_ingest_error_versions`), newest release first, `unknown` last. Compare a fresh (beta)
+ * release's `newFingerprints` / occurrences with the previous one before promoting it to stable.
+ */
+export async function getDaemonErrorVersionBreakdown(limit = 30): Promise<DaemonVersionBreakdownRow[]> {
+  const rows = (await db.execute(sql`
+    WITH reports AS (
+      SELECT COALESCE(e.fingerprint, 'row:' || e.id::text) AS key, e.status, e.user_id,
+             v.daemon_version, v.occurrence_count, v.first_occurred_at, v.last_occurred_at
+      FROM ${daemonIngestErrorVersions} v
+      JOIN ${daemonIngestErrors} e ON e.id = v.error_id
+    ),
+    first_version AS (
+      SELECT DISTINCT ON (key) key, daemon_version
+      FROM reports
+      ORDER BY key, first_occurred_at ASC
+    )
+    SELECT r.daemon_version AS "daemonVersion",
+           count(DISTINCT r.key)::integer AS "fingerprints",
+           (count(DISTINCT r.key) FILTER (WHERE r.status = 'open'))::integer AS "openFingerprints",
+           (SELECT count(*)::integer FROM first_version f WHERE f.daemon_version = r.daemon_version) AS "newFingerprints",
+           sum(r.occurrence_count)::integer AS "occurrences",
+           count(DISTINCT r.user_id)::integer AS "affectedUsers",
+           min(r.first_occurred_at) AS "firstOccurredAt",
+           max(r.last_occurred_at) AS "lastOccurredAt"
+    FROM reports r
+    GROUP BY r.daemon_version
+  `)) as unknown as Array<Omit<DaemonVersionBreakdownRow, "firstOccurredAt" | "lastOccurredAt"> & {
+    firstOccurredAt: Date | string;
+    lastOccurredAt: Date | string;
+  }>;
+
+  return [...rows]
+    .sort((a, b) => compareDaemonVersionsDesc(a.daemonVersion, b.daemonVersion))
+    .slice(0, limit)
+    .map((row) => ({
+      ...row,
+      firstOccurredAt: new Date(row.firstOccurredAt).toISOString(),
+      lastOccurredAt: new Date(row.lastOccurredAt).toISOString(),
+    }));
+}
+
+/** Newest dotted version first; anything non-numeric (`unknown`, dev builds) after them. */
+export function compareDaemonVersionsDesc(a: string, b: string): number {
+  const numeric = /^[0-9]+(\.[0-9]+)*$/;
+  const aNum = numeric.test(a);
+  const bNum = numeric.test(b);
+  if (aNum !== bNum) return aNum ? -1 : 1;
+  if (!aNum) return a.localeCompare(b);
+  if (a === b) return 0;
+  return isVersionGreater(a, b) ? -1 : isVersionGreater(b, a) ? 1 : 0;
 }
 
 export const DAEMON_ERROR_SORTS = ["lastSeen", "occurrences"] as const;

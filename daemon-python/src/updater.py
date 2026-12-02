@@ -67,7 +67,17 @@ IS_FROZEN = "__compiled__" in globals()
 # Where updates come from -- constructing a `GithubSource` itself is cheap
 # and side-effect-free (no network call, no install-layout lookup), so it's
 # safe to do at module import time.
+#
+# Two update channels, one release feed: every daemon release is published as a GitHub
+# *pre-release* first (build-daemon.yml) and becomes a normal release once promoted
+# (promote-daemon.yml). Velopack's `GithubSource` ignores pre-releases unless its `prerelease`
+# flag is set, so the stable source only ever sees promoted releases while the beta source -- what
+# a player who ticked "Canal bêta" in the settings window uses (config.py's `betaChannelEnabled`)
+# -- sees every release, a new parser included, as soon as it is built. Same version numbers on
+# both, so leaving the beta never needs a downgrade: the player simply stays on the version they
+# have until stable catches up.
 _update_source = velopack.GithubSource(_GITHUB_REPO_URL, None, False)
+_beta_update_source = velopack.GithubSource(_GITHUB_REPO_URL, None, True)
 
 # The `UpdateManager` itself is deliberately *not* constructed eagerly here,
 # even though it's conceptually the same kind of shared, constructed-once
@@ -81,6 +91,19 @@ _update_source = velopack.GithubSource(_GITHUB_REPO_URL, None, False)
 # unconditionally. See `_get_update_manager` for the lazy singleton that
 # avoids this while still sharing one instance across every real caller.
 _update_manager: velopack.UpdateManager | None = None
+_beta_update_manager: velopack.UpdateManager | None = None
+
+
+def _beta_channel_enabled() -> bool:
+    from .config import is_beta_channel_enabled
+
+    return is_beta_channel_enabled()
+
+
+def current_channel() -> str:
+    """"beta" or "stable", from the settings window's "Canal bêta" checkbox (re-read on every
+    check, so toggling it needs no restart)."""
+    return "beta" if _beta_channel_enabled() else "stable"
 
 
 def _get_update_manager() -> velopack.UpdateManager:
@@ -91,8 +114,14 @@ def _get_update_manager() -> velopack.UpdateManager:
     only built by gui.py's `_build_config_tab` when `IS_FROZEN` -- so by the time
     this runs, the process is expected to be a real Velopack-installed
     build, where `UpdateManager`'s install-layout auto-detection succeeds.
+
+    One manager per channel (see `_update_source`), each built at most once.
     """
-    global _update_manager
+    global _update_manager, _beta_update_manager
+    if _beta_channel_enabled():
+        if _beta_update_manager is None:
+            _beta_update_manager = velopack.UpdateManager(_beta_update_source)
+        return _beta_update_manager
     if _update_manager is None:
         _update_manager = velopack.UpdateManager(_update_source)
     return _update_manager
@@ -561,12 +590,23 @@ def perform_update(update: AvailableUpdate, status: UpdateStatusTracker) -> bool
         return True
 
 
-def trigger_manual_update(status: UpdateStatusTracker) -> None:
+def trigger_manual_update(
+    status: UpdateStatusTracker,
+    *,
+    install: bool = True,
+    on_update_found: Callable[[AvailableUpdate], None] | None = None,
+) -> None:
     """Runs one check-and-apply cycle right now, on a background thread --
-    what the settings window's "Mettre à jour maintenant" button calls.
+    what the settings window's "Mettre à jour maintenant" button calls, and
+    what the daemon forces when the API refuses its version (app.py's
+    `_on_daemon_outdated`) or its `heroprotocol` (the dependency guard).
     Safe to call even while the background `watch_for_updates` loop is
     mid-cycle: `perform_update`'s `try_begin` guard means only one of them
-    actually downloads."""
+    actually downloads.
+
+    `install=False` (auto-update turned off) only checks: a found update is
+    reported on `status` (AVAILABLE) and to `on_update_found`, and left for
+    the player to install from the settings window."""
 
     def _run() -> None:
         status.set(phase=UpdatePhase.CHECKING, message=None)
@@ -578,6 +618,14 @@ def trigger_manual_update(status: UpdateStatusTracker) -> None:
                 progress=None,
                 message="Aucune mise à jour disponible.",
             )
+            return
+        if on_update_found is not None:
+            try:
+                on_update_found(update)
+            except Exception:
+                logger.warning("Update-found notification callback failed", exc_info=True)
+        if not install:
+            status.set(phase=UpdatePhase.AVAILABLE, version=update.version, progress=None, message=None)
             return
         perform_update(update, status)
 

@@ -21,6 +21,12 @@ one worker thread, one HTTP session (the one inside `ApiClient`), two queues.
   re-POSTed every 5 minutes forever. It keeps `status='error'` in `SyncState`, so the next daemon
   start (typically after an API fix) retries it.
 
+- a 426 (`error_kind="outdated"`: the API refuses this daemon's release, see
+  `api_client.DaemonOutdatedError`) holds *everything*, like an auth failure, but keeps the file
+  queued with no attempt counted: every upload would be refused the same way until the daemon
+  updates (which restarts the process). `on_outdated` (app.py) notifies and forces an update check;
+  `set_outdated(None)` lifts the hold if the API lowers its requirement (checked periodically).
+
 `step()` does one unit of work and is what the tests drive; the thread just loops over it.
 """
 
@@ -57,7 +63,9 @@ class _Item:
 class SchedulerSnapshot:
     live: dict[str, str]  # file path -> "pending" | "uploading"
     mode: str
-    blocked: str | None  # "auth" | "paused" | "game" | "dependency" | None
+    blocked: str | None  # "auth" | "outdated" | "paused" | "game" | "dependency" | None
+    # The API's `minDaemonVersion` while uploads are held for an update ("outdated"), when known.
+    required_daemon_version: str | None = None
 
 
 class UploadScheduler:
@@ -72,6 +80,7 @@ class UploadScheduler:
         backlog_pause: float = 1.0,
         on_idle: Callable[[], None] | None = None,
         on_auth_blocked: Callable[[], None] | None = None,
+        on_outdated: Callable[[str | None], None] | None = None,
         on_thread_start: Callable[[], None] | None = None,
         wait: Callable[[float], object] | None = None,
         poll_seconds: float = 1.0,
@@ -87,6 +96,7 @@ class UploadScheduler:
         self._backlog_pause = backlog_pause
         self._on_idle = on_idle
         self._on_auth_blocked = on_auth_blocked
+        self._on_outdated = on_outdated
         self._on_thread_start = on_thread_start
         self._wait = wait if wait is not None else stop_event.wait
         self._poll = poll_seconds
@@ -99,6 +109,8 @@ class UploadScheduler:
         self._live: dict[str, str] = {}
         self._mode = MODE_AUTO
         self._auth_blocked = False
+        self._outdated = False
+        self._required_daemon_version: str | None = None
         self._consecutive_server_errors = 0
         self._thread: threading.Thread | None = None
 
@@ -139,7 +151,30 @@ class UploadScheduler:
 
     def snapshot(self) -> SchedulerSnapshot:
         with self._cond:
-            return SchedulerSnapshot(dict(self._live), self._mode, self._blocked_reason())
+            return SchedulerSnapshot(
+                dict(self._live),
+                self._mode,
+                self._blocked_reason(),
+                self._required_daemon_version if self._outdated else None,
+            )
+
+    @property
+    def outdated(self) -> bool:
+        return self._outdated
+
+    def set_outdated(self, required_version: str | None, *, blocked: bool = True) -> bool:
+        """Holds every upload until the daemon updates (`blocked=True`, `required_version` = the API's
+        `minDaemonVersion` when known), or lifts that hold (`blocked=False`). Returns True only when
+        this call *turns the hold on*, so the caller notifies once, not on every periodic check."""
+        with self._cond:
+            was_outdated = self._outdated
+            self._outdated = blocked
+            if blocked:
+                self._required_daemon_version = required_version or self._required_daemon_version
+            else:
+                self._required_daemon_version = None
+            self._cond.notify_all()
+            return blocked and not was_outdated
 
     def step(self) -> bool:
         item = self._take()
@@ -169,6 +204,8 @@ class UploadScheduler:
     def _blocked_reason(self) -> str | None:
         if self._auth_blocked:
             return "auth"
+        if self._outdated:
+            return "outdated"
         if not self._backlog:
             return None
         if self._mode == MODE_PAUSED:
@@ -181,7 +218,7 @@ class UploadScheduler:
 
     def _take(self) -> _Item | None:
         with self._cond:
-            if not self._auth_blocked:
+            if not self._auth_blocked and not self._outdated:
                 item = None
                 if self._new:
                     item = self._new.popleft()
@@ -207,6 +244,20 @@ class UploadScheduler:
             logger.error("Upload paused: the access token was rejected.")
             if self._on_auth_blocked is not None:
                 self._on_auth_blocked()
+            return
+        if outcome.error_kind == "outdated":
+            # Back at the *front* of its queue, attempts untouched: it was refused for this
+            # daemon's version, not for anything about the replay, and goes first after the update.
+            with self._cond:
+                (self._backlog if item.backlog else self._new).appendleft(item)
+                self._live[str(item.path)] = "pending"
+            if self.set_outdated(outcome.min_daemon_version):
+                logger.warning("Uploads held: the API requires a newer daemon (%s).", outcome.detail)
+                if self._on_outdated is not None:
+                    try:
+                        self._on_outdated(outcome.min_daemon_version)
+                    except Exception:  # noqa: BLE001 -- a notification must never kill the worker
+                        logger.warning("Daemon-outdated callback failed", exc_info=True)
             return
         if outcome.error_kind == "server":
             # Re-queued *before* waiting, so the UI shows it as pending during the backoff (and

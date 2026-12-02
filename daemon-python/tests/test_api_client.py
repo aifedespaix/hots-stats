@@ -3,11 +3,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from src import api_client
+from src import api_client, constants
 from src.api_client import (
+    DAEMON_VERSION_HEADER,
     ApiClient,
     ApiClientError,
     AuthError,
+    DaemonOutdatedError,
     QuarantinedError,
     ValidationError,
     fetch_calibrations,
@@ -46,6 +48,42 @@ def test_post_replay_success(tmp_path):
     assert result.match_id == "match-1"
     post.assert_called_once()
     assert post.call_args.kwargs["json"] == {"replayHash": "abc"}
+
+
+def test_every_request_names_the_daemon_release(tmp_path):
+    client = ApiClient(_config(tmp_path))
+    assert client._session.headers[DAEMON_VERSION_HEADER] == constants.APP_VERSION
+
+
+def test_post_replay_426_raises_daemon_outdated_without_retrying(tmp_path):
+    client = ApiClient(_config(tmp_path))
+    refused = _response(
+        426,
+        {"error": "Cette version du daemon n'est plus acceptée", "code": "daemon_outdated", "minDaemonVersion": "1.0.90"},
+    )
+
+    with patch.object(client._session, "post", return_value=refused) as post, patch("src.api_client.time.sleep") as sleep:
+        with pytest.raises(DaemonOutdatedError) as excinfo:
+            client.post_replay({"replayHash": "abc"})
+
+    assert post.call_count == 1
+    sleep.assert_not_called()
+    assert excinfo.value.min_version == "1.0.90"
+    assert "n'est plus acceptée" in str(excinfo.value)
+
+
+def test_post_replay_426_without_a_json_body_still_names_the_problem(tmp_path):
+    client = ApiClient(_config(tmp_path))
+    refused = _response(426, {})
+    refused.json.side_effect = ValueError("no json")
+    refused.text = "Upgrade Required"
+
+    with patch.object(client._session, "post", return_value=refused):
+        with pytest.raises(DaemonOutdatedError) as excinfo:
+            client.post_replay({"replayHash": "abc"})
+
+    assert excinfo.value.min_version is None
+    assert constants.APP_VERSION in str(excinfo.value)
 
 
 def test_post_replay_stale_version(tmp_path):
@@ -284,7 +322,10 @@ def test_fetch_version_returns_body_on_200():
     with patch("src.api_client.requests.get", return_value=_response(200, body)) as get:
         assert fetch_version("https://api.example.com", "hots_pat_abc") == body
     assert get.call_args.args[0] == "https://api.example.com/ingest/version"
-    assert get.call_args.kwargs["headers"] == {"Authorization": "Bearer hots_pat_abc"}
+    assert get.call_args.kwargs["headers"] == {
+        "Authorization": "Bearer hots_pat_abc",
+        DAEMON_VERSION_HEADER: constants.APP_VERSION,
+    }
 
 
 def test_fetch_version_none_on_401():

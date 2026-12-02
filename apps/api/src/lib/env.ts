@@ -31,6 +31,12 @@ const envSchema = z.object({
   // sample inspection) -- not tied to a user account, so it can't reuse
   // `authToken`/`authSession`. Not meant to be exposed to the daemon or web app.
   CLAUDE_INTERNAL_SECRET: z.string().min(32),
+  // Incoming-webhook URL (Slack or Discord compatible, see services/error-alerts.service.ts) the
+  // error-alert job posts new daemon error fingerprints, occurrence spikes and new HotS builds to.
+  // Unset (or empty) = the job is disabled.
+  ALERT_WEBHOOK_URL: z.preprocess((value) => (value === "" ? undefined : value), z.string().url().optional()),
+  // Minutes between two alert passes.
+  ALERT_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(15),
 });
 
 export const env = envSchema.parse(process.env);

@@ -22,3 +22,5 @@ export * from "./match-structure-events";
 export * from "./match-objective-events";
 export * from "./daemon-authorization-codes";
 export * from "./ingested-builds";
+export * from "./daemon-ingest-error-versions";
+export * from "./error-alerts";

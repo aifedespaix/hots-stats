@@ -18,6 +18,12 @@ def _version_tuple(version: str) -> tuple[int, ...]:
     return tuple(int(part) if part.isdigit() else 0 for part in version.split("."))
 
 
+def is_version_below(version: str, minimum: str) -> bool:
+    """Dotted versions compared part by part ("1.0.9" < "1.0.10"); also used for the API's
+    `minDaemonVersion` against this daemon's `APP_VERSION` (app.py)."""
+    return _version_tuple(version) < _version_tuple(minimum)
+
+
 class DependencyGuard:
     def __init__(self, current: str = constants.HEROPROTOCOL_VERSION) -> None:
         self._current = current

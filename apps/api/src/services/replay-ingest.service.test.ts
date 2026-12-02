@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { db, knownBuilds, matchPlayers, matches, personalAccessTokens, userAccounts, users } from "@hots-stats/db";
 import type { ReplayPayload } from "@hots-stats/shared-types";
 import { and, eq, inArray } from "drizzle-orm";
+import { MIN_DAEMON_VERSION } from "../constants";
+import { DAEMON_VERSION_HEADER } from "../lib/daemon-version";
 import { hashToken } from "../lib/tokens";
 import { MAX_INGEST_BODY_BYTES, ingestRoute } from "../routes/ingest";
 import { ingestReplayPayload } from "./replay-ingest.service";
@@ -190,6 +192,33 @@ maybe("ingestReplayPayload (database)", () => {
       .from(userAccounts)
       .where(eq(userAccounts.userId, uploader));
     expect(linked.map((row) => row.battletag)).toEqual([thirdRoster[4]!]);
+  });
+
+  test("POST /ingest refuses a daemon below MIN_DAEMON_VERSION with a 426 it can recognise", async () => {
+    const token = `hots_pat_outdated_${runId}`;
+    await db.insert(personalAccessTokens).values({ userId: ownerId, name: "outdated", tokenHash: hashToken(token) });
+    const post = (headers: Record<string, string>) =>
+      ingestRoute.request("/", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ replayHash: "x" }),
+      });
+
+    const refused = await post({ [DAEMON_VERSION_HEADER]: "0.9.0" });
+    expect(refused.status).toBe(426);
+    expect(await refused.json()).toMatchObject({
+      code: "daemon_outdated",
+      daemonVersion: "0.9.0",
+      minDaemonVersion: MIN_DAEMON_VERSION,
+      error: expect.stringContaining(`v${MIN_DAEMON_VERSION}`),
+    });
+    // At or above the minimum (and header-less, i.e. LAST_HEADERLESS_DAEMON_VERSION while the
+    // minimum is below it): the request reaches validation (400 for this bogus body).
+    expect((await post({ [DAEMON_VERSION_HEADER]: MIN_DAEMON_VERSION })).status).toBe(400);
+    expect((await post({})).status).toBe(400);
+
+    const version = await ingestRoute.request("/version", { headers: { Authorization: `Bearer ${token}` } });
+    expect(((await version.json()) as Record<string, unknown>).minDaemonVersion).toBe(MIN_DAEMON_VERSION);
   });
 
   test("POST /ingest rejects an oversized body with 413", async () => {

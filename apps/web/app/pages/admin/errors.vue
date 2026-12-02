@@ -34,6 +34,19 @@ interface FallbackDecodedBuild {
   lastPlayedAt: string;
 }
 
+// Shape of GET /admin/errors/versions (apps/api/src/services/daemon-errors.service.ts's
+// `getDaemonErrorVersionBreakdown`): errors per daemon release, newest first.
+interface DaemonVersionRow {
+  daemonVersion: string;
+  fingerprints: number;
+  openFingerprints: number;
+  newFingerprints: number;
+  occurrences: number;
+  affectedUsers: number;
+  firstOccurredAt: string;
+  lastOccurredAt: string;
+}
+
 const config = useRuntimeConfig();
 const toast = useToast();
 
@@ -54,6 +67,11 @@ const { data: decoders } = await useApiFetch<{
   fallbackBuilds: FallbackDecodedBuild[];
   unknownProvenanceMatches: number;
 }>("/admin/errors/decoders", { withGameMode: false, withAccounts: false });
+
+const { data: versionBreakdown, refresh: refreshVersions } = await useApiFetch<{ versions: DaemonVersionRow[] }>(
+  "/admin/errors/versions",
+  { withGameMode: false, withAccounts: false },
+);
 
 const typeItems = computed(() => [
   { value: ALL_TYPES, label: "Tous les types" },
@@ -76,7 +94,7 @@ async function resolve(row: DaemonErrorRow) {
       credentials: "include",
       body: { ids: row.ids },
     });
-    await refresh();
+    await Promise.all([refresh(), refreshVersions()]);
   } catch {
     toast.add({ title: "Impossible de marquer l'erreur comme résolue", color: "error" });
   } finally {
@@ -151,6 +169,51 @@ function versions(row: DaemonErrorRow): string {
         >{{ row.errorLog }}</pre>
       </li>
     </ul>
+
+    <section class="space-y-3">
+      <div>
+        <h2 class="font-heading text-lg font-semibold">Par version du daemon</h2>
+        <p class="mt-1 max-w-2xl text-sm text-muted">
+          Erreurs (ouvertes ou résolues) remontées par chaque release du daemon. «&nbsp;Nouvelles&nbsp;» : empreintes que
+          cette release a été la première à remonter — une régression introduite par une release (bêta) apparaît là.
+          À comparer avec la release précédente avant de promouvoir une bêta en stable.
+        </p>
+      </div>
+      <p
+        v-if="(versionBreakdown?.versions.length ?? 0) === 0"
+        class="rounded-lg border border-border bg-surface px-4 py-6 text-center text-muted"
+      >
+        Aucune erreur remontée.
+      </p>
+      <table v-else class="w-full overflow-hidden rounded-lg border border-border bg-surface text-sm">
+        <thead class="text-left text-xs text-muted">
+          <tr>
+            <th class="px-3 py-2">Daemon</th>
+            <th class="px-3 py-2 text-right">Empreintes</th>
+            <th class="px-3 py-2 text-right">Ouvertes</th>
+            <th class="px-3 py-2 text-right">Nouvelles</th>
+            <th class="px-3 py-2 text-right">Occurrences</th>
+            <th class="px-3 py-2 text-right">Joueurs</th>
+            <th class="px-3 py-2">Période</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in versionBreakdown?.versions ?? []" :key="row.daemonVersion" class="border-t border-border">
+            <td class="px-3 py-2 font-mono">{{ row.daemonVersion }}</td>
+            <td class="px-3 py-2 text-right font-mono">{{ row.fingerprints }}</td>
+            <td class="px-3 py-2 text-right font-mono">{{ row.openFingerprints }}</td>
+            <td class="px-3 py-2 text-right font-mono" :class="row.newFingerprints > 0 ? 'text-warning' : ''">
+              {{ row.newFingerprints }}
+            </td>
+            <td class="px-3 py-2 text-right font-mono">{{ row.occurrences }}</td>
+            <td class="px-3 py-2 text-right font-mono">{{ row.affectedUsers }}</td>
+            <td class="px-3 py-2 text-xs text-muted">
+              {{ formatDate(row.firstOccurredAt) }} → {{ formatDate(row.lastOccurredAt) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
 
     <section class="space-y-3">
       <div>

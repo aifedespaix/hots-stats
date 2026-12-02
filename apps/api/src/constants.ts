@@ -72,11 +72,36 @@ export const MIN_HEROPROTOCOL_VERSION = "2.55.15.96477";
 /**
  * Build of the newest `heroprotocol` decoder bundled by the latest *published* daemon: the max of
  * `KNOWN_PROTOCOL_BUILDS` in daemon-python/src/_protocol_versions.py (`constants.test.ts` fails
- * if they drift; a push of that file to main publishes a daemon via build-daemon.yml, so the
- * repository and the latest release agree). A replay build above it is decoded through the
+ * if they drift; a push of that file to main publishes a daemon via build-daemon.yml -- on the beta
+ * channel until promote-daemon.yml promotes it -- so the repository and the latest release agree). A replay build above it is decoded through the
  * parser's protocol fallback by every up-to-date daemon. Reported by `GET /ingest/version`
  * (`latestDaemonProtocolBuild`) and compared with `latestSeenBaseBuild` by
  * `GET /admin/errors/new-build` (the banner on /admin). Update together with the daemon's
  * `heroprotocol` upgrade (procedure: daemon-python/scripts/check_heroprotocol_release.py).
  */
 export const LATEST_DAEMON_PROTOCOL_BUILD = 96477;
+
+/**
+ * Oldest daemon release (`APP_VERSION` in daemon-python/src/constants.py, the Velopack version) that
+ * `POST /ingest` accepts. Announced by `GET /ingest/version` (`minDaemonVersion`); an older daemon
+ * gets `426 Upgrade Required` (`code: "daemon_outdated"`, see routes/ingest.ts), holds its queue
+ * without spending a retry, and forces a Velopack update check (daemon-python/src/app.py's
+ * `_on_daemon_outdated`). The daemon sends its version in the `X-Daemon-Version` header
+ * (`DAEMON_VERSION_HEADER`); a request without it is from a daemon at most
+ * `LAST_HEADERLESS_DAEMON_VERSION`.
+ *
+ * Bump by hand ONLY when a daemon release fixes something that makes older uploads harmful or
+ * useless (a payload bug MIN_PARSER_VERSION alone can't catch, an ingestion protocol change) --
+ * never for a routine release. Set it to a release that is already **promoted to stable** (a
+ * non-prerelease GitHub Release, see .github/workflows/promote-daemon.yml): stable-channel daemons
+ * never see beta releases, so a beta-only minimum would leave them blocked with nothing to update
+ * to. `constants.test.ts` checks it never exceeds the daemon's current `APP_VERSION`.
+ */
+export const MIN_DAEMON_VERSION = "1.0.0";
+
+/**
+ * Newest daemon release that does not send `X-Daemon-Version` (the header shipped right after it),
+ * i.e. what a header-less `POST /ingest` is assumed to be: such requests are refused only once
+ * `MIN_DAEMON_VERSION` goes above this. Fixed forever.
+ */
+export const LAST_HEADERLESS_DAEMON_VERSION = "1.0.72";

@@ -437,13 +437,17 @@ def test_read_last_update_log_lines_returns_tail(monkeypatch, tmp_path):
 # -- _get_update_manager (lazy singleton) -------------------------------------
 
 
-def test_get_update_manager_constructs_once_and_caches(monkeypatch):
+def test_get_update_manager_constructs_once_per_channel_and_caches(monkeypatch):
     """`_get_update_manager` must construct `velopack.UpdateManager` at most
-    once and share that instance across every caller -- constructing it
-    eagerly at import time crashes outside a real Velopack install, which is
-    exactly why this laziness exists (see the module docstring / the
-    function's own docstring)."""
+    once per channel and share that instance across every caller --
+    constructing it eagerly at import time crashes outside a real Velopack
+    install, which is exactly why this laziness exists (see the module
+    docstring / the function's own docstring). The channel is re-read on every
+    call, so ticking "Canal bêta" applies at the next check."""
     monkeypatch.setattr("src.updater._update_manager", None)
+    monkeypatch.setattr("src.updater._beta_update_manager", None)
+    beta = {"enabled": False}
+    monkeypatch.setattr("src.updater._beta_channel_enabled", lambda: beta["enabled"])
     created = []
 
     def _fake_ctor(source):
@@ -454,10 +458,16 @@ def test_get_update_manager_constructs_once_and_caches(monkeypatch):
 
     first = updater._get_update_manager()
     second = updater._get_update_manager()
-
     assert first is second
-    assert len(created) == 1
-    assert created[0] is updater._update_source
+    assert created == [updater._update_source]
+    assert updater.current_channel() == "stable"
+
+    beta["enabled"] = True
+    beta_manager = updater._get_update_manager()
+    assert beta_manager is not first
+    assert beta_manager is updater._get_update_manager()
+    assert created == [updater._update_source, updater._beta_update_source]
+    assert updater.current_channel() == "beta"
 
 
 # -- _check_for_update --------------------------------------------------------
@@ -602,6 +612,23 @@ def test_trigger_manual_update_applies_when_available(monkeypatch):
 
     manager.download_updates.assert_called_once()
     manager.apply_updates_and_restart.assert_called_once_with(update.velopack_info)
+
+
+def test_trigger_manual_update_without_install_only_offers_the_update(monkeypatch):
+    """The forced check after a 426 with auto-update off: report it, don't download it."""
+    update = _available_update("2.0.0")
+    status = UpdateStatusTracker()
+    manager = MagicMock()
+    found = []
+    monkeypatch.setattr("src.updater._check_for_update", lambda: update)
+    monkeypatch.setattr("src.updater._get_update_manager", lambda: manager)
+
+    trigger_manual_update(status, install=False, on_update_found=found.append)
+    _wait_until(lambda: status.snapshot().phase is UpdatePhase.AVAILABLE)
+
+    assert found == [update]
+    assert status.snapshot().version == "2.0.0"
+    manager.download_updates.assert_not_called()
 
 
 def test_trigger_manual_update_reports_up_to_date(monkeypatch):

@@ -260,3 +260,32 @@ def test_a_failed_save_at_the_end_of_the_wizard_falls_back_to_the_config_tab(win
     assert "invalide" in win._error_label.cget("text")
     win._on_reconnected.assert_not_called()
     win._on_close.assert_not_called()
+
+
+def test_the_beta_channel_checkbox_reflects_and_writes_the_preference(tk_root, tmp_path):
+    (tmp_path / "Accounts" / "1" / "2-Hero-1-1" / "Replays" / "Multiplayer").mkdir(parents=True)
+    existing = {"apiBaseUrl": "https://api.example.com", "accessToken": "hots_pat_x", "hotsDir": str(tmp_path)}
+    top = tk.Toplevel(tk_root)
+    top.attributes("-alpha", 0.0)
+    with (
+        mock.patch.object(gui, "read_config_file", return_value=existing),
+        mock.patch.object(gui, "save_config"),
+        mock.patch.object(gui, "open_config_folder"),
+        mock.patch.object(gui.api_client, "ping_health", return_value=False),
+        mock.patch.object(gui.api_client, "fetch_summary", return_value=None),
+        mock.patch.object(gui.api_client, "fetch_version", return_value=None),
+        mock.patch.object(gui.autostart, "is_supported", return_value=False),
+        mock.patch.object(gui.updater, "IS_FROZEN", True),
+        mock.patch.object(gui, "is_beta_channel_enabled", return_value=True),
+        mock.patch.object(gui, "set_beta_channel_enabled") as set_beta,
+    ):
+        win = gui._SettingsWindow(top, is_first_run=False, result={"saved": False})
+        top.update()
+        try:
+            assert win._beta_channel_var.get() is True
+            win._beta_channel_var.set(False)
+            win._on_beta_channel_toggled()
+            set_beta.assert_called_once_with(False)
+        finally:
+            win._stop_background_jobs()
+    top.destroy()

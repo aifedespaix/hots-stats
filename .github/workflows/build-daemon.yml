@@ -4,6 +4,15 @@ name: Build Daemon
 # on the player's machine) and publishes it as a workflow artifact, plus a
 # GitHub Release asset on version tags.
 #
+# Progressive rollout: every release is published as a GitHub *pre-release*,
+# i.e. the beta channel. Only daemons whose player ticked "Canal bêta"
+# (daemon-python/src/updater.py's `_beta_update_source`, Velopack
+# `GithubSource(prerelease=True)`) install it; stable daemons ignore
+# pre-releases. Once the beta has run for a while without a regression (check
+# /admin/errors' per-version breakdown), `promote-daemon.yml` flips it to a
+# normal release and every stable daemon picks it up at its next check -- same
+# package, nothing rebuilt.
+#
 # Every push to main that touches daemon-python's actual code (not just
 # tests/docs) is treated as a release: `bump_version` bumps the patch
 # version in pyproject.toml + constants.py, commits it, and creates the
@@ -352,6 +361,8 @@ jobs:
         # daemon-python/src/updater.py's `installed_exe_path` (Task 3) --
         # keep all three in sync if either ever changes.
 
+      # --pre: published on the beta channel (see the header comment); promote-daemon.yml makes
+      # it a normal release for everyone.
       - name: Publish to GitHub Releases with vpk
         if: needs.bump_version.outputs.tag != '' || startsWith(github.ref, 'refs/tags/v')
         run: >
@@ -359,6 +370,7 @@ jobs:
           --repoUrl https://github.com/aifedespaix/hots-stats
           --token ${{ secrets.GITHUB_TOKEN }}
           --publish
+          --pre
           --tag ${{ needs.bump_version.outputs.tag || github.ref_name }}
 
       - name: Set the GitHub Release notes

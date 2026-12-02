@@ -52,6 +52,7 @@ class Config:
     draft_feature_enabled: bool = True
     draft_hotkey: str = DEFAULT_DRAFT_HOTKEY
     auto_update_enabled: bool = True
+    beta_channel_enabled: bool = False
 
 
 def config_file_path() -> Path:
@@ -144,11 +145,21 @@ def save_config(
     draft_feature_enabled: bool = True,
     draft_hotkey: str = DEFAULT_DRAFT_HOTKEY,
     auto_update_enabled: bool = True,
+    beta_channel_enabled: bool | None = None,
 ) -> None:
     """Writes the user-provided fields to the JSON config file, creating its
-    parent directory (`%APPDATA%\\hots-analytics\\`) if needed."""
+    parent directory (`%APPDATA%\\hots-analytics\\`) if needed.
+
+    `beta_channel_enabled=None` keeps whatever the file already says: the
+    "Canal bêta" checkbox writes it on its own (`set_beta_channel_enabled`),
+    outside the settings form this function saves."""
     path = config_file_path()
     path.parent.mkdir(parents=True, exist_ok=True)
+    if beta_channel_enabled is None:
+        try:
+            beta_channel_enabled = bool(read_config_file().get("betaChannelEnabled", False))
+        except ConfigError:
+            beta_channel_enabled = False
     payload: dict[str, object] = {
         "apiBaseUrl": api_base_url.rstrip("/"),
         "accessToken": access_token,
@@ -157,6 +168,8 @@ def save_config(
         "draftHotkey": draft_hotkey,
         "autoUpdateEnabled": auto_update_enabled,
     }
+    if beta_channel_enabled:
+        payload["betaChannelEnabled"] = True
     if extra_replay_dirs:
         payload["extraReplayDirs"] = list(extra_replay_dirs)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -247,6 +260,7 @@ def load_config() -> Config:
     draft_feature_enabled = file_values.get("draftFeatureEnabled")
     draft_hotkey = os.environ.get("HOTS_DRAFT_HOTKEY") or file_values.get("draftHotkey") or DEFAULT_DRAFT_HOTKEY
     auto_update_enabled = file_values.get("autoUpdateEnabled")
+    beta_channel_enabled = file_values.get("betaChannelEnabled")
 
     return Config(
         api_base_url=api_base_url.rstrip("/"),
@@ -256,6 +270,7 @@ def load_config() -> Config:
         draft_feature_enabled=True if draft_feature_enabled is None else bool(draft_feature_enabled),
         draft_hotkey=draft_hotkey,
         auto_update_enabled=True if auto_update_enabled is None else bool(auto_update_enabled),
+        beta_channel_enabled=bool(beta_channel_enabled),
     )
 
 
@@ -270,3 +285,28 @@ def is_auto_update_enabled() -> bool:
         return bool(read_config_file().get("autoUpdateEnabled", True))
     except ConfigError:
         return True
+
+
+def is_beta_channel_enabled() -> bool:
+    """Reads just the `betaChannelEnabled` preference (default off), like
+    `is_auto_update_enabled`: the update checker re-reads it on every check
+    (updater.py's `_get_update_manager`) and must not fail over an otherwise
+    unreadable config file."""
+    try:
+        return bool(read_config_file().get("betaChannelEnabled", False))
+    except ConfigError:
+        return False
+
+
+def set_beta_channel_enabled(enabled: bool) -> None:
+    """Opts this PC in or out of the beta update channel: rewrites only that key of config.json,
+    every other setting untouched -- what the settings window's "Canal bêta" checkbox calls. Takes
+    effect at the next update check, no restart needed. No-op without a config file yet."""
+    values = read_config_file()
+    if not values:
+        return
+    if enabled:
+        values["betaChannelEnabled"] = True
+    else:
+        values.pop("betaChannelEnabled", None)
+    config_file_path().write_text(json.dumps(values, indent=2), encoding="utf-8")

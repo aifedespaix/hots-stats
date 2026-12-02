@@ -18,7 +18,11 @@ them. Monorepo managed with Bun workspaces.
   folder, parses new files, and syncs stats to the API. Ships as a Nuitka-built `.exe`
   packaged with Velopack (`vpk`) into a `Setup.exe` installer plus update packages, and
   self-updates from GitHub Releases via `velopack.UpdateManager`
-  (`.github/workflows/build-daemon.yml`).
+  (`.github/workflows/build-daemon.yml`). Every release is published as a GitHub **pre-release**
+  (beta channel: only daemons with "Canal bêta" ticked, `betaChannelEnabled` in config.json, install
+  it -- `updater.py`'s `_beta_update_source`); `.github/workflows/promote-daemon.yml` (manual
+  dispatch) turns it into a normal release for every stable daemon. Check the release's row in
+  `/admin/errors` ("Par version du daemon", `GET /admin/errors/versions`) before promoting.
 
 ## Commands
 
@@ -102,13 +106,25 @@ when touching ingestion -- `replay-ingest.service.test.ts` covers them against a
 
 **Feedback loop.** The daemon reports its failures to `POST /ingest/errors`; they are upserted per
 (user, fingerprint) -- occurrences summed, first/last seen, newest daemon/parser versions kept
-(`daemon-errors.service.ts`) -- and triaged at `/admin/errors` (web, admin session). An uncaught
+(`daemon-errors.service.ts`) -- and triaged at `/admin/errors` (web, admin session), which also
+breaks them down per daemon release (`daemon_ingest_error_versions`: occurrences per (error,
+daemonVersion), and the fingerprints each release reported *first* -- a regression a release
+introduced). An uncaught
 API exception is a generic 500 with an opaque `errorId`; the server log line under that id has
 user, `replayHash`/`baseBuild` (set via `setErrorLogContext`) and the stack with its `cause`
 chain (`lib/error-handler.ts`). `GET /ingest/version` also reports `latestSeenBaseBuild`
 (`ingested_builds`). Resolved errors are purged after 90 days (`jobs/daemon-errors-retention.job.ts`), quarantine rows
 `processed` for 30 days likewise (`jobs/quarantine-retention.job.ts`; `pending`/`failed` rows are
 never purged).
+
+**Alerts.** `jobs/error-alerts.job.ts` (every `ALERT_INTERVAL_MINUTES`, default 15; disabled
+unless `ALERT_WEBHOOK_URL` is set) posts to a Slack/Discord-compatible webhook
+(`services/error-alerts.service.ts`): new fingerprints and occurrence spikes since its last pass
+(`SPIKE_MIN_OCCURRENCES` *and* `SPIKE_MIN_RATIO` of the previous total), and a
+`latestSeenBaseBuild` above `LATEST_DAEMON_PROTOCOL_BUILD` (once per build). Idempotent: per-key
+totals (`error_alert_snapshots`) and one-off deliveries (`alert_deliveries`) only advance once the
+webhook accepted the message, inside a transaction holding an advisory lock (several API replicas
+are safe); the first pass is a silent `baseline`. DB-tested in `error-alerts.service.test.ts`.
 
 **New HotS builds.** A replay newer than every bundled `heroprotocol` decoder is decoded through
 the parser's fallback (`_resolve_protocol`); `parse_replay` runs `src/coherence.py` on such
@@ -129,7 +145,17 @@ differing `compact_snapshot` fields, exit 1 on a diff, 2 when no exact decoder i
 with that build's fallback-decoded match count. Daemon releases get their notes (PARSER_VERSION
 changelog entry, heroprotocol/decoder build, commits) from `daemon-python/scripts/release_notes.py`.
 
-**Two independent version gates, both bumped only when actually needed:**
+**Version gates, each bumped only when actually needed** (the first gates daemon *releases*,
+not parsed data):
+- `MIN_DAEMON_VERSION` (`apps/api/src/constants.ts`) vs. the daemon's `APP_VERSION` (sent as
+  `X-Daemon-Version` on every request; a request without it is `LAST_HEADERLESS_DAEMON_VERSION`).
+  Below it `POST /ingest` answers 426 `{code: "daemon_outdated", minDaemonVersion}` (also reported by
+  `GET /ingest/version`): the daemon's `DaemonOutdatedError` holds the scheduler's queue
+  (`blocked == "outdated"`) without spending a retry or recording an error, tells the player in the
+  tray, and forces a Velopack update check (`app.py`'s `_on_daemon_outdated`). Bump only for a
+  release that makes older uploads harmful, and only to a release already **promoted to stable**
+  (stable daemons never see betas). `constants.test.ts` keeps it <= the daemon's `APP_VERSION` and
+  the header name in sync.
 - `MIN_PARSER_VERSION` (`apps/api/src/constants.ts`) vs. the daemon's `PARSER_VERSION`
   (`daemon-python/src/constants.py`, changelog in comments above it) — `GET /ingest/version`
   reports the API's current minimum; the daemon's `SyncState.invalidate_stale()` drops its
@@ -141,6 +167,12 @@ changelog entry, heroprotocol/decoder build, commits) from `daemon-python/script
   so the web app can warn instead of presenting corrupted numbers as fact. A flagged match only
   self-heals if its owning player's daemon resyncs it (needs the replay file still present
   locally).
+
+**End to end.** `apps/api/src/e2e/golden-replays.e2e.test.ts` (DB) uploads every
+`daemon-python/tests/fixtures/replays/*.payload.json` through `POST /ingest`, reads it back with
+`GET /matches/:id` and compares it with the replay's golden `*.snapshot.json` (plus the payload's
+other per-player stats and talents): a parser <-> storage <-> read mismatch fails CI. Fixtures with a
+full payload are `FULL_PAYLOAD_FIXTURES` in `daemon-python/tests/golden_replays.py`.
 
 When a stats-correctness bug is reported, use the `replay-stats-triage` skill rather than
 debugging from scratch — it encodes this whole flow plus the guardrail/fix convention.

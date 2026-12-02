@@ -302,3 +302,29 @@ def test_has_access_token_is_true_for_a_corrupt_config_file(tmp_path, monkeypatc
     monkeypatch.setattr(config, "config_file_path", lambda: path)
     monkeypatch.delenv("HOTS_ACCESS_TOKEN", raising=False)
     assert config.has_access_token() is True
+
+
+def test_beta_channel_is_off_by_default_and_without_a_config_file(monkeypatch, tmp_path):
+    monkeypatch.setenv("APPDATA", str(tmp_path / "AppData"))
+    assert config.is_beta_channel_enabled() is False
+    config.set_beta_channel_enabled(True)  # no config file yet: nothing to opt in
+    assert config.is_beta_channel_enabled() is False
+
+
+def test_beta_channel_opt_in_survives_a_settings_save_and_can_be_left(monkeypatch, tmp_path):
+    monkeypatch.setenv("APPDATA", str(tmp_path / "AppData"))
+    save_config("https://api.example.com", "hots_pat_abc", str(tmp_path))
+
+    config.set_beta_channel_enabled(True)
+    assert config.is_beta_channel_enabled() is True
+    assert load_config().beta_channel_enabled is True
+
+    # The settings form doesn't carry the flag: saving it must not drop the opt-in.
+    save_config("https://api.example.com", "hots_pat_abc", str(tmp_path), auto_update_enabled=False)
+    assert config.is_beta_channel_enabled() is True
+    assert json.loads(config_file_path().read_text(encoding="utf-8"))["accessToken"] == "hots_pat_abc"
+
+    config.set_beta_channel_enabled(False)
+    assert config.is_beta_channel_enabled() is False
+    assert "betaChannelEnabled" not in json.loads(config_file_path().read_text(encoding="utf-8"))
+    assert load_config().auto_update_enabled is False

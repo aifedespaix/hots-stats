@@ -43,7 +43,7 @@ FIXTURE_MAPS = {
     "sandbox-ai": "cursed-hollow",
     "standard-battlefield-of-eternity": "battlefield-of-eternity",
 }
-FULL_PAYLOAD_FIXTURES = {"standard-battlefield-of-eternity"}
+FULL_PAYLOAD_FIXTURES = {"aram-industrial-district", "braxis-holdout", "standard-battlefield-of-eternity"}
 # Fake spatial calibration covering the whole map in a single layer, so the `spatial` block is
 # exercised without depending on the API's real calibrations. Passed inside a non-empty dict:
 # `build_payload` treats an empty one as "no calibrations at all".

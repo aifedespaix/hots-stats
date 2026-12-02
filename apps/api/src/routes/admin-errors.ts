@@ -6,6 +6,7 @@ import { authSession, requireUser } from "../middleware/auth-session";
 import { requireAdmin } from "../middleware/require-admin";
 import {
   DAEMON_ERROR_SORTS,
+  getDaemonErrorVersionBreakdown,
   listDaemonErrorsByFingerprint,
   markDaemonErrorsResolved,
 } from "../services/daemon-errors.service";
@@ -39,6 +40,8 @@ export const adminErrorsRoute = new Hono<Env>()
     const errors = await listDaemonErrorsByFingerprint(query.data);
     return c.json({ errorTypes: daemonErrorTypeEnum.enumValues, errors });
   })
+  // Errors per daemon release (daemon_ingest_error_versions): spots a regression a release shipped.
+  .get("/versions", async (c) => c.json({ versions: await getDaemonErrorVersionBreakdown() }))
   // Stored matches decoded through the daemon's protocol fallback, per (baseBuild, protocolBuild).
   .get("/decoders", async (c) => c.json(await getDecoderProvenanceOverview()))
   // Newest uploaded build vs. the latest published daemon's newest decoder (banner on /admin).

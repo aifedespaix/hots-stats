@@ -23,6 +23,7 @@ import pystray
 from PIL import Image
 
 from ._icon_data import TRAY_ICON_DARK_PNG_BASE64, TRAY_ICON_LIGHT_PNG_BASE64
+from .tray_titles import DEFAULT_TRAY_TITLE
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ class TrayController:
         self._icon = pystray.Icon(
             name="hots-analytics",
             icon=_build_icon_image(),
-            title="HotS Analytics - synchronisation active",
+            title=DEFAULT_TRAY_TITLE,
             menu=pystray.Menu(
                 pystray.MenuItem(
                     "Ouvrir les paramètres", self._handle_open_settings, default=True
@@ -90,6 +91,14 @@ class TrayController:
     def run(self) -> None:
         """Blocks for the app's whole lifetime, pumping the tray icon's message loop."""
         self._icon.run()
+
+    def set_title(self, title: str) -> None:
+        """Changes the tray icon's hover text (e.g. "mise à jour requise" while the API refuses
+        this daemon's version, see app.py's `_on_daemon_outdated`). Best-effort, like `notify`."""
+        try:
+            self._icon.title = title
+        except Exception:
+            logger.debug("Tray title update failed (non-fatal)", exc_info=True)
 
     def notify(self, message: str, title: str | None = None) -> None:
         """Shows a balloon/toast notification from the tray icon. Best-effort:

@@ -578,3 +578,73 @@ def test_log_fallback_build_only_mentions_builds_past_the_bundled_decoders(caplo
         assert caplog.records == []
         _log_fallback_build(newest + 1)
     assert [str(newest + 1) in r.getMessage() for r in caplog.records] == [True]
+
+
+# -- daemon version gate (MIN_DAEMON_VERSION) ---------------------------------
+
+
+def _runner_with_scheduler():
+    from src.upload_scheduler import UploadScheduler
+
+    runner = _DaemonRunner()
+    runner.scheduler = UploadScheduler(
+        lambda *_: None, stop_event=threading.Event(), is_game_running=lambda: False, wait=lambda _s: None
+    )
+    notes: list[str] = []
+    titles: list[str] = []
+    installs: list[bool] = []
+    runner.set_tray_notify(lambda message, _title: notes.append(message))
+    runner.set_tray_title(titles.append)
+    runner.set_update_trigger(installs.append)
+    return runner, notes, titles, installs
+
+
+def test_a_minimum_above_this_daemon_holds_uploads_notifies_once_and_forces_an_update(monkeypatch):
+    runner, notes, titles, installs = _runner_with_scheduler()
+    monkeypatch.setattr("src.app.updater.IS_FROZEN", True)
+    monkeypatch.setattr("src.app.is_auto_update_enabled", lambda: True)
+    too_new = "999.0.0"
+
+    runner._refresh_daemon_version_requirement({"minDaemonVersion": too_new})
+    runner._refresh_daemon_version_requirement({"minDaemonVersion": too_new})
+
+    assert runner.scheduler.snapshot().blocked == "outdated"
+    assert runner.scheduler.snapshot().required_daemon_version == too_new
+    assert len(notes) == 1 and f"v{constants.APP_VERSION}" in notes[0] and too_new in notes[0]
+    assert titles == ["HotS Analytics - mise à jour requise"]
+    assert installs == [True]
+
+
+def test_with_auto_update_off_the_forced_check_only_offers_the_update(monkeypatch):
+    runner, notes, _titles, installs = _runner_with_scheduler()
+    monkeypatch.setattr("src.app.updater.IS_FROZEN", True)
+    monkeypatch.setattr("src.app.is_auto_update_enabled", lambda: False)
+
+    runner._on_daemon_outdated("999.0.0")
+
+    assert installs == [False]
+    assert "ouvrez les paramètres" in notes[0]
+
+
+def test_the_hold_lifts_when_the_api_accepts_this_daemon_again(monkeypatch):
+    runner, _notes, titles, _installs = _runner_with_scheduler()
+    monkeypatch.setattr("src.app.updater.IS_FROZEN", False)
+    runner.scheduler.set_outdated("999.0.0")
+
+    runner._refresh_daemon_version_requirement({})  # an API that announces nothing changes nothing
+    assert runner.scheduler.outdated
+
+    runner._refresh_daemon_version_requirement({"minDaemonVersion": constants.APP_VERSION})
+    assert not runner.scheduler.outdated
+    assert titles[-1] == "HotS Analytics - synchronisation active"
+
+
+def test_a_426_from_the_scheduler_goes_through_the_same_notification(monkeypatch):
+    runner, notes, titles, installs = _runner_with_scheduler()
+    monkeypatch.setattr("src.app.updater.IS_FROZEN", False)  # dev run: no Velopack install to update
+
+    runner._on_daemon_outdated(None)
+
+    assert len(notes) == 1
+    assert titles == ["HotS Analytics - mise à jour requise"]
+    assert installs == []

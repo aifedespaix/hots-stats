@@ -50,6 +50,8 @@ multi-arch et tournent nativement en arm64, sans émulation.
    | `BATTLENET_CLIENT_SECRET` | (optionnel -- idem) |
    | `SESSION_SECRET` | `openssl rand -hex 32` |
    | `CLAUDE_INTERNAL_SECRET` | `openssl rand -hex 32` |
+   | `ALERT_WEBHOOK_URL` | (optionnel -- webhook Slack/Discord des alertes daemon, voir plus bas) |
+   | `ALERT_INTERVAL_MINUTES` | (optionnel, défaut `15`) |
 
    `DATABASE_URL` n'est **pas** à définir manuellement : le compose la
    construit automatiquement à partir des variables `POSTGRES_*` (service
@@ -62,6 +64,13 @@ multi-arch et tournent nativement en arm64, sans émulation.
    reçu du navigateur) ne le voit jamais — l'utilisateur reste bloqué sur
    `/login` après une connexion Google pourtant réussie. Utiliser le domaine
    parent commun avec un point en préfixe, ex : `.mondomaine.fr`.
+
+   `ALERT_WEBHOOK_URL` active le job d'alerte de l'API (`apps/api/src/jobs/error-alerts.job.ts`) :
+   toutes les `ALERT_INTERVAL_MINUTES` minutes, il poste sur ce webhook (URL d'un webhook entrant
+   Slack ou Discord) les nouvelles empreintes d'erreurs daemon, les pics d'occurrences et un build
+   HotS plus récent que le décodeur du daemon. Le premier passage enregistre l'existant sans
+   notifier ; une alerte n'est envoyée qu'une fois, et réessayée au passage suivant si le webhook a
+   échoué. Sans la variable, le job est désactivé.
 
    `BATTLENET_CLIENT_ID`/`BATTLENET_CLIENT_SECRET` sont optionnels : tant
    qu'ils ne sont pas tous les deux définis, la page `/login` n'affiche que

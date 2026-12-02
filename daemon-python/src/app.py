@@ -19,9 +19,10 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from . import accounts_discovery, api_client, constants, draft_capture, draft_layout, hotkey, ocr, single_instance, updater
+from . import tray_titles
 from ._protocol_versions import KNOWN_PROTOCOL_BUILDS
 from .config import Config, ConfigError, config_exists, has_access_token, is_auto_update_enabled, load_config
-from .dependency_guard import DependencyGuard
+from .dependency_guard import DependencyGuard, is_version_below
 from .error_reporter import ErrorReporter, ReportingHandler, install_logging_handler, uninstall_logging_handler
 from .game_process import GameDetector
 from .history_enricher import HistoryEnricher
@@ -289,6 +290,59 @@ class _DaemonRunner:
         self._notify_lock = threading.Lock()
         self.dependency_guard = DependencyGuard()
         self._trigger_dependency_update: Callable[[], None] | None = None
+        # Wired by `run_app()`: forces an update check (`install` = download and apply it too),
+        # and sets the tray icon's hover text -- both used while the API refuses this daemon's
+        # version (`_on_daemon_outdated`).
+        self._trigger_update: Callable[[bool], None] | None = None
+        self._tray_title: Callable[[str], None] | None = None
+
+    def set_update_trigger(self, trigger: Callable[[bool], None]) -> None:
+        """`trigger(install)`: `updater.trigger_manual_update(update_status, install=install, ...)`."""
+        self._trigger_update = trigger
+
+    def set_tray_title(self, set_title: Callable[[str], None]) -> None:
+        self._tray_title = set_title
+
+    def _on_daemon_outdated(self, min_version: str | None) -> None:
+        """The API refuses this daemon's release (a 426 on `POST /ingest`, or `minDaemonVersion` above
+        `APP_VERSION` in `GET /ingest/version`). The scheduler already holds every upload, without
+        spending a retry; here: say so in the tray (toast + hover text), report it once, and force an
+        update check -- installed right away when auto-update is on, offered otherwise. Called once
+        per hold (the scheduler's `set_outdated` returns True only when it turns the hold on)."""
+        required = f" (version minimale : v{min_version})" if min_version else ""
+        message = f"daemon {constants.APP_VERSION} is older than the API's minimum daemon version{required}"
+        logger.warning("%s; holding uploads until the daemon is updated.", message)
+        if self._reporter is not None:
+            self._reporter.report("dependency", message)
+        auto_update = is_auto_update_enabled()
+        if self._tray_title is not None:
+            self._tray_title(tray_titles.OUTDATED_TRAY_TITLE)
+        if self._tray_notify is not None:
+            self._tray_notify(
+                f"Cette version de HotS Analytics (v{constants.APP_VERSION}) n'est plus acceptée par le serveur"
+                f"{required}. La synchronisation reprendra après la mise à jour"
+                + (", en cours de recherche…" if auto_update else " : ouvrez les paramètres pour l'installer."),
+                "HotS Analytics",
+            )
+        if updater.IS_FROZEN and self._trigger_update is not None:
+            self._trigger_update(auto_update)
+
+    def _refresh_daemon_version_requirement(self, info: dict) -> None:
+        """Applies `GET /ingest/version`'s `minDaemonVersion` to the scheduler's hold: on before the
+        first refused upload when this daemon is already too old, off again if the API lowered its
+        requirement (or a 426 was a fluke). An API that doesn't announce one changes nothing."""
+        minimum = info.get("minDaemonVersion")
+        scheduler = self.scheduler
+        if not isinstance(minimum, str) or not minimum or scheduler is None:
+            return
+        if is_version_below(constants.APP_VERSION, minimum):
+            if scheduler.set_outdated(minimum):
+                self._on_daemon_outdated(minimum)
+        elif scheduler.outdated:
+            scheduler.set_outdated(None, blocked=False)
+            logger.info("The API accepts daemon %s again; uploads resume.", constants.APP_VERSION)
+            if self._tray_title is not None:
+                self._tray_title(tray_titles.DEFAULT_TRAY_TITLE)
 
     def set_dependency_update_trigger(self, trigger: Callable[[], None]) -> None:
         """Wired by `run_app()` to `updater.trigger_manual_update(update_status)`: what the
@@ -303,6 +357,7 @@ class _DaemonRunner:
             # Unreachable API is "unknown", not "no requirement": leave the guard as it was.
             return
         _log_fallback_build(info.get("latestSeenBaseBuild"))
+        self._refresh_daemon_version_requirement(info)
         minimum = info.get("minHeroprotocolVersion")
         sync_state.set_meta("min_heroprotocol_version", minimum or "")
         if not self.dependency_guard.update(minimum):
@@ -470,6 +525,7 @@ class _DaemonRunner:
             backlog_gate=lambda: not self.dependency_guard.blocked,
             on_idle=reporter.flush,
             on_auth_blocked=self._notify_auth_blocked,
+            on_outdated=self._on_daemon_outdated,
             on_thread_start=_lower_worker_priority,
         )
         self.scheduler = scheduler
@@ -662,6 +718,13 @@ def run_app() -> int:
     tray = TrayController(on_open_settings=_on_open_settings, on_quit=_on_quit, window_lock=window_lock)
     daemon.set_tray_notify(tray.notify)
     daemon.set_dependency_update_trigger(lambda: updater.trigger_manual_update(update_status))
+    # `_on_update_found` is defined below; the lambda only runs later, once the API refused us.
+    daemon.set_update_trigger(
+        lambda install: updater.trigger_manual_update(
+            update_status, install=install, on_update_found=_on_update_found
+        )
+    )
+    daemon.set_tray_title(tray.set_title)
     daemon.start(config, announce_initial_scan=first_run)
 
     if first_run or needs_login:

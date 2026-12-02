@@ -38,13 +38,16 @@ from . import api_client, auth_flow, autostart, draft_capture, hotkey, updater
 from .accounts_discovery import discover_account_folders
 from .config import (
     DEFAULT_DRAFT_HOTKEY,
+    ConfigError,
     clear_access_token,
     config_file_path,
     default_hots_dir,
+    is_beta_channel_enabled,
     open_config_folder,
     open_path,
     read_config_file,
     save_config,
+    set_beta_channel_enabled,
 )
 from .constants import APP_VERSION
 from ._icon_data import TRAY_ICON_DARK_PNG_BASE64
@@ -1777,8 +1780,20 @@ class _SettingsWindow:
         )
         auto_update_check.grid(row=0, column=0, columnspan=2, sticky="w")
 
+        # Written straight to config.json on toggle (not part of the autosaved form: changing it
+        # needs no watcher restart), read again by the updater at its next check -- see
+        # updater.py's `_update_source` for how the beta channel works.
+        self._beta_channel_var = tk.BooleanVar(value=is_beta_channel_enabled())
+        beta_check = self._checkbutton(
+            inner,
+            text="Canal bêta : recevoir les nouvelles versions (nouveau parser) avant leur diffusion à tous",
+            variable=self._beta_channel_var,
+            command=self._on_beta_channel_toggled,
+        )
+        beta_check.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+
         button_row = ttk.Frame(inner, style="Panel.TFrame")
-        button_row.grid(row=1, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        button_row.grid(row=2, column=0, columnspan=2, sticky="w", pady=(12, 0))
 
         if self._update_status is not None:
             self._check_update_button = ttk.Button(
@@ -1839,13 +1854,13 @@ class _SettingsWindow:
                 justify="left",
             )
             self._update_status_label.grid(
-                row=2, column=0, columnspan=2, sticky="w", pady=(12, 4)
+                row=3, column=0, columnspan=2, sticky="w", pady=(12, 4)
             )
 
             self._update_progress_bar = ttk.Progressbar(
                 inner, orient="horizontal", mode="determinate", maximum=100
             )
-            self._update_progress_bar.grid(row=3, column=0, columnspan=2, sticky="ew")
+            self._update_progress_bar.grid(row=4, column=0, columnspan=2, sticky="ew")
             self._update_progress_driver = _ProgressBarDriver(self._update_progress_bar)
 
         ttk.Label(
@@ -1860,7 +1875,16 @@ class _SettingsWindow:
             style="PanelMuted.TLabel",
             wraplength=420,
             justify="left",
-        ).grid(row=4, column=0, columnspan=2, sticky="w", pady=(16, 0))
+        ).grid(row=5, column=0, columnspan=2, sticky="w", pady=(16, 0))
+
+    def _on_beta_channel_toggled(self) -> None:
+        enabled = bool(self._beta_channel_var.get())
+        try:
+            set_beta_channel_enabled(enabled)
+        except (OSError, ConfigError):
+            logger.warning("Could not save the update channel", exc_info=True)
+            return
+        logger.info("Update channel set to %s.", "beta" if enabled else "stable")
 
     def _on_check_update_clicked(self) -> None:
         assert self._update_status is not None

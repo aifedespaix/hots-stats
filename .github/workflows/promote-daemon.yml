@@ -1,0 +1,55 @@
+name: Promote Daemon
+
+# Second half of the progressive rollout (see build-daemon.yml's header): every daemon release is
+# published as a GitHub pre-release, which only beta-channel daemons install. Running this turns one
+# into a normal ("latest") release, so every stable daemon updates to it at its next check
+# (Velopack's GithubSource ignores pre-releases unless asked to). Nothing is rebuilt: the beta testers
+# already run exactly this package.
+#
+# Before promoting, compare the release's row in /admin/errors' "Par version du daemon" table (its
+# `Nouvelles` empreintes, occurrences) with the previous release's. A bad beta is never promoted:
+# push a fix (a newer beta), and promote that one instead.
+#
+# Promote regularly: Velopack reads only the most recent page of GitHub releases, so a long run of
+# unpromoted betas can hide the newest stable release from stable daemons. A release
+# MIN_DAEMON_VERSION (apps/api/src/constants.ts) points at must be promoted first, or stable
+# daemons below it would have nothing to update to.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to promote (vX.Y.Z). Empty: the newest pre-release."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote the release to stable
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="$REQUESTED_TAG"
+          if [[ -z "$tag" ]]; then
+            tag=$(gh api "repos/$REPO/releases?per_page=50" \
+              --jq '[.[] | select(.prerelease and (.draft | not))][0].tag_name // ""')
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::No pre-release to promote (got '${tag}')."
+            exit 1
+          fi
+          prerelease=$(gh api "repos/$REPO/releases/tags/$tag" --jq '.prerelease')
+          if [[ "$prerelease" != "true" ]]; then
+            echo "::notice::$tag is already a stable release, nothing to do."
+            exit 0
+          fi
+          gh release edit "$tag" --repo "$REPO" --prerelease=false --latest
+          echo "::notice::$tag promoted to stable."

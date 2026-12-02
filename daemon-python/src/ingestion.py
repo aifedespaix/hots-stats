@@ -44,9 +44,13 @@ class IngestOutcome:
     # request will fail the same way -- stop), "server" (API unreachable/down after
     # `post_replay`'s own retries -- back off, keep it queued for as long as it takes) and
     # "rejected" (a 5xx on this payload while the API is healthy -- give up on it after a few
-    # tries, see upload_scheduler.py). None for everything else (a bad replay says nothing about
+    # tries, see upload_scheduler.py) and "outdated" (the API refuses this daemon's release: hold
+    # every upload until the update, without counting it as an attempt). None for everything else (a bad replay says nothing about
     # the API).
     error_kind: str | None = None
+    # With `error_kind="outdated"` (the API refused this daemon's release, 426): the
+    # `minDaemonVersion` it requires, when it said.
+    min_daemon_version: str | None = None
 
 
 class PayloadCache:
@@ -346,6 +350,15 @@ def ingest_file(
             reporter=reporter,
         )
         return IngestOutcome("error", str(err), error_kind="auth")
+    except api_client.DaemonOutdatedError as err:
+        # The API refuses this daemon's release (426, below its MIN_DAEMON_VERSION): nothing is
+        # wrong with the replay, so it is neither marked as an error locally nor reported, and it
+        # spends no retry -- the payload is kept so the upload after the update doesn't reparse,
+        # and the scheduler holds the queue until the update lands (upload_scheduler.py, "outdated").
+        logger.warning("Upload of %s refused, daemon update required: %s", path, err)
+        if payload_cache is not None:
+            payload_cache.put(path, calibrations, payload)
+        return IngestOutcome("error", str(err), error_kind="outdated", min_daemon_version=err.min_version)
     except api_client.QuarantinedError as err:
         # The server also keeps the raw payload (raw_replays_quarantine); the report
         # here is the index entry that puts unhandled builds in the same triage view as

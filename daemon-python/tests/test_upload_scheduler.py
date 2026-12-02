@@ -273,3 +273,50 @@ def test_a_backlog_file_rejected_goes_back_to_the_backlog_then_leaves():
     assert len(h.scheduler._backlog) == 1 and not h.scheduler._new
     h.drain()
     assert h.scheduler.snapshot().live == {}
+
+
+def test_a_426_holds_every_upload_keeps_the_file_first_and_notifies_once():
+    notified: list[str | None] = []
+    h = Harness(on_outdated=notified.append)
+    h.outcomes[_p("new1")] = IngestOutcome("error", "refused", error_kind="outdated", min_daemon_version="1.0.90")
+    h.scheduler.enqueue_new(_p("new1"), None)
+    h.scheduler.enqueue_new(_p("new2"), None)
+    h.scheduler.enqueue_backlog([(_p("old"), None)])
+    h.drain()
+
+    assert h.ingested == [_p("new1")]  # nothing else was even tried
+    assert notified == ["1.0.90"]
+    snapshot = h.scheduler.snapshot()
+    assert snapshot.blocked == "outdated"
+    assert snapshot.required_daemon_version == "1.0.90"
+    assert snapshot.live[str(_p("new1"))] == "pending"
+    assert h.waits == []  # no backoff either: nothing to wait for but the update
+
+    # A later 426 (or the periodic /ingest/version check) doesn't notify again.
+    assert h.scheduler.set_outdated("1.0.90") is False
+
+
+def test_lifting_the_outdated_hold_resumes_with_the_refused_file_first_and_no_attempt_spent():
+    h = Harness()
+    h.outcomes[_p("a")] = IngestOutcome("error", "refused", error_kind="outdated")
+    h.scheduler.enqueue_new(_p("a"), None)
+    h.scheduler.enqueue_new(_p("b"), None)
+    h.drain()
+    assert h.scheduler.outdated
+
+    del h.outcomes[_p("a")]
+    h.scheduler.set_outdated(None, blocked=False)
+    h.drain()
+    assert h.ingested == [_p("a"), _p("a"), _p("b")]
+    assert h.scheduler.snapshot().blocked is None
+    assert h.scheduler.snapshot().required_daemon_version is None
+
+
+def test_the_outdated_hold_can_be_set_before_any_upload():
+    notified: list[str | None] = []
+    h = Harness(on_outdated=notified.append)
+    assert h.scheduler.set_outdated("2.0.0") is True
+    h.scheduler.enqueue_new(_p("fresh"), None)
+    h.drain()
+    assert h.ingested == []
+    assert notified == []  # the caller that set it does the notifying (app.py)

@@ -2,8 +2,20 @@ import type { User } from "@hots-stats/db";
 import { daemonErrorReportInputSchema, matchLookupInputSchema } from "@hots-stats/shared-types";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { API_VERSION, LATEST_DAEMON_PROTOCOL_BUILD, MIN_HEROPROTOCOL_VERSION, MIN_PARSER_VERSION } from "../constants";
+import {
+  API_VERSION,
+  LATEST_DAEMON_PROTOCOL_BUILD,
+  MIN_DAEMON_VERSION,
+  MIN_HEROPROTOCOL_VERSION,
+  MIN_PARSER_VERSION,
+} from "../constants";
 import { resolveScope } from "../lib/account-scope";
+import {
+  DAEMON_VERSION_HEADER,
+  daemonOutdatedMessage,
+  isDaemonOutdated,
+  resolveDaemonVersion,
+} from "../lib/daemon-version";
 import { type ErrorLogContext, setErrorLogContext } from "../lib/error-handler";
 import { authToken } from "../middleware/auth-token";
 import { recordDaemonError } from "../services/daemon-errors.service";
@@ -67,10 +79,14 @@ export const ingestRoute = new Hono<Env>()
     // ingested_builds): above the daemon's newest bundled `heroprotocol` decoder, it means
     // replays of that build are being decoded through the parser's fallback right now.
     // `latestDaemonProtocolBuild` is that decoder's build in the latest published daemon.
+    //
+    // `minDaemonVersion`: below it, `POST /` answers 426 (see below); the daemon checks it here
+    // too, so it can hold its queue and look for an update before even trying an upload.
     const user = c.get("user");
     return c.json({
       apiVersion: API_VERSION,
       minParserVersion: MIN_PARSER_VERSION,
+      minDaemonVersion: MIN_DAEMON_VERSION,
       minHeroprotocolVersion: MIN_HEROPROTOCOL_VERSION,
       latestSeenBaseBuild: await getLatestSeenBaseBuild(),
       latestDaemonProtocolBuild: LATEST_DAEMON_PROTOCOL_BUILD,
@@ -78,6 +94,23 @@ export const ingestRoute = new Hono<Env>()
     });
   })
   .post("/", async (c) => {
+    // Checked before the body is even parsed: a daemon below MIN_DAEMON_VERSION gets a 426 it
+    // recognises (`code`), keeps the replay queued without spending a retry, and updates itself
+    // (daemon-python/src/api_client.py's `DaemonOutdatedError`). Older daemons that don't know
+    // the code just see a failed upload, retried after their own background update.
+    const daemonVersion = resolveDaemonVersion(c.req.header(DAEMON_VERSION_HEADER));
+    if (isDaemonOutdated(daemonVersion, MIN_DAEMON_VERSION)) {
+      return c.json(
+        {
+          error: daemonOutdatedMessage(daemonVersion, MIN_DAEMON_VERSION),
+          code: "daemon_outdated",
+          daemonVersion,
+          minDaemonVersion: MIN_DAEMON_VERSION,
+        },
+        426,
+      );
+    }
+
     const body = await c.req.json().catch(() => null);
     if (body === null || typeof body !== "object" || Array.isArray(body)) {
       return c.json({ error: "Invalid JSON body" }, 400);

@@ -204,6 +204,13 @@
       "when": 1796194741401,
       "tag": "0028_matches_protocol_build",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796212777399,
+      "tag": "0029_daemon_versions_and_alerts",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,8 @@ import { createSessionToken, SESSION_COOKIE_NAME } from "../lib/session";
 import { adminErrorsRoute } from "../routes/admin-errors";
 import {
   RESOLVED_DAEMON_ERROR_RETENTION_DAYS,
+  compareDaemonVersionsDesc,
+  getDaemonErrorVersionBreakdown,
   listDaemonErrorsByFingerprint,
   purgeResolvedDaemonErrors,
   recordDaemonError,
@@ -185,5 +187,51 @@ maybe("daemon error aggregation (database)", () => {
       fallbackMatchCount: expect.any(Number),
       unknownProvenanceMatchCount: expect.any(Number),
     });
+  });
+
+  test("errors are broken down per daemon release, with the fingerprints each one reported first", async () => {
+    // Versions unique to this run (the breakdown is global), far above any real release.
+    const minor = Number.parseInt(runId.slice(0, 6), 16);
+    const older = `900.${minor}.1`;
+    const newer = `900.${minor}.2`;
+    const userV = await createUser("versions");
+    await recordDaemonError(userV, report({ fingerprint: fp("v-old"), daemonVersion: older, occurrences: 2 }));
+    await recordDaemonError(userV, report({ fingerprint: fp("v-old"), daemonVersion: newer, occurrences: 3 }));
+    await recordDaemonError(userV, report({ fingerprint: fp("v-new"), daemonVersion: newer, occurrences: 1 }));
+
+    const breakdown = await getDaemonErrorVersionBreakdown(500);
+    const olderIndex = breakdown.findIndex((row) => row.daemonVersion === older);
+    const newerIndex = breakdown.findIndex((row) => row.daemonVersion === newer);
+    expect(newerIndex).toBeGreaterThanOrEqual(0);
+    expect(newerIndex).toBeLessThan(olderIndex);
+    expect(breakdown[olderIndex]).toMatchObject({ fingerprints: 1, newFingerprints: 1, occurrences: 2, affectedUsers: 1 });
+    expect(breakdown[newerIndex]).toMatchObject({
+      fingerprints: 2,
+      openFingerprints: 2,
+      newFingerprints: 1,
+      occurrences: 4,
+      affectedUsers: 1,
+    });
+
+    const get = async (userId: string) =>
+      adminErrorsRoute.request("/versions", {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${await createSessionToken(userId)}` },
+      });
+    expect((await get(userA)).status).toBe(403);
+    const response = await get(adminId);
+    expect(response.status).toBe(200);
+    expect(Array.isArray(((await response.json()) as { versions: unknown[] }).versions)).toBe(true);
+  });
+});
+
+describe("compareDaemonVersionsDesc", () => {
+  test("newest numeric release first, non-numeric versions last", () => {
+    expect(["1.0.9", "unknown", "1.0.10", "1.1.0", "0.0.0-dev.abc"].sort(compareDaemonVersionsDesc)).toEqual([
+      "1.1.0",
+      "1.0.10",
+      "1.0.9",
+      "0.0.0-dev.abc",
+      "unknown",
+    ]);
   });
 });
