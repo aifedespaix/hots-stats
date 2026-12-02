@@ -8,10 +8,11 @@ name: Build Daemon
 # i.e. the beta channel. Only daemons whose player ticked "Canal bêta"
 # (daemon-python/src/updater.py's `_beta_update_source`, Velopack
 # `GithubSource(prerelease=True)`) install it; stable daemons ignore
-# pre-releases. Once the beta has run for a while without a regression (check
-# /admin/errors' per-version breakdown), `promote-daemon.yml` flips it to a
-# normal release and every stable daemon picks it up at its next check -- same
-# package, nothing rebuilt.
+# pre-releases. Once the beta has run for a while without a regression,
+# `promote-daemon.yml` flips it to a normal release (gated on the API's
+# beta-vs-stable comparison, /_internal/releases/compare) and every stable daemon
+# picks it up at its next check -- same package, nothing rebuilt. A bad beta is
+# retracted instead (retract-daemon.yml, procedure in CLAUDE.md).
 #
 # Every push to main that touches daemon-python's actual code (not just
 # tests/docs) is treated as a release: `bump_version` bumps the patch

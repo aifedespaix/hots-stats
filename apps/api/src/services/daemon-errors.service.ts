@@ -1,4 +1,10 @@
-import { type DaemonIngestError, daemonIngestErrorVersions, daemonIngestErrors, db } from "@hots-stats/db";
+import {
+  type DaemonIngestError,
+  daemonErrorDailyCounts,
+  daemonIngestErrorVersions,
+  daemonIngestErrors,
+  db,
+} from "@hots-stats/db";
 import type { DaemonErrorReportInput } from "@hots-stats/shared-types";
 import { type SQL, and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -124,6 +130,20 @@ export async function recordDaemonError(userId: string, input: DaemonErrorReport
           occurrenceCount: sql`${daemonIngestErrorVersions.occurrenceCount} + ${input.occurrences}`,
           lastOccurredAt: now,
         },
+      });
+    // Same counter per UTC day: lets the release gate compare a beta and a stable over the same
+    // window (release-gate.service.ts), which lifetime totals can't.
+    await tx
+      .insert(daemonErrorDailyCounts)
+      .values({
+        errorId: row.id,
+        daemonVersion: input.daemonVersion ?? UNKNOWN_DAEMON_VERSION,
+        day: now.toISOString().slice(0, 10),
+        occurrences: input.occurrences,
+      })
+      .onConflictDoUpdate({
+        target: [daemonErrorDailyCounts.errorId, daemonErrorDailyCounts.daemonVersion, daemonErrorDailyCounts.day],
+        set: { occurrences: sql`${daemonErrorDailyCounts.occurrences} + ${input.occurrences}` },
       });
   });
 }

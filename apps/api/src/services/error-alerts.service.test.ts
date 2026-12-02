@@ -40,7 +40,7 @@ describe("detectFingerprintAlerts", () => {
       [total("small", 10 + SPIKE_MIN_OCCURRENCES - 1), total("chronic", 10_500), total("takeoff", 200)],
       previous,
     );
-    expect(alerts.map((a) => (a.kind === "new-build" ? a.kind : `${a.kind}:${a.key}`))).toEqual(["spike:takeoff"]);
+    expect(alerts.map((a) => ("key" in a ? `${a.kind}:${a.key}` : a.kind))).toEqual(["spike:takeoff"]);
     expect(alerts[0]).toMatchObject({ previousOccurrences: 100, delta: 100 });
   });
 
@@ -101,6 +101,8 @@ maybe("runErrorAlertPass (database)", () => {
   let userId: string;
   const adminUrl = "https://app.example/admin/errors";
   const noNewBuild = async () => null;
+  // Release alerts are covered by release-alerts.service.test.ts; keep these passes about errors.
+  const releaseSignals = async () => ({ betas: [], outdated: { last24h: 0, previous24h: 0 } });
 
   async function report(name: string, occurrences = 1, daemonVersion = "1.0.80") {
     await recordDaemonError(
@@ -122,7 +124,7 @@ maybe("runErrorAlertPass (database)", () => {
   /** The pass's alerts about this run's fingerprints only (the test DB holds other files' rows too). */
   function ours(alerts: readonly ErrorAlert[]): string[] {
     return alerts
-      .flatMap((a) => (a.kind !== "new-build" && a.key.startsWith(`alert${runId}`) ? [`${a.kind}:${a.key}`] : []))
+      .flatMap((a) => ("key" in a && a.key.startsWith(`alert${runId}`) ? [`${a.kind}:${a.key}`] : []))
       .sort();
   }
 
@@ -156,7 +158,7 @@ maybe("runErrorAlertPass (database)", () => {
   test("the first pass records the existing errors as a baseline without notifying them", async () => {
     await report("a", 3);
     const { sent, send } = recordingSender();
-    const result = await runErrorAlertPass({ send, adminUrl, latestSeenBaseBuild: noNewBuild });
+    const result = await runErrorAlertPass({ send, adminUrl, latestSeenBaseBuild: noNewBuild, releaseSignals });
     expect(result.status).toBe("baseline");
     expect(sent).toEqual([]);
     const [snapshot] = await db.select().from(errorAlertSnapshots).where(eq(errorAlertSnapshots.key, fp("a")));
@@ -167,7 +169,7 @@ maybe("runErrorAlertPass (database)", () => {
     await report("b", 1);
     await report("a", 120);
     const first = recordingSender();
-    const result = await runErrorAlertPass({ send: first.send, adminUrl, latestSeenBaseBuild: noNewBuild });
+    const result = await runErrorAlertPass({ send: first.send, adminUrl, latestSeenBaseBuild: noNewBuild, releaseSignals });
     expect(result.status).toBe("sent");
     expect(first.sent).toHaveLength(1);
     expect(ours(first.sent[0]!)).toEqual([`new-fingerprint:${fp("b")}`, `spike:${fp("a")}`]);
@@ -175,7 +177,7 @@ maybe("runErrorAlertPass (database)", () => {
     expect(spike).toMatchObject({ previousOccurrences: 3, delta: 120, occurrences: 123 });
 
     const again = recordingSender();
-    await runErrorAlertPass({ send: again.send, adminUrl, latestSeenBaseBuild: noNewBuild });
+    await runErrorAlertPass({ send: again.send, adminUrl, latestSeenBaseBuild: noNewBuild, releaseSignals });
     expect(again.sent.flatMap(ours)).toEqual([]);
   });
 
@@ -187,19 +189,20 @@ maybe("runErrorAlertPass (database)", () => {
       },
       adminUrl,
       latestSeenBaseBuild: noNewBuild,
+      releaseSignals,
     });
     expect(failing.status).toBe("failed");
     expect(ours(failing.alerts)).toEqual([`new-fingerprint:${fp("c")}`]);
 
     const retry = recordingSender();
-    await runErrorAlertPass({ send: retry.send, adminUrl, latestSeenBaseBuild: noNewBuild });
+    await runErrorAlertPass({ send: retry.send, adminUrl, latestSeenBaseBuild: noNewBuild, releaseSignals });
     expect(retry.sent.flatMap(ours)).toEqual([`new-fingerprint:${fp("c")}`]);
   });
 
   test("a build above the daemon's newest decoder is notified once per build", async () => {
     const build = async () => 987654321;
     const first = recordingSender();
-    await runErrorAlertPass({ send: first.send, adminUrl, latestSeenBaseBuild: build });
+    await runErrorAlertPass({ send: first.send, adminUrl, latestSeenBaseBuild: build, releaseSignals });
     expect(first.sent.flat().filter((a) => a.kind === "new-build")).toEqual([
       { kind: "new-build", latestSeenBaseBuild: 987654321, latestDaemonProtocolBuild: LATEST_DAEMON_PROTOCOL_BUILD },
     ]);
@@ -207,7 +210,7 @@ maybe("runErrorAlertPass (database)", () => {
     expect(delivery).toBeDefined();
 
     const again = recordingSender();
-    const result = await runErrorAlertPass({ send: again.send, adminUrl, latestSeenBaseBuild: build });
+    const result = await runErrorAlertPass({ send: again.send, adminUrl, latestSeenBaseBuild: build, releaseSignals });
     expect(again.sent.flat().filter((a) => a.kind === "new-build")).toEqual([]);
     expect(result.status).toBe("nothing");
   });

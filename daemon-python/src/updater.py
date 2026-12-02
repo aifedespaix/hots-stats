@@ -37,10 +37,12 @@ import threading
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 import requests
 import velopack
+
+from . import constants
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +96,52 @@ _update_manager: velopack.UpdateManager | None = None
 _beta_update_manager: velopack.UpdateManager | None = None
 
 
+# -- Retracted releases ---------------------------------------------------------
+#
+# A bad beta is *retracted* (procedure: CLAUDE.md, "Retrait d'une bêta"): recorded by the API
+# (daemon_release_retractions, announced by `GET /ingest/version` as `retractedDaemonVersions`) and
+# pulled from the GitHub feed (.github/workflows/retract-daemon.yml turns the release back into a
+# draft). Two consequences here, and only these:
+#
+# - a daemon whose *own* version is retracted checks the **stable** feed with Velopack's
+#   `AllowVersionDowngrade` and so goes back to the latest stable release, whatever its channel
+#   (`_get_update_manager`). Downgrading is allowed if and only if the running version is retracted:
+#   a player who merely leaves the beta channel keeps their (good) beta until stable catches up;
+# - no daemon ever installs a retracted version, even while it is still in the feed
+#   (`_check_for_update`), so the rolled-back daemon doesn't climb straight back onto it.
+#
+# The set is whatever the API last said (app.py's `_refresh_retractions`); empty until then, so an
+# unreachable API never triggers a downgrade.
+_retracted_lock = threading.Lock()
+_retracted_versions: frozenset[str] = frozenset()
+_rollback_update_manager: velopack.UpdateManager | None = None
+# Velopack's own default; a downgrade is always a full package anyway.
+_MAX_DELTAS_BEFORE_FALLBACK = 10
+
+
+def set_retracted_versions(versions: Iterable[str]) -> bool:
+    """Replaces the known retracted versions (from `GET /ingest/version`). Returns True when this
+    daemon's own version has just *become* retracted -- the caller's cue to notify the player and
+    force the rollback check -- and False otherwise (including when it already was)."""
+    global _retracted_versions
+    normalised = frozenset(v.strip().lstrip("v") for v in versions if isinstance(v, str) and v.strip())
+    with _retracted_lock:
+        was_retracted = constants.APP_VERSION in _retracted_versions
+        _retracted_versions = normalised
+        return not was_retracted and constants.APP_VERSION in normalised
+
+
+def retracted_versions() -> frozenset[str]:
+    with _retracted_lock:
+        return _retracted_versions
+
+
+def is_current_version_retracted() -> bool:
+    """True while the API lists this daemon's own release as retracted: the only case in which an
+    update check may downgrade (see the section comment above)."""
+    return constants.APP_VERSION in retracted_versions()
+
+
 def _beta_channel_enabled() -> bool:
     from .config import is_beta_channel_enabled
 
@@ -115,9 +163,18 @@ def _get_update_manager() -> velopack.UpdateManager:
     this runs, the process is expected to be a real Velopack-installed
     build, where `UpdateManager`'s install-layout auto-detection succeeds.
 
-    One manager per channel (see `_update_source`), each built at most once.
+    One manager per channel (see `_update_source`), each built at most once, plus the rollback
+    manager used while this daemon's own version is retracted (stable feed, downgrade allowed).
     """
-    global _update_manager, _beta_update_manager
+    global _update_manager, _beta_update_manager, _rollback_update_manager
+    if is_current_version_retracted():
+        # Rollback: the latest *stable* release, even though it is older than this one.
+        if _rollback_update_manager is None:
+            _rollback_update_manager = velopack.UpdateManager(
+                _update_source,
+                velopack.UpdateOptions(True, _MAX_DELTAS_BEFORE_FALLBACK),
+            )
+        return _rollback_update_manager
     if _beta_channel_enabled():
         if _beta_update_manager is None:
             _beta_update_manager = velopack.UpdateManager(_beta_update_source)
@@ -537,10 +594,15 @@ def _check_for_update() -> AvailableUpdate | None:
         return None
     if update_info is None:
         return None
-    return AvailableUpdate(
-        version=update_info.TargetFullRelease.Version.lstrip("v"),
-        velopack_info=update_info,
-    )
+    version = update_info.TargetFullRelease.Version.lstrip("v")
+    if version in retracted_versions():
+        logger.info("Update v%s is a retracted release; not installing it.", version)
+        return None
+    if update_info.IsDowngrade and not is_current_version_retracted():
+        # Only the rollback manager allows downgrades; never take one otherwise.
+        logger.info("Update v%s would be a downgrade and v%s is not retracted; ignoring it.", version, constants.APP_VERSION)
+        return None
+    return AvailableUpdate(version=version, velopack_info=update_info)
 
 
 def perform_update(update: AvailableUpdate, status: UpdateStatusTracker) -> bool:

@@ -105,3 +105,50 @@ export const MIN_DAEMON_VERSION = "1.0.0";
  * `MIN_DAEMON_VERSION` goes above this. Fixed forever.
  */
 export const LAST_HEADERLESS_DAEMON_VERSION = "1.0.72";
+
+// ---------------------------------------------------------------------------------------------
+// Installed base and data-driven releases (services/daemon-fleet.service.ts,
+// services/release-gate.service.ts, services/error-alerts.service.ts).
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * How stale a token's `last_used_at` / `last_daemon_seen_at` (and its `daemon_version_sightings`
+ * row) may get before a request writes them again (middleware/auth-token.ts). A change of daemon
+ * version or channel is always written at once; otherwise a daemon polling every few seconds costs
+ * one write per token per this many minutes instead of one per request.
+ */
+export const DAEMON_SIGHTING_THROTTLE_MINUTES = 10;
+
+/** A token seen within this many days counts as an active install in the adoption view. */
+export const ACTIVE_DAEMON_WINDOW_DAYS = 14;
+
+/**
+ * Release gate (`GET /_internal/releases/compare`, read by .github/workflows/promote-daemon.yml):
+ * a beta is promotable to stable only once it has run for at least `PROMOTION_MIN_EXPOSURE_HOURS`
+ * (since the first time any daemon was seen on it) on at least `PROMOTION_MIN_BETA_PLAYERS`
+ * distinct players, ...
+ */
+export const PROMOTION_MIN_EXPOSURE_HOURS = 72;
+export const PROMOTION_MIN_BETA_PLAYERS = 3;
+/**
+ * ... introduces at most this many new error *signatures* (errorType + message with digits
+ * normalised, i.e. the fingerprint without its replay hash) that no older release ever reported, ...
+ */
+export const PROMOTION_MAX_NEW_SIGNATURES = 0;
+/**
+ * ... and does not report more than `PROMOTION_MAX_OCCURRENCE_RATIO` times the previous stable's
+ * error occurrences per active player over the same window. The ratio is only judged once the beta
+ * has at least `PROMOTION_MIN_OCCURRENCES_FOR_RATIO` occurrences in that window: below it, a handful
+ * of errors on three players is noise, not a regression.
+ */
+export const PROMOTION_MAX_OCCURRENCE_RATIO = 1.5;
+export const PROMOTION_MIN_OCCURRENCES_FOR_RATIO = 20;
+
+/** Error-alert job: a beta still unpromoted (no stable-channel daemon on it) this many days after it was first seen. */
+export const STALE_BETA_DAYS = 14;
+/**
+ * Error-alert job: 426s served over the last 24 h are a "hausse" when there are at least
+ * `OUTDATED_SPIKE_MIN_RESPONSES` of them *and* at least `OUTDATED_SPIKE_RATIO` times the 24 h before.
+ */
+export const OUTDATED_SPIKE_MIN_RESPONSES = 20;
+export const OUTDATED_SPIKE_RATIO = 2;

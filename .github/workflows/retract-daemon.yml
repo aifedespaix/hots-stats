@@ -1,0 +1,73 @@
+name: Retract Daemon
+
+# Pulls a bad *beta* release (procedure: CLAUDE.md, "Retrait d'une bêta"):
+#
+# 1. (before running this) the release is retracted in the API -- /admin/releases, "Retirer", or
+#    `bun run --filter './apps/api' retract-daemon <version> "<reason>"`. From then on
+#    `GET /ingest/version` lists it in `retractedDaemonVersions`: every daemon running it goes back
+#    to the latest stable release (Velopack AllowVersionDowngrade, daemon-python/src/updater.py) and
+#    no daemon installs it again, whether or not it is still in the GitHub feed.
+# 2. (this workflow) checks the API does list it -- so the order can't be inverted: pulling it from
+#    the feed alone would strand its beta testers on it -- then turns the GitHub Release back into a
+#    *draft*: out of the feed Velopack reads (GithubSource doesn't see drafts), so new installs and
+#    later checks never get it; assets and tag are kept, and un-drafting it undoes this step.
+#
+# Refuses a stable (non-prerelease) release: stable daemons would have nothing older to go back to
+# through the stable feed. Fix forward instead (a newer release, promoted).
+#
+# Needs the same HOTS_API_URL variable and HOTS_API_READONLY_SECRET secret as promote-daemon.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Beta release to retract (vX.Y.Z)."
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  retract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the release and the API's retraction
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          API_URL: ${{ vars.HOTS_API_URL }}
+          API_SECRET: ${{ secrets.HOTS_API_READONLY_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a tag such as v1.0.75 (got '$TAG')."
+            exit 1
+          fi
+          release=$(gh api "repos/$REPO/releases/tags/$TAG")
+          if [[ "$(jq -r '.prerelease' <<<"$release")" != "true" ]]; then
+            echo "::error::$TAG is not a pre-release: only a beta can be retracted (fix forward for a stable release)."
+            exit 1
+          fi
+          if [[ -z "$API_URL" || -z "$API_SECRET" ]]; then
+            echo "::error::HOTS_API_URL / HOTS_API_READONLY_SECRET are not configured: can't check the API knows of the retraction."
+            exit 1
+          fi
+          retracted=$(curl -sS --fail-with-body --max-time 30 \
+            -H "Authorization: Bearer $API_SECRET" \
+            "${API_URL%/}/_internal/releases/retractions" \
+            | jq -r --arg v "${TAG#v}" '[.retractions[].daemonVersion] | index($v) != null')
+          if [[ "$retracted" != "true" ]]; then
+            echo "::error::The API doesn't list ${TAG#v} as retracted. Retract it in /admin/releases first (step 1), then run this again."
+            exit 1
+          fi
+
+      - name: Pull the release from the update feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --repo "$REPO" --draft=true
+          echo "::notice::$TAG is now a draft: out of the update feed. Beta daemons on it go back to the latest stable."

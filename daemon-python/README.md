@@ -340,7 +340,18 @@ players' machines first; `/admin/errors` breaks the reported errors down per
 daemon version to spot a regression before promoting. Versions are shared
 between channels, so unticking the box never downgrades: the daemon stays on
 its version until stable catches up. The setting is read at every check — no
-restart needed.
+restart needed. Every request also carries `X-Daemon-Channel` (`stable`/`beta`),
+so the API knows which release and channel each install runs (`/admin/releases`)
+and gates promotions on it (`promote-daemon.yml`).
+
+**Retracted releases.** A bad beta is retracted in the API (`/admin/releases`)
+and pulled from the GitHub feed (`retract-daemon.yml`). `GET /ingest/version`
+lists it in `retractedDaemonVersions` (read every 10 minutes): a daemon running
+it notifies the player and checks the *stable* feed with Velopack's
+`AllowVersionDowngrade`, i.e. goes back to the latest stable release — installed
+right away when auto-update is on, offered otherwise. That is the only case in
+which the daemon downgrades, and it never installs a retracted version, even one
+still in the feed (`src/updater.py`'s retraction section).
 
 **Minimum daemon version.** Every request carries `X-Daemon-Version`. When the
 API's `MIN_DAEMON_VERSION` is above this build, `POST /ingest` answers `426`

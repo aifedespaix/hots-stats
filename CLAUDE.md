@@ -21,8 +21,9 @@ them. Monorepo managed with Bun workspaces.
   (`.github/workflows/build-daemon.yml`). Every release is published as a GitHub **pre-release**
   (beta channel: only daemons with "Canal bêta" ticked, `betaChannelEnabled` in config.json, install
   it -- `updater.py`'s `_beta_update_source`); `.github/workflows/promote-daemon.yml` (manual
-  dispatch) turns it into a normal release for every stable daemon. Check the release's row in
-  `/admin/errors` ("Par version du daemon", `GET /admin/errors/versions`) before promoting.
+  dispatch) turns it into a normal release for every stable daemon, **only if the API's release
+  gate says so** (see "Data-driven releases" below; `force: true` overrides). A bad beta is
+  retracted (`retract-daemon.yml`, same section).
 
 ## Commands
 
@@ -53,6 +54,7 @@ bun run --filter './apps/web' test <path/to.test.ts> # single file
 
 bun run --filter './apps/api' check-build <buildId>  # see "Replay ingestion" below
 bun run --filter './apps/api' promote-admin <email>
+bun run --filter './apps/api' retract-daemon <version> "<reason>"   # see "Data-driven releases" (--cancel <version> undoes)
 ```
 
 Daemon (Python, separate venv, run from `daemon-python/`):
@@ -121,10 +123,17 @@ never purged).
 unless `ALERT_WEBHOOK_URL` is set) posts to a Slack/Discord-compatible webhook
 (`services/error-alerts.service.ts`): new fingerprints and occurrence spikes since its last pass
 (`SPIKE_MIN_OCCURRENCES` *and* `SPIKE_MIN_RATIO` of the previous total), and a
-`latestSeenBaseBuild` above `LATEST_DAEMON_PROTOCOL_BUILD` (once per build). Idempotent: per-key
+`latestSeenBaseBuild` above `LATEST_DAEMON_PROTOCOL_BUILD` (once per build); and release alerts
+(`detectReleaseAlerts`, inputs from `loadReleaseSignals`, injectable as `releaseSignals`): a current
+beta (seen only on beta-channel daemons, newer than every stable-seen release, not retracted --
+`getCurrentBetas`) reporting a new error signature (once per (release, signature); recorded silently
+by the baseline pass), the newest beta unpromoted for more than `STALE_BETA_DAYS` (once per release),
+and a rise of 426s (`OUTDATED_SPIKE_MIN_RESPONSES` *and* `OUTDATED_SPIKE_RATIO` x the previous 24 h,
+once per UTC day). Idempotent: per-key
 totals (`error_alert_snapshots`) and one-off deliveries (`alert_deliveries`) only advance once the
 webhook accepted the message, inside a transaction holding an advisory lock (several API replicas
-are safe); the first pass is a silent `baseline`. DB-tested in `error-alerts.service.test.ts`.
+are safe); the first pass is a silent `baseline`. DB-tested in `error-alerts.service.test.ts`
+(release alerts: `release-gate.service.test.ts`).
 
 **New HotS builds.** A replay newer than every bundled `heroprotocol` decoder is decoded through
 the parser's fallback (`_resolve_protocol`); `parse_replay` runs `src/coherence.py` on such
@@ -154,7 +163,8 @@ not parsed data):
   (`blocked == "outdated"`) without spending a retry or recording an error, tells the player in the
   tray, and forces a Velopack update check (`app.py`'s `_on_daemon_outdated`). Bump only for a
   release that makes older uploads harmful, and only to a release already **promoted to stable**
-  (stable daemons never see betas). `constants.test.ts` keeps it <= the daemon's `APP_VERSION` and
+  (stable daemons never see betas); check `/admin/releases`' what-if first (installs/players it would
+  block). `constants.test.ts` keeps it <= the daemon's `APP_VERSION` and
   the header name in sync.
 - `MIN_PARSER_VERSION` (`apps/api/src/constants.ts`) vs. the daemon's `PARSER_VERSION`
   (`daemon-python/src/constants.py`, changelog in comments above it) — `GET /ingest/version`
@@ -176,6 +186,53 @@ full payload are `FULL_PAYLOAD_FIXTURES` in `daemon-python/tests/golden_replays.
 
 When a stats-correctness bug is reported, use the `replay-stats-triage` skill rather than
 debugging from scratch — it encodes this whole flow plus the guardrail/fix convention.
+
+## Data-driven releases: installed base, release gate, retraction
+
+**Installed base.** Every daemon request carries `X-Daemon-Version` and `X-Daemon-Channel`
+(`stable`/`beta`, `api_client.py`'s `daemon_headers` / `_ChannelHeader`; header names checked by
+`constants.test.ts`). The PAT middleware (`middleware/auth-token.ts`) stores the last version/channel
+seen per token (`personal_access_tokens.last_daemon_*`) and a per-(token, version) history
+(`daemon_version_sightings`, first/last seen) -- **throttled**: nothing is written while the stored
+state is younger than `DAEMON_SIGHTING_THROTTLE_MINUTES` and unchanged (`planTokenUse`,
+`services/daemon-fleet.service.ts`); a new version/channel is written at once. Requests without the
+version header only touch `last_used_at` (same throttle). Every 426 `POST /ingest` serves is counted
+per hour and version (`daemon_outdated_responses`). `/admin/releases` (web,
+`routes/admin-releases.ts`) shows active installs/players per version and channel
+(`ACTIVE_DAEMON_WINDOW_DAYS`), how many a hypothetical `MIN_DAEMON_VERSION` would block (header-less
+installs judged as `LAST_HEADERLESS_DAEMON_VERSION`, like the 426 gate), recent 426s, the current
+betas and the retractions. Check it before bumping `MIN_DAEMON_VERSION`.
+
+**Release gate.** `GET /_internal/releases/compare?beta=X&stable=Y` (`routes/internal-releases.ts`,
+`services/release-gate.service.ts`, verdict in `lib/release-gate.ts`'s pure `evaluatePromotion`)
+compares a beta with the previous stable: exposure (since the first sighting of the beta), distinct
+beta players, error occurrences per active player over the **same window** for both
+(`daemon_error_daily_counts`, written by `recordDaemonError` next to `daemon_ingest_error_versions`),
+and new error **signatures** (errorType + digit-normalised message, i.e. the fingerprint without its
+replay hash) that no numerically older release ever reported. Thresholds are the `PROMOTION_*`
+constants (`constants.ts`, tested in `release-gate.test.ts`). `/_internal/releases/*` is GET-only and
+also accepts `INTERNAL_READONLY_SECRET` (`internalReadOnlySecret`; mounted before `/_internal` so it
+answers first); `promote-daemon.yml` calls it with the repository variable `HOTS_API_URL` and secret
+`HOTS_API_READONLY_SECRET`, writes the comparison to the job summary, and fails unless
+`verdict.promotable` -- `force: true` promotes anyway. `/admin/releases` runs the same comparison.
+
+**Retrait d'une bêta** (a beta that crashes, corrupts stats or reports new errors):
+1. Retract it in the API: `/admin/releases` › Retirer (or `bun run retract-daemon <version> "<reason>"`).
+   `GET /ingest/version` then lists it in `retractedDaemonVersions` (`daemon_release_retractions`).
+2. Run `retract-daemon.yml` (tag): it refuses a non-prerelease, checks the API lists the version
+   (read-only secret; so step 1 can't be skipped and beta testers can't be stranded), then turns the
+   GitHub Release into a **draft** -- out of the Velopack feed, reversible by un-drafting.
+3. Daemons (`updater.py` retraction section, `app.py`'s `_refresh_retractions`, every 10 min): a
+   daemon whose **own** version is retracted notifies the player and checks the *stable* feed with
+   Velopack `AllowVersionDowngrade` -> back to the latest stable (installed if auto-update is on,
+   offered otherwise). Downgrades are allowed **if and only if** the running version is retracted
+   (`_check_for_update` refuses any other `IsDowngrade`), and no daemon ever installs a retracted
+   version, even one still in the feed. An API without the field changes nothing.
+4. Fix forward: push the fix (a newer beta) and promote that one. A retraction doesn't hold uploads:
+   if the bad beta uploaded wrong data, that is a `PARSER_VERSION`/`MIN_PARSER_VERSION` matter
+   (`replay-stats-triage`), or `MIN_DAEMON_VERSION` once the fix is promoted to stable.
+Retracting a *stable* release is refused (stable daemons have nothing older in the stable feed): fix
+forward. Deleting the retraction (`--cancel`, or "Annuler le retrait") undoes step 1.
 
 ## Auth
 

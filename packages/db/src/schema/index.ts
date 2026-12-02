@@ -24,3 +24,4 @@ export * from "./daemon-authorization-codes";
 export * from "./ingested-builds";
 export * from "./daemon-ingest-error-versions";
 export * from "./error-alerts";
+export * from "./daemon-fleet";

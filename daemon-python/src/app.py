@@ -344,6 +344,35 @@ class _DaemonRunner:
             if self._tray_title is not None:
                 self._tray_title(tray_titles.DEFAULT_TRAY_TITLE)
 
+    def _refresh_retractions(self, info: dict) -> None:
+        """Applies `GET /ingest/version`'s `retractedDaemonVersions` (updater.py's retraction
+        section): when this daemon's own release has just been retracted (a bad beta), tell the
+        player and force an update check, which goes back to the latest stable release (Velopack
+        `AllowVersionDowngrade`) -- installed right away when auto-update is on, offered otherwise.
+        An API that doesn't send the field changes nothing (unknown is not "nothing retracted")."""
+        versions = info.get("retractedDaemonVersions")
+        if not isinstance(versions, list):
+            return
+        if not updater.set_retracted_versions(v for v in versions if isinstance(v, str)):
+            return
+        logger.warning(
+            "Daemon v%s has been retracted by the API; going back to the latest stable release.",
+            constants.APP_VERSION,
+        )
+        auto_update = is_auto_update_enabled()
+        if self._tray_notify is not None:
+            self._tray_notify(
+                f"Cette version de HotS Analytics (v{constants.APP_VERSION}) a été retirée. "
+                + (
+                    "Retour à la dernière version stable en cours…"
+                    if auto_update
+                    else "Ouvrez les paramètres pour revenir à la dernière version stable."
+                ),
+                "HotS Analytics",
+            )
+        if updater.IS_FROZEN and self._trigger_update is not None:
+            self._trigger_update(auto_update)
+
     def set_dependency_update_trigger(self, trigger: Callable[[], None]) -> None:
         """Wired by `run_app()` to `updater.trigger_manual_update(update_status)`: what the
         dependency guard calls to fetch a newer daemon when `heroprotocol` is too old."""
@@ -358,6 +387,7 @@ class _DaemonRunner:
             return
         _log_fallback_build(info.get("latestSeenBaseBuild"))
         self._refresh_daemon_version_requirement(info)
+        self._refresh_retractions(info)
         minimum = info.get("minHeroprotocolVersion")
         sync_state.set_meta("min_heroprotocol_version", minimum or "")
         if not self.dependency_guard.update(minimum):

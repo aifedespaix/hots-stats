@@ -31,6 +31,11 @@ const envSchema = z.object({
   // sample inspection) -- not tied to a user account, so it can't reuse
   // `authToken`/`authSession`. Not meant to be exposed to the daemon or web app.
   CLAUDE_INTERNAL_SECRET: z.string().min(32),
+  // Read-only counterpart, accepted only by the GET routes of `/_internal/releases` (the release
+  // gate read by .github/workflows/promote-daemon.yml / retract-daemon.yml, which hold it as the
+  // `HOTS_API_READONLY_SECRET` repository secret). Can't verify builds or resolve errors. Unset =
+  // those routes accept only CLAUDE_INTERNAL_SECRET.
+  INTERNAL_READONLY_SECRET: z.preprocess((value) => (value === "" ? undefined : value), z.string().min(32).optional()),
   // Incoming-webhook URL (Slack or Discord compatible, see services/error-alerts.service.ts) the
   // error-alert job posts new daemon error fingerprints, occurrence spikes and new HotS builds to.
   // Unset (or empty) = the job is disabled.

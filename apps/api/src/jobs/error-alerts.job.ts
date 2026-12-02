@@ -18,7 +18,8 @@ async function runErrorAlertTick(webhookUrl: string): Promise<void> {
 
 /**
  * Periodic error-alert pass (services/error-alerts.service.ts): new error fingerprints, occurrence
- * spikes and a `latestSeenBaseBuild` above the daemon's newest decoder, posted to `ALERT_WEBHOOK_URL`.
+ * spikes, a `latestSeenBaseBuild` above the daemon's newest decoder, a beta introducing new error
+ * signatures or left unpromoted, and a rise of 426s, posted to `ALERT_WEBHOOK_URL`.
  * Disabled (one log line, no timer) when that variable is unset. Like the retention jobs (see
  * `index.ts`), it runs on the API's own process: once after boot, then every
  * `ALERT_INTERVAL_MINUTES`; a failed tick is logged and retried at the next one, never thrown.

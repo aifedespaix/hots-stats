@@ -211,6 +211,13 @@
       "when": 1796212777399,
       "tag": "0029_daemon_versions_and_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796219764066,
+      "tag": "0030_daemon_fleet_and_release_gate",
+      "breakpoints": true
     }
   ]
 }

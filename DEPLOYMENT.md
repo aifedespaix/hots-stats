@@ -50,6 +50,7 @@ multi-arch et tournent nativement en arm64, sans émulation.
    | `BATTLENET_CLIENT_SECRET` | (optionnel -- idem) |
    | `SESSION_SECRET` | `openssl rand -hex 32` |
    | `CLAUDE_INTERNAL_SECRET` | `openssl rand -hex 32` |
+   | `INTERNAL_READONLY_SECRET` | (optionnel -- `openssl rand -hex 32`, gate de promotion, voir plus bas) |
    | `ALERT_WEBHOOK_URL` | (optionnel -- webhook Slack/Discord des alertes daemon, voir plus bas) |
    | `ALERT_INTERVAL_MINUTES` | (optionnel, défaut `15`) |
 
@@ -68,9 +69,17 @@ multi-arch et tournent nativement en arm64, sans émulation.
    `ALERT_WEBHOOK_URL` active le job d'alerte de l'API (`apps/api/src/jobs/error-alerts.job.ts`) :
    toutes les `ALERT_INTERVAL_MINUTES` minutes, il poste sur ce webhook (URL d'un webhook entrant
    Slack ou Discord) les nouvelles empreintes d'erreurs daemon, les pics d'occurrences et un build
-   HotS plus récent que le décodeur du daemon. Le premier passage enregistre l'existant sans
-   notifier ; une alerte n'est envoyée qu'une fois, et réessayée au passage suivant si le webhook a
-   échoué. Sans la variable, le job est désactivé.
+   HotS plus récent que le décodeur du daemon, une bêta qui introduit de nouvelles erreurs, une
+   bêta non promue depuis `STALE_BETA_DAYS` jours et une hausse des réponses 426. Le premier
+   passage enregistre l'existant sans notifier ; une alerte n'est envoyée qu'une fois, et réessayée
+   au passage suivant si le webhook a échoué. Sans la variable, le job est désactivé.
+
+   `INTERNAL_READONLY_SECRET` ouvre en lecture seule (GET uniquement) les routes
+   `/_internal/releases/*` : la comparaison bêta / stable que `promote-daemon.yml` exige avant de
+   promouvoir une release, et la liste des retraits que vérifie `retract-daemon.yml`. Côté GitHub
+   (Settings › Secrets and variables › Actions), définir la **variable** `HOTS_API_URL`
+   (`https://api.mondomaine.fr`) et le **secret** `HOTS_API_READONLY_SECRET` (même valeur que
+   `INTERNAL_READONLY_SECRET`). Sans eux, `promote-daemon.yml` ne promeut qu'avec `force: true`.
 
    `BATTLENET_CLIENT_ID`/`BATTLENET_CLIENT_SECRET` sont optionnels : tant
    qu'ils ne sont pas tous les deux définis, la page `/login` n'affiche que

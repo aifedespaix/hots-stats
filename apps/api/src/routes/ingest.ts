@@ -19,6 +19,7 @@ import {
 import { type ErrorLogContext, setErrorLogContext } from "../lib/error-handler";
 import { authToken } from "../middleware/auth-token";
 import { recordDaemonError } from "../services/daemon-errors.service";
+import { listRetractedDaemonVersions, recordOutdatedResponse } from "../services/daemon-fleet.service";
 import { getLatestSeenBaseBuild } from "../services/ingested-builds.service";
 import { lookupMatches } from "../services/match-lookup.service";
 import { listAccounts } from "../services/player-accounts.service";
@@ -82,6 +83,10 @@ export const ingestRoute = new Hono<Env>()
     //
     // `minDaemonVersion`: below it, `POST /` answers 426 (see below); the daemon checks it here
     // too, so it can hold its queue and look for an update before even trying an upload.
+    //
+    // `retractedDaemonVersions`: releases pulled back (daemon_release_retractions, a bad beta). A
+    // daemon running one goes back to the latest stable release (Velopack `AllowVersionDowngrade`,
+    // daemon-python/src/updater.py) and none ever installs one again.
     const user = c.get("user");
     return c.json({
       apiVersion: API_VERSION,
@@ -90,6 +95,7 @@ export const ingestRoute = new Hono<Env>()
       minHeroprotocolVersion: MIN_HEROPROTOCOL_VERSION,
       latestSeenBaseBuild: await getLatestSeenBaseBuild(),
       latestDaemonProtocolBuild: LATEST_DAEMON_PROTOCOL_BUILD,
+      retractedDaemonVersions: await listRetractedDaemonVersions(),
       dataResetAt: user.dataResetAt ? user.dataResetAt.toISOString() : null,
     });
   })
@@ -100,6 +106,11 @@ export const ingestRoute = new Hono<Env>()
     // the code just see a failed upload, retried after their own background update.
     const daemonVersion = resolveDaemonVersion(c.req.header(DAEMON_VERSION_HEADER));
     if (isDaemonOutdated(daemonVersion, MIN_DAEMON_VERSION)) {
+      // Counted per hour and version: the adoption view's "426 servis" and the error-alert job's
+      // "hausse des 426" (services/daemon-fleet.service.ts). Never lets bookkeeping fail the answer.
+      await recordOutdatedResponse(daemonVersion).catch((err) =>
+        console.warn("[ingest] could not count a 426", err),
+      );
       return c.json(
         {
           error: daemonOutdatedMessage(daemonVersion, MIN_DAEMON_VERSION),

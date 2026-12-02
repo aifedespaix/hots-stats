@@ -728,3 +728,93 @@ def test_watch_for_updates_noop_when_not_frozen():
         watch_for_updates(stop_event, status)
     wait.assert_not_called()
     assert status.snapshot().phase is UpdatePhase.IDLE
+
+
+# -- retracted releases: rollback with AllowVersionDowngrade ---------------------------
+
+
+@pytest.fixture
+def _retractions(monkeypatch):
+    """Fresh managers and an empty retracted set around every test (module state)."""
+    monkeypatch.setattr("src.updater._update_manager", None)
+    monkeypatch.setattr("src.updater._beta_update_manager", None)
+    monkeypatch.setattr("src.updater._rollback_update_manager", None)
+    updater.set_retracted_versions([])
+    yield
+    updater.set_retracted_versions([])
+
+
+def _record_managers(monkeypatch):
+    created = []
+
+    def _fake_ctor(source, options=None):
+        created.append((source, options))
+        return MagicMock()
+
+    monkeypatch.setattr("src.updater.velopack.UpdateManager", _fake_ctor)
+    return created
+
+
+def test_set_retracted_versions_reports_only_the_transition_of_this_daemon(_retractions):
+    own = updater.constants.APP_VERSION
+    assert updater.set_retracted_versions(["0.0.1"]) is False
+    assert updater.set_retracted_versions(["0.0.1", f"v{own}"]) is True
+    assert updater.is_current_version_retracted()
+    assert updater.set_retracted_versions([own]) is False  # already retracted
+    assert updater.set_retracted_versions([]) is False
+    assert not updater.is_current_version_retracted()
+
+
+@pytest.mark.parametrize("beta_channel", [False, True])
+def test_a_daemon_that_is_not_retracted_never_allows_a_downgrade(monkeypatch, _retractions, beta_channel):
+    monkeypatch.setattr("src.updater._beta_channel_enabled", lambda: beta_channel)
+    created = _record_managers(monkeypatch)
+    updater.set_retracted_versions(["0.0.1"])  # someone else's release
+
+    updater._get_update_manager()
+
+    expected = updater._beta_update_source if beta_channel else updater._update_source
+    assert created == [(expected, None)]
+
+
+@pytest.mark.parametrize("beta_channel", [False, True])
+def test_a_retracted_daemon_goes_back_to_the_latest_stable_with_downgrade_allowed(monkeypatch, _retractions, beta_channel):
+    monkeypatch.setattr("src.updater._beta_channel_enabled", lambda: beta_channel)
+    created = _record_managers(monkeypatch)
+    updater.set_retracted_versions([updater.constants.APP_VERSION])
+
+    manager = updater._get_update_manager()
+
+    assert manager is updater._get_update_manager()  # built once
+    assert len(created) == 1
+    source, options = created[0]
+    assert source is updater._update_source  # the stable feed, even for a beta tester
+    assert options.AllowVersionDowngrade is True
+
+
+def _downgrade_info(version: str) -> velopack.UpdateInfo:
+    return velopack.UpdateInfo(_velopack_asset(version), [], True, None)
+
+
+def test_check_for_update_takes_the_rollback_only_when_this_version_is_retracted(monkeypatch, _retractions):
+    manager = MagicMock()
+    manager.check_for_updates.return_value = _downgrade_info("1.0.0")
+    monkeypatch.setattr("src.updater._get_update_manager", lambda: manager)
+
+    assert updater._check_for_update() is None  # a downgrade offered to a healthy daemon: refused
+
+    updater.set_retracted_versions([updater.constants.APP_VERSION])
+    update = updater._check_for_update()
+    assert update is not None and update.version == "1.0.0"
+
+
+def test_check_for_update_never_installs_a_retracted_release(monkeypatch, _retractions):
+    manager = MagicMock()
+    manager.check_for_updates.return_value = _update_info("99.0.0")
+    monkeypatch.setattr("src.updater._get_update_manager", lambda: manager)
+
+    updater.set_retracted_versions(["99.0.0"])
+    assert updater._check_for_update() is None
+
+    updater.set_retracted_versions([])
+    assert updater._check_for_update().version == "99.0.0"

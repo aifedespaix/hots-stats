@@ -3,6 +3,8 @@ import threading
 import time
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from src import app, constants
 from src.accounts_discovery import WatchDir
 from src.app import (
@@ -648,3 +650,65 @@ def test_a_426_from_the_scheduler_goes_through_the_same_notification(monkeypatch
     assert len(notes) == 1
     assert titles == ["HotS Analytics - mise à jour requise"]
     assert installs == []
+
+
+# -- retracted releases (a bad beta) ------------------------------------------------
+
+
+@pytest.fixture
+def _no_retractions():
+    """The updater's retracted set is module state: start and end every test with none."""
+    from src import updater
+
+    updater.set_retracted_versions([])
+    yield
+    updater.set_retracted_versions([])
+
+
+def test_a_retracted_own_version_notifies_once_and_forces_the_rollback(monkeypatch, _no_retractions):
+    from src import updater
+
+    runner, notes, _titles, installs = _runner_with_scheduler()
+    monkeypatch.setattr("src.app.updater.IS_FROZEN", True)
+    monkeypatch.setattr("src.app.is_auto_update_enabled", lambda: True)
+    info = {"retractedDaemonVersions": ["0.0.1", constants.APP_VERSION]}
+
+    runner._refresh_retractions(info)
+    runner._refresh_retractions(info)  # already known: no second toast, no second check
+
+    assert updater.is_current_version_retracted()
+    assert len(notes) == 1 and f"v{constants.APP_VERSION}" in notes[0] and "retirée" in notes[0]
+    assert installs == [True]
+    # Retractions never hold uploads: that is MIN_DAEMON_VERSION's job.
+    assert not runner.scheduler.outdated
+
+
+def test_with_auto_update_off_the_rollback_is_only_offered(monkeypatch, _no_retractions):
+    runner, notes, _titles, installs = _runner_with_scheduler()
+    monkeypatch.setattr("src.app.updater.IS_FROZEN", True)
+    monkeypatch.setattr("src.app.is_auto_update_enabled", lambda: False)
+
+    runner._refresh_retractions({"retractedDaemonVersions": [f"v{constants.APP_VERSION}"]})
+
+    assert installs == [False]
+    assert "Ouvrez les paramètres" in notes[0]
+
+
+def test_another_retracted_version_or_an_api_without_the_field_triggers_nothing(monkeypatch, _no_retractions):
+    from src import updater
+
+    runner, notes, _titles, installs = _runner_with_scheduler()
+    monkeypatch.setattr("src.app.updater.IS_FROZEN", True)
+    monkeypatch.setattr("src.app.is_auto_update_enabled", lambda: True)
+
+    runner._refresh_retractions({"retractedDaemonVersions": ["0.0.1"]})
+    assert updater.retracted_versions() == frozenset({"0.0.1"})
+    assert not updater.is_current_version_retracted()
+
+    updater.set_retracted_versions([constants.APP_VERSION])
+    runner._refresh_retractions({})  # older API: unknown, keep what we knew
+    assert updater.is_current_version_retracted()
+
+    runner._refresh_retractions({"retractedDaemonVersions": []})  # the retraction was cancelled
+    assert not updater.is_current_version_retracted()
+    assert notes == [] and installs == []

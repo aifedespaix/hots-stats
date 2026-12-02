@@ -6,14 +6,26 @@ name: Promote Daemon
 # (Velopack's GithubSource ignores pre-releases unless asked to). Nothing is rebuilt: the beta testers
 # already run exactly this package.
 #
-# Before promoting, compare the release's row in /admin/errors' "Par version du daemon" table (its
-# `Nouvelles` empreintes, occurrences) with the previous release's. A bad beta is never promoted:
-# push a fix (a newer beta), and promote that one instead.
+# Data-driven gate: before promoting, the "Release gate" step asks the API
+# (`GET /_internal/releases/compare?beta=<tag>&stable=<current stable>`, apps/api/src/routes/
+# internal-releases.ts) to compare the beta with the stable it would replace, and fails unless the
+# verdict is promotable: the beta ran for at least PROMOTION_MIN_EXPOSURE_HOURS on at least
+# PROMOTION_MIN_BETA_PLAYERS players, introduced no new error signature, and doesn't report more
+# errors per active player than the stable beyond PROMOTION_MAX_OCCURRENCE_RATIO
+# (apps/api/src/constants.ts). The same numbers are on /admin/releases. `force: true` promotes anyway
+# (the verdict is still printed): a conscious override, e.g. a hotfix that can't wait for exposure.
+#
+# Needs the repository variable HOTS_API_URL (the API's public base URL) and the secret
+# HOTS_API_READONLY_SECRET (= the API's INTERNAL_READONLY_SECRET: read-only, opens only the GET
+# routes of /_internal/releases). Without them the gate can't run, and only `force` promotes.
+#
+# A bad beta is never promoted: retract it (retract-daemon.yml, procedure in CLAUDE.md), push a fix
+# (a newer beta), and promote that one instead.
 #
 # Promote regularly: Velopack reads only the most recent page of GitHub releases, so a long run of
-# unpromoted betas can hide the newest stable release from stable daemons. A release
-# MIN_DAEMON_VERSION (apps/api/src/constants.ts) points at must be promoted first, or stable
-# daemons below it would have nothing to update to.
+# unpromoted betas can hide the newest stable release from stable daemons (the error-alert job flags
+# a beta unpromoted for STALE_BETA_DAYS). A release MIN_DAEMON_VERSION (apps/api/src/constants.ts)
+# points at must be promoted first, or stable daemons below it would have nothing to update to.
 
 on:
   workflow_dispatch:
@@ -22,6 +34,11 @@ on:
         description: "Release to promote (vX.Y.Z). Empty: the newest pre-release."
         required: false
         default: ""
+      force:
+        description: "Promote even if the release gate says no (the verdict is still printed)."
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -30,7 +47,8 @@ jobs:
   promote:
     runs-on: ubuntu-latest
     steps:
-      - name: Promote the release to stable
+      - name: Resolve the release to promote
+        id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -46,10 +64,83 @@ jobs:
             echo "::error::No pre-release to promote (got '${tag}')."
             exit 1
           fi
-          prerelease=$(gh api "repos/$REPO/releases/tags/$tag" --jq '.prerelease')
-          if [[ "$prerelease" != "true" ]]; then
-            echo "::notice::$tag is already a stable release, nothing to do."
-            exit 0
+          release=$(gh api "repos/$REPO/releases/tags/$tag")
+          if [[ "$(jq -r '.draft' <<<"$release")" == "true" ]]; then
+            echo "::error::$tag is a draft (retracted?): it can't be promoted."
+            exit 1
           fi
-          gh release edit "$tag" --repo "$REPO" --prerelease=false --latest
-          echo "::notice::$tag promoted to stable."
+          if [[ "$(jq -r '.prerelease' <<<"$release")" != "true" ]]; then
+            echo "::notice::$tag is already a stable release, nothing to do."
+            echo "already_stable=true" >> "$GITHUB_OUTPUT"
+          fi
+          # The stable release it would replace (GitHub's "latest": newest non-draft non-prerelease).
+          stable=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name' 2>/dev/null || echo "")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+
+      - name: Release gate
+        if: steps.release.outputs.already_stable != 'true'
+        env:
+          API_URL: ${{ vars.HOTS_API_URL }}
+          API_SECRET: ${{ secrets.HOTS_API_READONLY_SECRET }}
+          TAG: ${{ steps.release.outputs.tag }}
+          STABLE: ${{ steps.release.outputs.stable }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -uo pipefail
+          blocked() {
+            if [[ "$FORCE" == "true" ]]; then
+              echo "::warning::Release gate overridden (force): $1"
+              exit 0
+            fi
+            echo "::error::$1"
+            exit 1
+          }
+          if [[ -z "$API_URL" || -z "$API_SECRET" ]]; then
+            blocked "HOTS_API_URL / HOTS_API_READONLY_SECRET are not configured: the release gate can't run."
+          fi
+          if [[ ! "$STABLE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            blocked "No stable release to compare $TAG with (got '${STABLE}')."
+          fi
+          body=$(curl -sS --fail-with-body --max-time 30 \
+            -H "Authorization: Bearer $API_SECRET" \
+            "${API_URL%/}/_internal/releases/compare?beta=${TAG#v}&stable=${STABLE#v}")
+          status=$?
+          if [[ $status -ne 0 ]]; then
+            blocked "The release gate request failed (curl exit $status): ${body:0:500}"
+          fi
+
+          {
+            echo "## Release gate: $TAG vs. $STABLE"
+            echo
+            jq -r '"| | \(.beta.daemonVersion) (bêta) | \(.stable.daemonVersion) (stable) |",
+                   "|---|---|---|",
+                   "| Joueurs actifs (fenêtre) | \(.beta.activePlayers) | \(.stable.activePlayers) |",
+                   "| Occurrences (fenêtre) | \(.beta.occurrences) | \(.stable.occurrences) |",
+                   "| Occurrences / joueur actif | \(.beta.occurrencesPerActivePlayer // "-") | \(.stable.occurrencesPerActivePlayer // "-") |",
+                   "",
+                   "Exposition : \(.beta.exposureHours // 0 | floor) h, \(.beta.players) joueur(s) bêta, fenêtre depuis \(.window.from).",
+                   "",
+                   "Nouvelles signatures d erreur : \(.newSignatures | length)",
+                   (.newSignatures[:10][] | "- [\(.errorType)] \(.errorMessage[:200]) (\(.occurrences)x, \(.affectedPlayers) joueur(s))"),
+                   "",
+                   "**Promouvable : \(.verdict.promotable)**",
+                   (.verdict.failures[] | "- ❌ \(.message)"),
+                   (.verdict.warnings[] | "- ⚠️ \(.)")' <<<"$body"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$(jq -r '.verdict.promotable' <<<"$body")" != "true" ]]; then
+            blocked "$TAG is not promotable: $(jq -r '[.verdict.failures[].message] | join(" | ")' <<<"$body")"
+          fi
+          echo "::notice::Release gate passed for $TAG."
+
+      - name: Promote the release to stable
+        if: steps.release.outputs.already_stable != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest
+          echo "::notice::$TAG promoted to stable."

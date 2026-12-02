@@ -29,6 +29,13 @@ const adminFeatures: AdminFeature[] = [
     label: "Erreurs remontées",
     tone: "danger",
   },
+  {
+    to: "/admin/releases",
+    icon: "i-heroicons-rocket-launch",
+    eyebrow: "Daemon",
+    label: "Releases et adoption",
+    tone: "success",
+  },
 ];
 
 // Newest uploaded build vs. the latest published daemon's newest decoder (GET /admin/errors/new-build):

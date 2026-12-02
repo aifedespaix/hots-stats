@@ -18,6 +18,35 @@ logger = logging.getLogger(__name__)
 # `MIN_DAEMON_VERSION` (426, see `DaemonOutdatedError`). Must match `DAEMON_VERSION_HEADER` in
 # apps/api/src/lib/daemon-version.ts (apps/api/src/constants.test.ts checks it).
 DAEMON_VERSION_HEADER = "X-Daemon-Version"
+# ... and its update channel ("stable" / "beta", the settings window's "Canal bêta"), so the API knows
+# who runs what (the adoption view and the release gate of /admin/releases). Must match
+# `DAEMON_CHANNEL_HEADER` in apps/api/src/lib/daemon-version.ts (checked by constants.test.ts).
+DAEMON_CHANNEL_HEADER = "X-Daemon-Channel"
+
+
+def daemon_channel() -> str:
+    """"beta" or "stable" -- re-read from config.json on every call, so ticking "Canal bêta" is
+    reported from the next request on, without a restart (like updater.py's `current_channel`)."""
+    from .config import is_beta_channel_enabled
+
+    return "beta" if is_beta_channel_enabled() else "stable"
+
+
+def daemon_headers(access_token: str) -> dict[str, str]:
+    """Headers of every daemon request: the token, this release and its update channel."""
+    return {
+        "Authorization": f"Bearer {access_token}",
+        DAEMON_VERSION_HEADER: constants.APP_VERSION,
+        DAEMON_CHANNEL_HEADER: daemon_channel(),
+    }
+
+
+class _ChannelHeader(requests.auth.AuthBase):
+    """Sets `X-Daemon-Channel` on each request of the session (the channel can change at runtime)."""
+
+    def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:
+        request.headers[DAEMON_CHANNEL_HEADER] = daemon_channel()
+        return request
 
 _MAX_ATTEMPTS = 4
 _BACKOFF_SECONDS = 2.0
@@ -105,6 +134,7 @@ class ApiClient:
         self._session = requests.Session()
         self._session.headers["Authorization"] = f"Bearer {config.access_token}"
         self._session.headers[DAEMON_VERSION_HEADER] = constants.APP_VERSION
+        self._session.auth = _ChannelHeader()
 
     def post_replay(self, payload: dict) -> IngestResult:
         """POSTs a replay payload, retrying on network errors and 5xx responses.
@@ -339,7 +369,7 @@ def fetch_version(base_url: str, access_token: str, timeout: float = 5.0) -> dic
     try:
         response = requests.get(
             f"{base_url.rstrip('/')}/ingest/version",
-            headers={"Authorization": f"Bearer {access_token}", DAEMON_VERSION_HEADER: constants.APP_VERSION},
+            headers=daemon_headers(access_token),
             timeout=timeout,
         )
     except requests.RequestException:
@@ -373,7 +403,7 @@ def fetch_calibrations(base_url: str, access_token: str, timeout: float = 5.0) -
     try:
         response = requests.get(
             f"{base_url.rstrip('/')}/spatial/calibrations/by-layer",
-            headers={"Authorization": f"Bearer {access_token}"},
+            headers=daemon_headers(access_token),
             timeout=timeout,
         )
     except requests.RequestException:
@@ -394,7 +424,7 @@ def fetch_summary(base_url: str, access_token: str, timeout: float = 5.0) -> dic
     try:
         response = requests.get(
             f"{base_url.rstrip('/')}/ingest/summary",
-            headers={"Authorization": f"Bearer {access_token}"},
+            headers=daemon_headers(access_token),
             timeout=timeout,
         )
     except requests.RequestException:

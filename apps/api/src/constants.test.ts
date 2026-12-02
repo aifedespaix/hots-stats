@@ -7,7 +7,14 @@ import {
   MIN_DAEMON_VERSION,
   MIN_HEROPROTOCOL_VERSION,
 } from "./constants";
-import { DAEMON_VERSION_HEADER, isDaemonOutdated, resolveDaemonVersion } from "./lib/daemon-version";
+import {
+  DAEMON_CHANNELS,
+  DAEMON_CHANNEL_HEADER,
+  DAEMON_VERSION_HEADER,
+  isDaemonOutdated,
+  resolveDaemonChannel,
+  resolveDaemonVersion,
+} from "./lib/daemon-version";
 import { isVersionAtLeast } from "./lib/parser-version";
 
 const DAEMON_SRC = join(import.meta.dir, "..", "..", "..", "daemon-python", "src");
@@ -54,6 +61,15 @@ describe("MIN_DAEMON_VERSION", () => {
     expect(daemonConstant("api_client.py", "DAEMON_VERSION_HEADER")).toBe(DAEMON_VERSION_HEADER);
   });
 
+  test("the daemon sends the channel header the API reads, with a channel it knows", () => {
+    expect(daemonConstant("api_client.py", "DAEMON_CHANNEL_HEADER")).toBe(DAEMON_CHANNEL_HEADER);
+    const client = readFileSync(join(DAEMON_SRC, "api_client.py"), "utf-8");
+    for (const channel of DAEMON_CHANNELS) expect(client).toContain(`"${channel}"`);
+    expect(resolveDaemonChannel(" Beta ")).toBe("beta");
+    expect(resolveDaemonChannel("nightly")).toBeNull();
+    expect(resolveDaemonChannel(undefined)).toBeNull();
+  });
+
   test("the last header-less release is not ahead of the daemon of this repository", () => {
     // Equal on the commit that adds the header: build-daemon.yml bumps APP_VERSION when it releases it.
     expect(isVersionAtLeast(appVersion, LAST_HEADERLESS_DAEMON_VERSION)).toBe(true);
@@ -73,5 +89,20 @@ describe("daemon version gate", () => {
     expect(isDaemonOutdated("1.1.0", "1.0.10")).toBe(false);
     expect(isDaemonOutdated("0.0.0-dev.abc1234", "1.0.0")).toBe(true);
     expect(isDaemonOutdated("garbage", "1.0.0")).toBe(true);
+  });
+});
+
+describe("release gate thresholds", () => {
+  test("are sane", async () => {
+    const c = await import("./constants");
+    expect(c.PROMOTION_MIN_EXPOSURE_HOURS).toBeGreaterThan(0);
+    expect(c.PROMOTION_MIN_BETA_PLAYERS).toBeGreaterThanOrEqual(1);
+    expect(c.PROMOTION_MAX_NEW_SIGNATURES).toBeGreaterThanOrEqual(0);
+    expect(c.PROMOTION_MAX_OCCURRENCE_RATIO).toBeGreaterThan(1);
+    expect(c.PROMOTION_MIN_OCCURRENCES_FOR_RATIO).toBeGreaterThan(0);
+    // An unpromoted beta is flagged only once it could have been promoted.
+    expect(c.STALE_BETA_DAYS * 24).toBeGreaterThan(c.PROMOTION_MIN_EXPOSURE_HOURS);
+    expect(c.OUTDATED_SPIKE_RATIO).toBeGreaterThan(1);
+    expect(c.ACTIVE_DAEMON_WINDOW_DAYS * 24 * 60).toBeGreaterThan(c.DAEMON_SIGHTING_THROTTLE_MINUTES);
   });
 });

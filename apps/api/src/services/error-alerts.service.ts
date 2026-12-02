@@ -1,7 +1,16 @@
+import { createHash } from "node:crypto";
 import { alertDeliveries, daemonIngestErrors, db, errorAlertSnapshots } from "@hots-stats/db";
 import { inArray, sql } from "drizzle-orm";
-import { LATEST_DAEMON_PROTOCOL_BUILD } from "../constants";
+import {
+  LATEST_DAEMON_PROTOCOL_BUILD,
+  OUTDATED_SPIKE_MIN_RESPONSES,
+  OUTDATED_SPIKE_RATIO,
+  STALE_BETA_DAYS,
+} from "../constants";
+import type { NewSignature } from "../lib/release-gate";
+import { getOutdatedResponseTotals } from "./daemon-fleet.service";
 import { getLatestSeenBaseBuild } from "./ingested-builds.service";
+import { type BetaRelease, getCurrentBetas, getNewSignatures } from "./release-gate.service";
 
 /**
  * Proactive half of the daemon feedback loop: nobody watches `/admin/errors` continuously, so a
@@ -13,7 +22,13 @@ import { getLatestSeenBaseBuild } from "./ingested-builds.service";
  *   by at least `SPIKE_MIN_RATIO` of its previous total since the last pass (a chronic error growing
  *   at its usual pace stays quiet, one that suddenly takes off does not);
  * - **new build**: `latestSeenBaseBuild` above `LATEST_DAEMON_PROTOCOL_BUILD` (players upload a
- *   HotS build the daemon has no exact decoder for), once per build.
+ *   HotS build the daemon has no exact decoder for), once per build;
+ * - **beta regression**: a release currently in beta (release-gate.service.ts' `getCurrentBetas`)
+ *   reports an error signature no older release ever reported -- once per (release, signature);
+ * - **stale beta**: the newest beta has been running for more than `STALE_BETA_DAYS` without being
+ *   promoted (no stable-channel daemon on it yet) -- once per release;
+ * - **426 rise**: `426 daemon_outdated` answers over the last 24 h reach `OUTDATED_SPIKE_MIN_RESPONSES`
+ *   *and* `OUTDATED_SPIKE_RATIO` times the 24 h before -- at most once per UTC day.
  *
  * Idempotent: the per-key totals (`error_alert_snapshots`) and the one-off deliveries
  * (`alert_deliveries`) only advance once the webhook accepted the message, so a failed call
@@ -46,7 +61,58 @@ export interface FingerprintTotal {
 export type ErrorAlert =
   | ({ kind: "new-fingerprint" } & FingerprintTotal)
   | ({ kind: "spike"; previousOccurrences: number; delta: number } & FingerprintTotal)
-  | { kind: "new-build"; latestSeenBaseBuild: number; latestDaemonProtocolBuild: number };
+  | { kind: "new-build"; latestSeenBaseBuild: number; latestDaemonProtocolBuild: number }
+  | ({ kind: "beta-new-signature"; daemonVersion: string } & NewSignature)
+  | { kind: "stale-beta"; daemonVersion: string; firstSeenAt: string; days: number; players: number }
+  | { kind: "outdated-spike"; day: string; last24h: number; previous24h: number };
+
+/** Release-level inputs of a pass (injectable for tests): see `loadReleaseSignals`. */
+export interface ReleaseSignals {
+  /** Newest first, as `getCurrentBetas` returns them, each with its new error signatures. */
+  betas: (BetaRelease & { newSignatures: NewSignature[] })[];
+  outdated: { last24h: number; previous24h: number };
+}
+
+/** How many current betas a pass inspects for new signatures (newest first). */
+const MAX_BETAS_INSPECTED = 5;
+
+/** The release signals of the database, as of `now`. */
+export async function loadReleaseSignals(now: Date): Promise<ReleaseSignals> {
+  const betas = (await getCurrentBetas()).slice(0, MAX_BETAS_INSPECTED);
+  const withSignatures = await Promise.all(
+    betas.map(async (beta) => ({ ...beta, newSignatures: await getNewSignatures(beta.daemonVersion) })),
+  );
+  const outdated = await getOutdatedResponseTotals(now);
+  return { betas: withSignatures, outdated: { last24h: outdated.last24h, previous24h: outdated.previous24h } };
+}
+
+/** Release alerts of one pass (pure): new signatures of every beta, the newest beta if stale, a 426 rise. */
+export function detectReleaseAlerts(signals: ReleaseSignals, now: Date): ErrorAlert[] {
+  const alerts: ErrorAlert[] = [];
+  for (const beta of signals.betas) {
+    for (const signature of beta.newSignatures) {
+      alerts.push({ kind: "beta-new-signature", daemonVersion: beta.daemonVersion, ...signature });
+    }
+  }
+  const newest = signals.betas[0];
+  if (newest) {
+    const days = (now.getTime() - newest.firstSeenAt.getTime()) / (24 * 60 * 60 * 1000);
+    if (days > STALE_BETA_DAYS) {
+      alerts.push({
+        kind: "stale-beta",
+        daemonVersion: newest.daemonVersion,
+        firstSeenAt: newest.firstSeenAt.toISOString(),
+        days: Math.floor(days),
+        players: newest.players,
+      });
+    }
+  }
+  const { last24h, previous24h } = signals.outdated;
+  if (last24h >= OUTDATED_SPIKE_MIN_RESPONSES && last24h >= previous24h * OUTDATED_SPIKE_RATIO) {
+    alerts.push({ kind: "outdated-spike", day: now.toISOString().slice(0, 10), last24h, previous24h });
+  }
+  return alerts;
+}
 
 /** Fingerprint alerts of one pass: `current` totals vs. the `previous` pass's (pure). */
 export function detectFingerprintAlerts(
@@ -79,7 +145,18 @@ export function detectNewBuildAlert(
 
 /** `alert_deliveries` key of a one-off alert, null for fingerprint alerts (tracked by snapshots). */
 export function deliveryKey(alert: ErrorAlert): string | null {
-  return alert.kind === "new-build" ? `new-build:${alert.latestSeenBaseBuild}` : null;
+  switch (alert.kind) {
+    case "new-build":
+      return `new-build:${alert.latestSeenBaseBuild}`;
+    case "beta-new-signature":
+      return `beta-signature:${alert.daemonVersion}:${createHash("sha1").update(alert.signature).digest("hex").slice(0, 24)}`;
+    case "stale-beta":
+      return `stale-beta:${alert.daemonVersion}`;
+    case "outdated-spike":
+      return `outdated-spike:${alert.day}`;
+    default:
+      return null;
+  }
 }
 
 function describeFingerprint(alert: FingerprintTotal): string {
@@ -103,6 +180,22 @@ export function formatAlertMessage(alerts: readonly ErrorAlert[], adminUrl: stri
     alerts.filter((a) => a.kind === "new-build"),
     (a) =>
       `build ${a.latestSeenBaseBuild} reçu, décodeur le plus récent du daemon : ${a.latestDaemonProtocolBuild} (fallback en cours)`,
+  );
+  section(
+    "Bêta : nouvelles erreurs introduites",
+    alerts.filter((a) => a.kind === "beta-new-signature"),
+    (a) =>
+      `v${a.daemonVersion} [${a.errorType}] ${a.errorMessage.length > 160 ? `${a.errorMessage.slice(0, 157)}...` : a.errorMessage} -- ${a.occurrences}x, ${a.affectedPlayers} joueur(s)`,
+  );
+  section(
+    "Bêta non promue",
+    alerts.filter((a) => a.kind === "stale-beta"),
+    (a) => `v${a.daemonVersion} en bêta depuis ${a.days} jours (${a.players} joueur(s)) : la promouvoir ou la retirer`,
+  );
+  section(
+    "Hausse des 426 (daemon trop ancien)",
+    alerts.filter((a) => a.kind === "outdated-spike"),
+    (a) => `${a.last24h} réponse(s) 426 sur 24 h (contre ${a.previous24h} les 24 h précédentes)`,
   );
   section(
     "Nouvelles erreurs",
@@ -177,8 +270,12 @@ export async function runErrorAlertPass(options: {
   send: AlertSender;
   adminUrl: string;
   latestSeenBaseBuild?: () => Promise<number | null>;
+  releaseSignals?: (now: Date) => Promise<ReleaseSignals>;
+  now?: Date;
 }): Promise<AlertPassResult> {
+  const now = options.now ?? new Date();
   const latestSeen = await (options.latestSeenBaseBuild ?? getLatestSeenBaseBuild)();
+  const releaseAlerts = detectReleaseAlerts(await (options.releaseSignals ?? loadReleaseSignals)(now), now);
 
   return db.transaction(async (tx) => {
     const [lock] = (await tx.execute(
@@ -192,9 +289,9 @@ export async function runErrorAlertPass(options: {
       .from(errorAlertSnapshots);
     const previous = new Map(previousRows.map((row) => [row.key, row.occurrences]));
 
-    const candidateKeys = [BASELINE_KEY];
     const newBuild = detectNewBuildAlert(latestSeen);
-    if (newBuild) candidateKeys.push(deliveryKey(newBuild)!);
+    const oneOff = [...(newBuild ? [newBuild] : []), ...releaseAlerts];
+    const candidateKeys = [BASELINE_KEY, ...oneOff.map((alert) => deliveryKey(alert)!)];
     const delivered = new Set(
       (
         await tx
@@ -205,8 +302,12 @@ export async function runErrorAlertPass(options: {
     );
 
     const isBaseline = !delivered.has(BASELINE_KEY);
+    const pending = oneOff.filter((alert) => !delivered.has(deliveryKey(alert)!));
     const alerts: ErrorAlert[] = [];
-    if (newBuild && !delivered.has(deliveryKey(newBuild)!)) alerts.push(newBuild);
+    // The baseline pass records what a beta already introduced without notifying it, like the
+    // fingerprints; a new build, a stale beta or a 426 rise are current facts, sent either way.
+    alerts.push(...pending.filter((alert) => !(isBaseline && alert.kind === "beta-new-signature")));
+    const silentlyRecorded = pending.filter((alert) => isBaseline && alert.kind === "beta-new-signature");
     if (!isBaseline) alerts.push(...detectFingerprintAlerts(current, previous));
 
     if (alerts.length > 0) {
@@ -218,7 +319,6 @@ export async function runErrorAlertPass(options: {
     }
 
     // Delivered (or nothing to deliver): advance the state, in the same transaction.
-    const now = new Date();
     for (let i = 0; i < current.length; i += 1000) {
       await tx
         .insert(errorAlertSnapshots)
@@ -238,7 +338,7 @@ export async function runErrorAlertPass(options: {
     `);
     const deliveries = [
       ...(isBaseline ? [{ key: BASELINE_KEY, deliveredAt: now, detail: { fingerprints: current.length } }] : []),
-      ...alerts.flatMap((alert) => {
+      ...[...alerts, ...silentlyRecorded].flatMap((alert) => {
         const key = deliveryKey(alert);
         return key ? [{ key, deliveredAt: now, detail: alert }] : [];
       }),

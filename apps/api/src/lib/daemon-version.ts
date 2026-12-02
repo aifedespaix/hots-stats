@@ -4,6 +4,32 @@ import { isVersionAtLeast } from "./parser-version";
 /** Request header carrying the daemon's `APP_VERSION` (daemon-python/src/api_client.py sets it). */
 export const DAEMON_VERSION_HEADER = "X-Daemon-Version";
 
+/**
+ * Request header carrying the daemon's update channel (`stable` / `beta`, the settings window's
+ * "Canal bêta", daemon-python/src/api_client.py). Absent on daemons older than the header.
+ */
+export const DAEMON_CHANNEL_HEADER = "X-Daemon-Channel";
+
+export const DAEMON_CHANNELS = ["stable", "beta"] as const;
+export type DaemonChannel = (typeof DAEMON_CHANNELS)[number];
+
+/** The channel a request comes from, or null when the header is absent or not a known channel. */
+export function resolveDaemonChannel(header: string | undefined | null): DaemonChannel | null {
+  const value = header?.trim().toLowerCase();
+  return (DAEMON_CHANNELS as readonly string[]).includes(value ?? "") ? (value as DaemonChannel) : null;
+}
+
+/**
+ * The daemon version a request *declares*: its `X-Daemon-Version` header, trimmed and capped, or
+ * null when absent (unlike `resolveDaemonVersion`, which assumes the last header-less release --
+ * fine for the 426 gate, but recording that guess as a sighting would make a modern daemon flap
+ * between its real version and the guess on the few requests that omit the header).
+ */
+export function declaredDaemonVersion(header: string | undefined | null): string | null {
+  const value = header?.trim();
+  return value ? value.slice(0, 32) : null;
+}
+
 const VERSION_PATTERN = /^\d+(\.\d+){0,3}$/;
 
 /**
@@ -18,10 +44,19 @@ export function resolveDaemonVersion(header: string | undefined | null): string 
   return value.slice(0, 32);
 }
 
+/** The dotted-numeric part of a daemon version (`0.0.0-dev.abc` -> `0.0.0`), "0" for garbage. */
+function numericDaemonVersion(version: string): string {
+  return VERSION_PATTERN.test(version) ? version : version.split(/[^0-9.]/, 1)[0] || "0";
+}
+
 /** True when `version` (see `resolveDaemonVersion`) is below `minimum`. */
 export function isDaemonOutdated(version: string, minimum: string): boolean {
-  const numeric = VERSION_PATTERN.test(version) ? version : version.split(/[^0-9.]/, 1)[0] || "0";
-  return !isVersionAtLeast(numeric, minimum);
+  return !isVersionAtLeast(numericDaemonVersion(version), minimum);
+}
+
+/** True for a plain dotted release version (`1.0.74`), false for dev builds, `unknown`, garbage. */
+export function isReleaseVersion(version: string): boolean {
+  return VERSION_PATTERN.test(version);
 }
 
 /** User-facing (French, shown in the daemon's tray/Sync tab) reason for a 426. */

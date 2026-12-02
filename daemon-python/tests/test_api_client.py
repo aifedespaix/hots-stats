@@ -5,6 +5,7 @@ import requests
 
 from src import api_client, constants
 from src.api_client import (
+    DAEMON_CHANNEL_HEADER,
     DAEMON_VERSION_HEADER,
     ApiClient,
     ApiClientError,
@@ -53,6 +54,19 @@ def test_post_replay_success(tmp_path):
 def test_every_request_names_the_daemon_release(tmp_path):
     client = ApiClient(_config(tmp_path))
     assert client._session.headers[DAEMON_VERSION_HEADER] == constants.APP_VERSION
+
+
+@pytest.mark.parametrize("beta", [False, True])
+def test_every_request_names_the_update_channel_as_of_now(tmp_path, monkeypatch, beta):
+    """`X-Daemon-Channel` is read when each request is prepared, so ticking "Canal bêta" shows up
+    in the API's adoption view without restarting the daemon."""
+    import requests as real_requests
+
+    monkeypatch.setattr("src.config.is_beta_channel_enabled", lambda: beta)
+    client = ApiClient(_config(tmp_path))
+    prepared = client._session.prepare_request(real_requests.Request("GET", "https://api.example.com/ingest/version"))
+    assert prepared.headers[DAEMON_CHANNEL_HEADER] == ("beta" if beta else "stable")
+    assert prepared.headers[DAEMON_VERSION_HEADER] == constants.APP_VERSION
 
 
 def test_post_replay_426_raises_daemon_outdated_without_retrying(tmp_path):
@@ -233,7 +247,7 @@ def test_fetch_calibrations_returns_body_on_200():
     with patch("src.api_client.requests.get", return_value=_response(200, body)) as get:
         assert fetch_calibrations("https://api.example.com", "hots_pat_abc") == body
     assert get.call_args.args[0] == "https://api.example.com/spatial/calibrations/by-layer"
-    assert get.call_args.kwargs["headers"] == {"Authorization": "Bearer hots_pat_abc"}
+    assert get.call_args.kwargs["headers"] == api_client.daemon_headers("hots_pat_abc")
 
 
 def test_fetch_calibrations_none_on_401():
@@ -304,7 +318,7 @@ def test_fetch_summary_returns_body_on_200():
     body = {"gamesPlayed": 42, "wins": 20, "winrate": 0.47, "avgDurationSeconds": 1200}
     with patch("src.api_client.requests.get", return_value=_response(200, body)) as get:
         assert fetch_summary("https://api.example.com", "hots_pat_abc") == body
-    assert get.call_args.kwargs["headers"] == {"Authorization": "Bearer hots_pat_abc"}
+    assert get.call_args.kwargs["headers"] == api_client.daemon_headers("hots_pat_abc")
 
 
 def test_fetch_summary_none_on_401():
@@ -325,6 +339,7 @@ def test_fetch_version_returns_body_on_200():
     assert get.call_args.kwargs["headers"] == {
         "Authorization": "Bearer hots_pat_abc",
         DAEMON_VERSION_HEADER: constants.APP_VERSION,
+        DAEMON_CHANNEL_HEADER: "stable",
     }
 
 
