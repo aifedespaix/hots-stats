@@ -5,7 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { hashToken } from "../lib/tokens";
 import { MAX_INGEST_BODY_BYTES, ingestRoute } from "../routes/ingest";
 import { ingestReplayPayload } from "./replay-ingest.service";
-import { getDecoderProvenanceOverview } from "./decoder-provenance.service";
+import { getDecoderProvenanceOverview, getNewBuildAlert } from "./decoder-provenance.service";
 import { markBuildVerified } from "./quarantine.service";
 import { mayOverwriteMatch } from "./replay-upsert.service";
 
@@ -280,5 +280,22 @@ maybe("ingestReplayPayload (database)", () => {
       },
     ]);
     expect(overview.unknownProvenanceMatches).toBeGreaterThanOrEqual(1);
+
+    // The /admin banner: this build is newer than the daemon's newest decoder -> shown, with the
+    // fallback-decoded matches of exactly this build (the exact and unknown ones apart).
+    expect(await getNewBuildAlert(replayBuild, decoderBuild)).toEqual({
+      latestSeenBaseBuild: replayBuild,
+      latestDaemonProtocolBuild: decoderBuild,
+      ahead: true,
+      fallbackMatchCount: 2,
+      unknownProvenanceMatchCount: 1,
+    });
+    // Once a published daemon decodes it exactly, no banner (the counts stay informative).
+    const caughtUp = await getNewBuildAlert(replayBuild, replayBuild);
+    expect(caughtUp.ahead).toBe(false);
+    expect(caughtUp.fallbackMatchCount).toBe(2);
+    // A build nobody uploaded matches of: nothing to count.
+    expect(await getNewBuildAlert(replayBuild + 7, decoderBuild)).toMatchObject({ ahead: true, fallbackMatchCount: 0, unknownProvenanceMatchCount: 0 });
+    expect(await getNewBuildAlert(null)).toMatchObject({ latestSeenBaseBuild: null, ahead: false, fallbackMatchCount: 0 });
   });
 });

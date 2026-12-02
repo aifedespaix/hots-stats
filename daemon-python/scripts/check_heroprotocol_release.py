@@ -66,9 +66,12 @@ Nothing was pushed automatically. Procedure (from `daemon-python/`):
    - a diff on a fixture: the fallback was wrong for that fixture's `m_baseBuild` (call it B).
    `test_fixtures_exercise_the_real_protocol_fallback` fails once every fixture build has an exact
    decoder: add a fixture from a newer build (see `debug/`) or drop that test as its docstring says.
-   For a build players uploaded that no fixture covers, compare a replay of it decoded both ways:
-   `golden.compact_snapshot` of a parse inside `tests.golden_replays.forced_protocol_fallback(B)`
-   vs. a normal parse (the exact decoder now) -- equal means the fallback was right for B.
+   For a build players uploaded that no fixture covers (or to confirm a fixture's build), run
+   `python scripts/compare_fallback.py <replay of B>...` on one or more replays of B: it prints
+   the build and every `compact_snapshot` field that differs between a decode through
+   `tests.golden_replays.forced_protocol_fallback(B)` and the exact decoder now bundled.
+   Exit 0 = identical (the fallback was right for B), 1 = a diff (or the fallback decode is
+   refused as incoherent), 2 = nothing to compare (no exact decoder for B in this heroprotocol).
 5. `pytest -q`.
 6. Weigh the stored matches with **`/admin/errors` → "Matchs décodés par fallback"** (web, admin;
    `GET /admin/errors/decoders`): one row per `(baseBuild, protocolBuild)` with its match count,

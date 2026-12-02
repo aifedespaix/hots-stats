@@ -1,5 +1,5 @@
 import { db, knownBuilds, rawReplaysQuarantine } from "@hots-stats/db";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 
 /** Inserts a raw ingestion payload for a build we don't have an adapter for yet -- see `raw_replays_quarantine`. */
 export async function quarantineRawReplay(params: {
@@ -85,6 +85,28 @@ export async function markQuarantineFailed(id: string, errorDetails: unknown) {
     .update(rawReplaysQuarantine)
     .set({ status: "failed", processedAt: new Date(), errorDetails })
     .where(eq(rawReplaysQuarantine.id, id));
+}
+
+export const PROCESSED_QUARANTINE_RETENTION_DAYS = 30;
+
+/**
+ * Deletes quarantine rows `processed` more than `retentionDays` ago (run daily by
+ * jobs/quarantine-retention.job.ts); returns how many were deleted. Their replay was inserted into
+ * `matches` when it was processed (build-verification.service.ts), so the raw payload is only
+ * debugging history by then. `pending` rows (still waiting for `check-build`) and `failed` rows
+ * (the evidence a build-specific adapter must be written from -- `markQuarantineFailed` also
+ * sets `processedAt`) are never touched, whatever their age.
+ */
+export async function purgeProcessedQuarantine(
+  now: Date = new Date(),
+  retentionDays: number = PROCESSED_QUARANTINE_RETENTION_DAYS,
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+  const deleted = await db
+    .delete(rawReplaysQuarantine)
+    .where(and(eq(rawReplaysQuarantine.status, "processed"), lt(rawReplaysQuarantine.processedAt, cutoff)))
+    .returning({ id: rawReplaysQuarantine.id });
+  return deleted.length;
 }
 
 /** Records a build as confirmed compatible with `DefaultAdapter` — see `known_builds`. */

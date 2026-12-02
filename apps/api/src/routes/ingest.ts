@@ -2,7 +2,7 @@ import type { User } from "@hots-stats/db";
 import { daemonErrorReportInputSchema, matchLookupInputSchema } from "@hots-stats/shared-types";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { API_VERSION, MIN_HEROPROTOCOL_VERSION, MIN_PARSER_VERSION } from "../constants";
+import { API_VERSION, LATEST_DAEMON_PROTOCOL_BUILD, MIN_HEROPROTOCOL_VERSION, MIN_PARSER_VERSION } from "../constants";
 import { resolveScope } from "../lib/account-scope";
 import { type ErrorLogContext, setErrorLogContext } from "../lib/error-handler";
 import { authToken } from "../middleware/auth-token";
@@ -66,12 +66,14 @@ export const ingestRoute = new Hono<Env>()
     // `latestSeenBaseBuild` is the largest replay build any daemon has uploaded (see
     // ingested_builds): above the daemon's newest bundled `heroprotocol` decoder, it means
     // replays of that build are being decoded through the parser's fallback right now.
+    // `latestDaemonProtocolBuild` is that decoder's build in the latest published daemon.
     const user = c.get("user");
     return c.json({
       apiVersion: API_VERSION,
       minParserVersion: MIN_PARSER_VERSION,
       minHeroprotocolVersion: MIN_HEROPROTOCOL_VERSION,
       latestSeenBaseBuild: await getLatestSeenBaseBuild(),
+      latestDaemonProtocolBuild: LATEST_DAEMON_PROTOCOL_BUILD,
       dataResetAt: user.dataResetAt ? user.dataResetAt.toISOString() : null,
     });
   })

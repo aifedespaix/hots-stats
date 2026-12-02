@@ -106,7 +106,9 @@ when touching ingestion -- `replay-ingest.service.test.ts` covers them against a
 API exception is a generic 500 with an opaque `errorId`; the server log line under that id has
 user, `replayHash`/`baseBuild` (set via `setErrorLogContext`) and the stack with its `cause`
 chain (`lib/error-handler.ts`). `GET /ingest/version` also reports `latestSeenBaseBuild`
-(`ingested_builds`). Resolved errors are purged after 90 days (`jobs/daemon-errors-retention.job.ts`).
+(`ingested_builds`). Resolved errors are purged after 90 days (`jobs/daemon-errors-retention.job.ts`), quarantine rows
+`processed` for 30 days likewise (`jobs/quarantine-retention.job.ts`; `pending`/`failed` rows are
+never purged).
 
 **New HotS builds.** A replay newer than every bundled `heroprotocol` decoder is decoded through
 the parser's fallback (`_resolve_protocol`); `parse_replay` runs `src/coherence.py` on such
@@ -118,7 +120,14 @@ those replays without a version bump. Since PARSER_VERSION 1.21 the payload carr
 `/admin/errors` lists stored matches with `protocolBuild != baseBuild` per build pair -- the counts
 the weekly issue's procedure uses to decide whether a `MIN_PARSER_VERSION` bump (forced resync) is
 worth it after a `heroprotocol` upgrade. `.github/workflows/heroprotocol-watch.yml` opens a weekly
-issue with the upgrade procedure when Blizzard tags a newer `heroprotocol`.
+issue with the upgrade procedure when Blizzard tags a newer `heroprotocol`; its step 4 uses
+`daemon-python/scripts/compare_fallback.py <replay>...` (fallback vs. exact decode of a replay,
+differing `compact_snapshot` fields, exit 1 on a diff, 2 when no exact decoder is bundled).
+`LATEST_DAEMON_PROTOCOL_BUILD` (`apps/api/src/constants.ts`, = max of the daemon's
+`_protocol_versions.py`, checked by `constants.test.ts`) is reported by `GET /ingest/version`;
+`/admin` shows a banner (`GET /admin/errors/new-build`) while `latestSeenBaseBuild` is above it,
+with that build's fallback-decoded match count. Daemon releases get their notes (PARSER_VERSION
+changelog entry, heroprotocol/decoder build, commits) from `daemon-python/scripts/release_notes.py`.
 
 **Two independent version gates, both bumped only when actually needed:**
 - `MIN_PARSER_VERSION` (`apps/api/src/constants.ts`) vs. the daemon's `PARSER_VERSION`

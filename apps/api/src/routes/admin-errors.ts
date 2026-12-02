@@ -9,7 +9,8 @@ import {
   listDaemonErrorsByFingerprint,
   markDaemonErrorsResolved,
 } from "../services/daemon-errors.service";
-import { getDecoderProvenanceOverview } from "../services/decoder-provenance.service";
+import { getDecoderProvenanceOverview, getNewBuildAlert } from "../services/decoder-provenance.service";
+import { getLatestSeenBaseBuild } from "../services/ingested-builds.service";
 
 type Env = { Variables: { user?: User } };
 
@@ -40,6 +41,8 @@ export const adminErrorsRoute = new Hono<Env>()
   })
   // Stored matches decoded through the daemon's protocol fallback, per (baseBuild, protocolBuild).
   .get("/decoders", async (c) => c.json(await getDecoderProvenanceOverview()))
+  // Newest uploaded build vs. the latest published daemon's newest decoder (banner on /admin).
+  .get("/new-build", async (c) => c.json(await getNewBuildAlert(await getLatestSeenBaseBuild())))
   .post("/resolve", async (c) => {
     const body = resolveBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) {

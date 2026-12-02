@@ -125,6 +125,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.bump_version.outputs.tag || github.ref }}
+          # Full history + tags: the release notes list the daemon commits since the previous tag.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -152,6 +154,23 @@ jobs:
           else
             echo "version=0.0.0-dev.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
+
+      # Written before the build so a broken notes script fails the job before anything is
+      # published; set as the release body once `vpk upload` created it (see the last step).
+      # `vpk upload` leaves the GitHub Release body empty. The notes (scripts/release_notes.py)
+      # name the PARSER_VERSION with its changelog entry (e.g. 1.21's `protocolBuild`), the
+      # bundled heroprotocol and its newest decoder build (= the API's LATEST_DAEMON_PROTOCOL_BUILD)
+      # and the daemon commits since the previous tag -- what the admin checks after a release.
+      - name: Write release notes
+        if: needs.bump_version.outputs.tag != '' || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ needs.bump_version.outputs.tag || github.ref_name }}"
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "${tag}^" 2>/dev/null || true)
+          python scripts/release_notes.py --version "${{ steps.version.outputs.version }}" \
+            ${previous:+--previous-tag "$previous"} --output release-notes.md
+          cat release-notes.md
 
       # Nuitka bundles its own ccache, but its cache dir lives on the
       # runner's disk and every windows-latest VM starts empty -- without
@@ -341,6 +360,16 @@ jobs:
           --token ${{ secrets.GITHUB_TOKEN }}
           --publish
           --tag ${{ needs.bump_version.outputs.tag || github.ref_name }}
+
+      - name: Set the GitHub Release notes
+        if: needs.bump_version.outputs.tag != '' || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release edit "${{ needs.bump_version.outputs.tag || github.ref_name }}"
+          --repo "${{ github.repository }}"
+          --notes-file release-notes.md
 
   pack-check:
     name: Pack dry run (pull requests)

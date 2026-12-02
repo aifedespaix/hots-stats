@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { daemonIngestErrors, db, users } from "@hots-stats/db";
 import { daemonErrorReportInputSchema } from "@hots-stats/shared-types";
 import { eq, inArray } from "drizzle-orm";
+import { LATEST_DAEMON_PROTOCOL_BUILD } from "../constants";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../lib/session";
 import { adminErrorsRoute } from "../routes/admin-errors";
 import {
@@ -10,6 +11,7 @@ import {
   purgeResolvedDaemonErrors,
   recordDaemonError,
 } from "./daemon-errors.service";
+import { getLatestSeenBaseBuild } from "./ingested-builds.service";
 
 // Real-Postgres tests (see replay-ingest.service.test.ts). Skipped without DATABASE_URL.
 const maybe = process.env.DATABASE_URL ? describe : describe.skip;
@@ -166,5 +168,22 @@ maybe("daemon error aggregation (database)", () => {
     const decodersBody = (await overview.json()) as { fallbackBuilds: unknown[]; unknownProvenanceMatches: number };
     expect(Array.isArray(decodersBody.fallbackBuilds)).toBe(true);
     expect(typeof decodersBody.unknownProvenanceMatches).toBe("number");
+
+    const newBuild = async (userId: string) =>
+      adminErrorsRoute.request("/new-build", {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${await createSessionToken(userId)}` },
+      });
+    expect((await newBuild(userA)).status).toBe(403);
+    const alertResponse = await newBuild(adminId);
+    expect(alertResponse.status).toBe(200);
+    const alert = (await alertResponse.json()) as Record<string, unknown>;
+    const latestSeen = await getLatestSeenBaseBuild();
+    expect(alert).toEqual({
+      latestSeenBaseBuild: latestSeen,
+      latestDaemonProtocolBuild: LATEST_DAEMON_PROTOCOL_BUILD,
+      ahead: latestSeen !== null && latestSeen > LATEST_DAEMON_PROTOCOL_BUILD,
+      fallbackMatchCount: expect.any(Number),
+      unknownProvenanceMatchCount: expect.any(Number),
+    });
   });
 });

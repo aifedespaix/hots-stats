@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { type NewBuildAlert, newBuildBanner } from "~/utils/newBuildAlert";
+
 definePageMeta({ middleware: "admin" });
 
 useSeoMeta({ title: "Administration", robots: "noindex, nofollow" });
@@ -28,12 +30,30 @@ const adminFeatures: AdminFeature[] = [
     tone: "danger",
   },
 ];
+
+// Newest uploaded build vs. the latest published daemon's newest decoder (GET /admin/errors/new-build):
+// a build ahead of it is being decoded through the parser's fallback by every daemon.
+const { data: newBuild } = await useApiFetch<NewBuildAlert>("/admin/errors/new-build", {
+  withGameMode: false,
+  withAccounts: false,
+});
+const banner = computed(() => newBuildBanner(newBuild.value));
 </script>
 
 <template>
   <div class="space-y-6">
     <h1 class="font-heading text-2xl font-semibold">Administration</h1>
     <p class="max-w-2xl text-sm text-muted">Outils réservés aux comptes admin.</p>
+
+    <UAlert
+      v-if="banner"
+      color="warning"
+      variant="subtle"
+      icon="i-heroicons-exclamation-triangle"
+      :title="banner.title"
+      :description="banner.description"
+      :actions="[{ label: 'Matchs décodés par fallback', to: '/admin/errors', color: 'warning', variant: 'outline' }]"
+    />
 
     <div class="grid gap-3 sm:grid-cols-2">
       <UiTeaserLink

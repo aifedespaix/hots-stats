@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { db, ingestedBuilds, matches, personalAccessTokens, users } from "@hots-stats/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { LATEST_DAEMON_PROTOCOL_BUILD } from "../constants";
 import { ingestRoute } from "../routes/ingest";
 import { handleUnhandledError } from "./error-handler";
 import { hashToken } from "./tokens";
@@ -118,7 +119,9 @@ maybe("unhandled errors on POST /ingest (database)", () => {
       const quarantined = await post({ m_baseBuild: huge, garbage: true });
       expect(quarantined.status).toBe(202);
       const after = await app.request("/ingest/version", { headers: { Authorization: `Bearer ${token}` } });
-      expect(((await after.json()) as { latestSeenBaseBuild: number }).latestSeenBaseBuild).toBe(huge);
+      const version = (await after.json()) as { latestSeenBaseBuild: number; latestDaemonProtocolBuild: number };
+      expect(version.latestSeenBaseBuild).toBe(huge);
+      expect(version.latestDaemonProtocolBuild).toBe(LATEST_DAEMON_PROTOCOL_BUILD);
       expect((await post({ m_baseBuild: 2 ** 31 })).status).toBe(400);
     } finally {
       await db.delete(ingestedBuilds).where(eq(ingestedBuilds.baseBuild, huge));

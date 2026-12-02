@@ -68,3 +68,15 @@ export const DEFAULT_FRIEND_USER_ID = "8732db6d-0749-4edf-85a6-e23212a24b86";
  * daemon-python/src/constants.py until that happens.
  */
 export const MIN_HEROPROTOCOL_VERSION = "2.55.15.96477";
+
+/**
+ * Build of the newest `heroprotocol` decoder bundled by the latest *published* daemon: the max of
+ * `KNOWN_PROTOCOL_BUILDS` in daemon-python/src/_protocol_versions.py (`constants.test.ts` fails
+ * if they drift; a push of that file to main publishes a daemon via build-daemon.yml, so the
+ * repository and the latest release agree). A replay build above it is decoded through the
+ * parser's protocol fallback by every up-to-date daemon. Reported by `GET /ingest/version`
+ * (`latestDaemonProtocolBuild`) and compared with `latestSeenBaseBuild` by
+ * `GET /admin/errors/new-build` (the banner on /admin). Update together with the daemon's
+ * `heroprotocol` upgrade (procedure: daemon-python/scripts/check_heroprotocol_release.py).
+ */
+export const LATEST_DAEMON_PROTOCOL_BUILD = 96477;

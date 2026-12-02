@@ -56,6 +56,10 @@ def test_issue_body_explains_how_to_weigh_a_min_parser_version_bump_with_the_dec
     assert "changed for B, count 0: nothing stored to fix, no bump" in text
     assert "MIN_PARSER_VERSION" in text and "invalidate_stale" in text
     assert "forced_protocol_fallback" in text
+    # Step 4 points at the per-replay comparison tool, which must exist where it says.
+    step4 = text.split("\n4. ", 1)[1].split("\n5. ", 1)[0]
+    assert "python scripts/compare_fallback.py" in step4
+    assert (check.PYPROJECT.parent / "scripts" / "compare_fallback.py").is_file()
     # Pre-1.21 matches have no provenance: the issue says how to count them anyway.
     assert "protocol_build IS NULL AND game_version LIKE '%.B'" in text
     # Steps stay numbered in order.
