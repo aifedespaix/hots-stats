@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { db, matchPlayers, matches, personalAccessTokens, userAccounts, users } from "@hots-stats/db";
+import { db, knownBuilds, matchPlayers, matches, personalAccessTokens, userAccounts, users } from "@hots-stats/db";
 import type { ReplayPayload } from "@hots-stats/shared-types";
 import { and, eq, inArray } from "drizzle-orm";
 import { hashToken } from "../lib/tokens";
 import { MAX_INGEST_BODY_BYTES, ingestRoute } from "../routes/ingest";
 import { ingestReplayPayload } from "./replay-ingest.service";
+import { getDecoderProvenanceOverview } from "./decoder-provenance.service";
+import { markBuildVerified } from "./quarantine.service";
 import { mayOverwriteMatch } from "./replay-upsert.service";
 
 // Integration tests against a real Postgres (see scripts/test-db-up.ts / the
@@ -97,7 +99,12 @@ maybe("ingestReplayPayload (database)", () => {
     strangerId = await createUser("stranger");
   });
 
+  // A build number no real replay has, verified by the int4 test below (so DefaultAdapter is used
+  // directly instead of the quarantine fallback), removed afterwards.
+  const testBuild = 2_000_000_000 + Number.parseInt(runId.slice(0, 6), 16);
+
   afterAll(async () => {
+    await db.delete(knownBuilds).where(eq(knownBuilds.baseBuild, testBuild));
     if (matchIds.size > 0) await db.delete(matches).where(inArray(matches.id, [...matchIds]));
     if (userIds.length > 0) await db.delete(users).where(inArray(users.id, userIds));
   });
@@ -195,5 +202,83 @@ maybe("ingestReplayPayload (database)", () => {
       body,
     });
     expect(response.status).toBe(413);
+  });
+
+  test("POST /ingest rejects an int4 overflow with 400, not a 500 from Postgres", async () => {
+    const token = `hots_pat_int4_${runId}`;
+    await db.insert(personalAccessTokens).values({ userId: ownerId, name: "int4", tokenHash: hashToken(token) });
+    await markBuildVerified(testBuild, "int4-test");
+    const post = (body: Record<string, unknown>) =>
+      ingestRoute.request("/", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const overflowRoster = roster.map((battletag) => `${battletag}x`);
+    const base = payload({ replayHash: `${runId}i4${"9".repeat(54)}` });
+    const withOverflow = (field: string, value: unknown) => ({
+      ...base,
+      players: (base.players as Record<string, unknown>[]).map((p, i) => ({
+        ...p,
+        battletag: overflowRoster[i],
+        ...(i === 0 ? { [field]: value } : {}),
+      })),
+    });
+
+    for (const body of [
+      withOverflow("heroDamage", 2 ** 31),
+      { ...withOverflow("kills", 1), durationSeconds: 2 ** 31 },
+      { ...withOverflow("kills", 1), m_baseBuild: testBuild, timeline: { deaths: [], levelSnapshots: [{ battletag: overflowRoster[0], atSeconds: 2 ** 31, level: 2 }] } },
+      { ...withOverflow("siegeDamage", 2 ** 31), m_baseBuild: testBuild },
+    ]) {
+      const response = await post(body);
+      expect(response.status).toBe(400);
+    }
+    const stored = await db.select({ id: matches.id }).from(matches).where(eq(matches.replayHash, base.replayHash as string));
+    expect(stored).toHaveLength(0);
+  });
+
+  test("protocolBuild is stored and fallback-decoded matches are counted per (baseBuild, protocolBuild)", async () => {
+    // Two builds no real replay has, so the overview rows are this test's own.
+    const replayBuild = 900_000_000 + Number.parseInt(runId.slice(0, 6), 16);
+    const decoderBuild = replayBuild - 1;
+    const gameVersion = `2.55.99.${replayBuild}`;
+    const fourthRoster = roster.map((battletag) => `${battletag}d`);
+    const players = (payload().players as ReplayPayload["players"]).map((p, i) => ({ ...p, battletag: fourthRoster[i]! }));
+    const upload = async (hashChar: string, protocolBuild: number | undefined, rosterShift: number) => {
+      const result = await ingestReplayPayload(
+        payload({
+          replayHash: `${runId}pb${hashChar.repeat(54)}`,
+          gameVersion,
+          ...(protocolBuild === undefined ? {} : { protocolBuild }),
+          // A different game each time (the fingerprint is map + roster).
+          players: players.map((p) => ({ ...p, battletag: `${p.battletag}${rosterShift}` })),
+        }),
+        ownerId,
+      );
+      if (result.status !== "processed") throw new Error(`unexpected ${result.status}`);
+      matchIds.add(result.matchId);
+      const [row] = await db.select({ protocolBuild: matches.protocolBuild }).from(matches).where(eq(matches.id, result.matchId));
+      return row!.protocolBuild;
+    };
+
+    expect(await upload("1", decoderBuild, 1)).toBe(decoderBuild);
+    expect(await upload("2", decoderBuild, 2)).toBe(decoderBuild);
+    expect(await upload("3", replayBuild, 3)).toBe(replayBuild); // exact decoder: not a fallback
+    expect(await upload("4", undefined, 4)).toBeNull(); // older daemon: provenance unknown
+
+    const overview = await getDecoderProvenanceOverview();
+    const mine = overview.fallbackBuilds.filter((row) => row.baseBuild === replayBuild);
+    expect(mine).toEqual([
+      {
+        baseBuild: replayBuild,
+        protocolBuild: decoderBuild,
+        matchCount: 2,
+        parserVersions: ["1.19"],
+        firstPlayedAt: "2026-08-14T20:15:00.000Z",
+        lastPlayedAt: "2026-08-14T20:15:00.000Z",
+      },
+    ]);
+    expect(overview.unknownProvenanceMatches).toBeGreaterThanOrEqual(1);
   });
 });

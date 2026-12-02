@@ -1,3 +1,4 @@
+import { INT4_MAX } from "@hots-stats/shared-types";
 import { DefaultAdapter, ReplayValidationError, resolveAdapter } from "../adapters";
 import type { ParsedReplayData, ReplayAdapter } from "../adapters";
 import { drainQuarantinedBuildInBackground } from "./build-verification.service";
@@ -27,10 +28,8 @@ function extractBaseBuild(body: Record<string, unknown>): number | null {
   const value = body.m_baseBuild;
   // Bounded to a positive int4: it is written to integer columns (quarantine, known/ingested
   // builds), where an out-of-range value would be a 500 instead of a 400.
-  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= MAX_BASE_BUILD ? value : null;
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= INT4_MAX ? value : null;
 }
-
-const MAX_BASE_BUILD = 2_147_483_647;
 
 /**
  * Resolves the right adapter for a parsed-replay JSON payload (whichever

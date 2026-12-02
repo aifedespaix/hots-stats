@@ -22,10 +22,31 @@ export const REPLAY_PAYLOAD_LIMITS = {
   gridSide: 512,
   cellsPerEntry: 100_000,
   trajectorySamples: 20_000,
+  // Numeric bounds. Every one of these lands in a Postgres `integer` (int4) or `smallint` column
+  // (or is summed into one with `::int`, e.g. stats.service.ts), where an out-of-range value used
+  // to be a 500 instead of a 400. Same ">= 20x the largest observed" rule, measured on the same
+  // 67 debug/ replays (2026-12): 53 assists, 317 344 siege damage, a 1805 s game, level 29 --
+  // and kept far enough below int4 that a sum over a player's whole history can't overflow.
+  /** kills / deaths / assists of one player. */
+  playerCount: 5_000,
+  /** heroDamage, siegeDamage, healing, selfHealing, damageTaken, experienceContribution. */
+  playerAmount: 50_000_000,
+  /** durationSeconds and every in-game timestamp (timeline, trajectories, seconds in a cell). */
+  gameSeconds: 86_400,
+  /** Character level (`match_level_snapshots.level` is a smallint). */
+  level: 1_000,
+  schemaVersion: 1_000,
+  /** A replay build number (`protocolBuild`, `m_baseBuild`): any positive int4. */
+  build: 2_147_483_647,
 } as const;
+/** Largest value a Postgres `integer` column holds; every numeric limit above stays <= it. */
+export const INT4_MAX = 2_147_483_647;
 const L = REPLAY_PAYLOAD_LIMITS;
 const shortString = z.string().max(L.shortString);
 const longString = z.string().max(L.longString);
+const gameSeconds = z.number().int().nonnegative().max(L.gameSeconds);
+const playerCount = z.number().int().nonnegative().max(L.playerCount);
+const playerAmount = z.number().int().nonnegative().max(L.playerAmount);
 
 export const gameModeSchema = z.enum([
   "QuickMatch",
@@ -76,7 +97,7 @@ export type KillType = z.infer<typeof killTypeSchema>;
 export const matchTimelineDeathSchema = z.object({
   battletag: shortString,
   team: z.union([z.literal(0), z.literal(1)]),
-  atSeconds: z.number().int().nonnegative(),
+  atSeconds: gameSeconds,
   x: z.number().min(0).max(1).optional(),
   y: z.number().min(0).max(1).optional(),
   // Which calibrated layer `x`/`y` are normalized against -- `null` (or
@@ -103,7 +124,7 @@ export type MatchTimelineDeath = z.infer<typeof matchTimelineDeathSchema>;
  */
 export const matchStructureEventSchema = z.object({
   team: z.union([z.literal(0), z.literal(1)]),
-  atSeconds: z.number().int().nonnegative(),
+  atSeconds: gameSeconds,
   structureType: z.enum(["core", "bastion", "tower", "gate"]),
 });
 export type MatchStructureEvent = z.infer<typeof matchStructureEventSchema>;
@@ -113,8 +134,8 @@ export type MatchStructureEvent = z.infer<typeof matchStructureEventSchema>;
  * `talentDelay` pillar. */
 export const matchTimelineLevelSnapshotSchema = z.object({
   battletag: shortString,
-  atSeconds: z.number().int().nonnegative(),
-  level: z.number().int().positive(),
+  atSeconds: gameSeconds,
+  level: z.number().int().positive().max(L.level),
 });
 export type MatchTimelineLevelSnapshot = z.infer<typeof matchTimelineLevelSnapshotSchema>;
 
@@ -149,7 +170,7 @@ export type ObjectiveEventKind = z.infer<typeof objectiveEventKindSchema>;
 export const matchObjectiveEventSchema = z.object({
   kind: objectiveEventKindSchema,
   team: z.union([z.literal(0), z.literal(1)]).nullable(),
-  atSeconds: z.number().int().nonnegative(),
+  atSeconds: gameSeconds,
   detail: longString.nullable().optional(),
 });
 export type MatchObjectiveEvent = z.infer<typeof matchObjectiveEventSchema>;
@@ -174,15 +195,15 @@ export const replayPlayerSchema = z
     heroId: shortString.min(1),
     team: z.union([z.literal(0), z.literal(1)]),
     winner: z.boolean(),
-    kills: z.number().int().nonnegative(),
-    deaths: z.number().int().nonnegative(),
-    assists: z.number().int().nonnegative(),
-    heroDamage: z.number().int().nonnegative(),
-    siegeDamage: z.number().int().nonnegative(),
-    healing: z.number().int().nonnegative(),
-    selfHealing: z.number().int().nonnegative(),
-    damageTaken: z.number().int().nonnegative(),
-    experienceContribution: z.number().int().nonnegative(),
+    kills: playerCount,
+    deaths: playerCount,
+    assists: playerCount,
+    heroDamage: playerAmount,
+    siegeDamage: playerAmount,
+    healing: playerAmount,
+    selfHealing: playerAmount,
+    damageTaken: playerAmount,
+    experienceContribution: playerAmount,
     talents: z.array(talentPickSchema).max(L.talentsPerPlayer),
   })
   // One pick per tier (also a DB unique index on talent_picks) -- rejected
@@ -208,8 +229,9 @@ export const spatialPresenceEntrySchema = z
     // Haunted Mines whose surface/underground may need distinct calibrations.
     // See epic-10 section 1.4.
     layer: shortString.nullable(),
-    cellIndex: z.array(z.number().int().nonnegative()).max(L.cellsPerEntry),
-    secondsInCell: z.array(z.number().nonnegative()).max(L.cellsPerEntry),
+    // < gridSide^2: a cell of the largest grid the schema accepts.
+    cellIndex: z.array(z.number().int().nonnegative().lt(L.gridSide * L.gridSide)).max(L.cellsPerEntry),
+    secondsInCell: z.array(z.number().nonnegative().max(L.gameSeconds)).max(L.cellsPerEntry),
   })
   .refine((entry) => entry.cellIndex.length === entry.secondsInCell.length, {
     message: "cellIndex and secondsInCell must have the same length",
@@ -233,7 +255,7 @@ export const matchHeroTrajectorySchema = z
     battletag: shortString,
     heroId: shortString,
     layer: shortString.nullable(),
-    atSeconds: z.array(z.number().int().nonnegative()).max(L.trajectorySamples),
+    atSeconds: z.array(gameSeconds).max(L.trajectorySamples),
     x: z.array(z.number().min(0).max(1)).max(L.trajectorySamples),
     y: z.array(z.number().min(0).max(1)).max(L.trajectorySamples),
   })
@@ -244,7 +266,7 @@ export const matchHeroTrajectorySchema = z
 export type MatchHeroTrajectory = z.infer<typeof matchHeroTrajectorySchema>;
 
 export const spatialSchema = z.object({
-  schemaVersion: z.number().int().positive(),
+  schemaVersion: z.number().int().positive().max(L.schemaVersion),
   grid: z.object({
     cols: z.number().int().positive().max(L.gridSide),
     rows: z.number().int().positive().max(L.gridSide),
@@ -304,8 +326,16 @@ export const replayPayloadSchema = z
     // "major.minor.revision.baseBuild" (e.g. "2.55.15.96477"), from the
     // replay header -- see daemon-python/src/parser.py's `_game_version`.
     gameVersion: shortString,
+    // Build of the `heroprotocol` decoder the daemon decoded this replay with (PARSER_VERSION
+    // 1.21): equal to the replay's own build (the last segment of `gameVersion`) with the exact
+    // decoder, the newest older one when the build was newer than every bundled decoder and went
+    // through the parser's fallback (daemon-python/src/parser.py, `_resolve_protocol`). Stored on
+    // `matches.protocol_build` so fallback-decoded matches can be counted per build
+    // (GET /admin/errors/decoders) -- and resynced by a MIN_PARSER_VERSION bump if a later
+    // heroprotocol shows the fallback was wrong for that build. Optional: older daemons.
+    protocolBuild: z.number().int().positive().max(L.build).optional(),
     playedAt: z.string().datetime(),
-    durationSeconds: z.number().int().positive(),
+    durationSeconds: z.number().int().positive().max(L.gameSeconds),
     players: z.array(replayPlayerSchema).min(2).max(L.players),
     // Optional so a daemon build older than PARSER_VERSION 1.4 (which doesn't
     // send this yet) still validates -- see replay-upsert.service.ts, which

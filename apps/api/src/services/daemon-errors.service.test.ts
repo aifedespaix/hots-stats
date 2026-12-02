@@ -4,7 +4,12 @@ import { daemonErrorReportInputSchema } from "@hots-stats/shared-types";
 import { eq, inArray } from "drizzle-orm";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../lib/session";
 import { adminErrorsRoute } from "../routes/admin-errors";
-import { listDaemonErrorsByFingerprint, recordDaemonError } from "./daemon-errors.service";
+import {
+  RESOLVED_DAEMON_ERROR_RETENTION_DAYS,
+  listDaemonErrorsByFingerprint,
+  purgeResolvedDaemonErrors,
+  recordDaemonError,
+} from "./daemon-errors.service";
 
 // Real-Postgres tests (see replay-ingest.service.test.ts). Skipped without DATABASE_URL.
 const maybe = process.env.DATABASE_URL ? describe : describe.skip;
@@ -111,6 +116,33 @@ maybe("daemon error aggregation (database)", () => {
     expect(parseOnly.some((r) => r.key === fp("p1"))).toBe(true);
   });
 
+  test("purge deletes only errors resolved more than 90 days ago", async () => {
+    expect(RESOLVED_DAEMON_ERROR_RETENTION_DAYS).toBe(90);
+    const userC = await createUser("c");
+    const now = new Date("2026-12-02T12:00:00.000Z");
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const seed = async (tag: string, status: "open" | "resolved", resolvedAt: Date | null, lastOccurredAt: Date) => {
+      await recordDaemonError(userC, report({ fingerprint: fp(tag) }));
+      await db
+        .update(daemonIngestErrors)
+        .set({ status, resolvedAt, lastOccurredAt, firstOccurredAt: lastOccurredAt })
+        .where(eq(daemonIngestErrors.fingerprint, fp(tag)));
+    };
+    await seed("old-resolved", "resolved", daysAgo(91), daysAgo(200));
+    await seed("recent-resolved", "resolved", daysAgo(89), daysAgo(200));
+    // Open errors are kept whatever their age.
+    await seed("old-open", "open", null, daysAgo(365));
+
+    expect(await purgeResolvedDaemonErrors(now)).toBeGreaterThanOrEqual(1);
+    const left = (await rowsFor(userC)).map((r) => r.fingerprint).sort();
+    expect(left).toEqual([fp("old-open"), fp("recent-resolved")].sort());
+
+    // Idempotent, and the 89-day-old row goes once it crosses the cutoff.
+    expect((await rowsFor(userC)).length).toBe(2);
+    await purgeResolvedDaemonErrors(daysAgo(-2));
+    expect((await rowsFor(userC)).map((r) => r.fingerprint)).toEqual([fp("old-open")]);
+  });
+
   test("GET /admin/errors is admin-only", async () => {
     const get = async (userId: string) =>
       adminErrorsRoute.request("/?errorType=runtime&sort=occurrences", {
@@ -123,5 +155,16 @@ maybe("daemon error aggregation (database)", () => {
     expect(body.errors.some((e) => e.key === fp("same"))).toBe(true);
     expect(body.errors.every((e) => e.errorType === "runtime")).toBe(true);
     expect((await adminErrorsRoute.request("/?errorType=nope")).status).toBe(401);
+
+    const decoders = async (userId: string) =>
+      adminErrorsRoute.request("/decoders", {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${await createSessionToken(userId)}` },
+      });
+    expect((await decoders(userA)).status).toBe(403);
+    const overview = await decoders(adminId);
+    expect(overview.status).toBe(200);
+    const decodersBody = (await overview.json()) as { fallbackBuilds: unknown[]; unknownProvenanceMatches: number };
+    expect(Array.isArray(decodersBody.fallbackBuilds)).toBe(true);
+    expect(typeof decodersBody.unknownProvenanceMatches).toBe("number");
   });
 });

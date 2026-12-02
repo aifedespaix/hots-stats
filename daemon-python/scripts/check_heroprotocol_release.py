@@ -60,19 +60,39 @@ Nothing was pushed automatically. Procedure (from `daemon-python/`):
 2. `pip install -e ".[dev]"` then `python assets/generate_protocol_manifest.py` to regenerate
    `src/_protocol_versions.py` (must now list {build}).
 3. `scripts/lock-deps.sh` (needs uv) to re-pin `requirements/*.txt`.
-4. `python -m tests.golden_replays` to regenerate the golden snapshots, then **review the diff**:
+4. `python -m tests.golden_replays` to regenerate the golden snapshots, then **review the diff**.
+   `protocolBuild` (the decoder used) is a volatile field there, so the diff only shows *data*:
    - no diff: the fallback was already decoding these builds correctly;
-   - a diff: the fallback was wrong for some build -- check which matches were stored from it.
+   - a diff on a fixture: the fallback was wrong for that fixture's `m_baseBuild` (call it B).
    `test_fixtures_exercise_the_real_protocol_fallback` fails once every fixture build has an exact
    decoder: add a fixture from a newer build (see `debug/`) or drop that test as its docstring says.
+   For a build players uploaded that no fixture covers, compare a replay of it decoded both ways:
+   `golden.compact_snapshot` of a parse inside `tests.golden_replays.forced_protocol_fallback(B)`
+   vs. a normal parse (the exact decoder now) -- equal means the fallback was right for B.
 5. `pytest -q`.
-6. Decide on versions (CLAUDE.md, "Two independent version gates"):
-   - `PARSER_VERSION` / `MIN_PARSER_VERSION`: bump **only** if the snapshots changed, i.e. stored
-     matches decoded by the fallback hold different data. Replays refused as incoherent need no
-     bump: their retry budget is keyed on the heroprotocol version too (`parse_attempt_key`).
-   - `MIN_RELIABLE_STATS_PARSER_VERSION`: only if stored combat stats were wrong.
-   - `MIN_HEROPROTOCOL_VERSION` (`apps/api/src/constants.ts`): only if a build cannot be read at
-     all without the new decoder, to make old daemons self-update.
+6. Weigh the stored matches with **`/admin/errors` → "Matchs décodés par fallback"** (web, admin;
+   `GET /admin/errors/decoders`): one row per `(baseBuild, protocolBuild)` with its match count,
+   for every match stored with `protocolBuild != baseBuild` (daemon PARSER_VERSION >= 1.21). The
+   rows with `baseBuild <= {build}` are exactly the matches this release can now decode exactly.
+   For each such build B:
+   - golden/comparison unchanged for B (step 4): nothing to resync, whatever its count -- those
+     matches hold the same data the exact decoder gives;
+   - changed for B, count 0: nothing stored to fix, no bump (new uploads use the exact decoder);
+   - changed for B, count > 0: those matches hold wrong data. Bump `PARSER_VERSION`
+     (`src/constants.py`, changelog naming B, the old `protocolBuild` and the count) **and**
+     `MIN_PARSER_VERSION` (`apps/api/src/constants.ts`) to it: every daemon then resyncs every
+     replay stored below it (`SyncState.invalidate_stale`) -- the fallback-decoded ones included,
+     re-uploaded with `protocolBuild = B`. That resync is global (all matches, all players, only
+     replays still on disk), so the counts are what justifies it: a handful of matches on a build
+     nobody plays any more may not be worth it. Add `MIN_RELIABLE_STATS_PARSER_VERSION` only if
+     their combat stats were wrong.
+   Matches stored before 1.21 have no `protocolBuild` (the page shows how many): ones of build B
+   were fallback-decoded too if B was newer than the decoder bundled at the time. Count them with
+   `SELECT count(*) FROM matches WHERE protocol_build IS NULL AND game_version LIKE '%.B'`.
+   Otherwise (CLAUDE.md, "Two independent version gates"): replays refused as incoherent need no
+   bump, their retry budget is keyed on the heroprotocol version too (`parse_attempt_key`); and
+   `MIN_HEROPROTOCOL_VERSION` (`apps/api/src/constants.ts`) only if a build cannot be read at all
+   without the new decoder, to make old daemons self-update.
 7. Release the daemon (`.github/workflows/build-daemon.yml`) and close this issue.
 """
 

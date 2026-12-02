@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { startDaemonErrorsRetentionJob } from "./jobs/daemon-errors-retention.job";
 import { startQuarantineVerificationJob } from "./jobs/quarantine-verification.job";
 import { env } from "./lib/env";
 import { handleUnhandledError } from "./lib/error-handler";
@@ -71,6 +72,7 @@ app.route("/admin/errors", adminErrorsRoute);
 app.onError(handleUnhandledError);
 
 startQuarantineVerificationJob();
+startDaemonErrorsRetentionJob();
 
 export default {
   port: env.PORT,

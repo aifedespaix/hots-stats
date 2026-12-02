@@ -35,6 +35,11 @@ export const matches = pgTable("matches", {
   // "major.minor.revision.baseBuild" (e.g. "2.55.15.96477"). Nullable:
   // matches ingested before PARSER_VERSION 1.5 don't have it until resynced.
   gameVersion: text("game_version"),
+  // Build of the `heroprotocol` decoder the daemon used (payload `protocolBuild`, PARSER_VERSION
+  // 1.21). Differs from the replay's own build (last segment of `gameVersion`) when the replay was
+  // decoded through the daemon's protocol fallback. Null for matches ingested before 1.21 (the
+  // decoder is unknown, not "exact"). Counted per build by GET /admin/errors/decoders.
+  protocolBuild: integer("protocol_build"),
   playedAt: timestamp("played_at", { withTimezone: true }).notNull(),
   durationSeconds: integer("duration_seconds").notNull(),
   uploadedByUserId: uuid("uploaded_by_user_id").references(() => users.id, {

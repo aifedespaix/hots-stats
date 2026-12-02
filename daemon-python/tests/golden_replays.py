@@ -48,8 +48,11 @@ FULL_PAYLOAD_FIXTURES = {"standard-battlefield-of-eternity"}
 # exercised without depending on the API's real calibrations. Passed inside a non-empty dict:
 # `build_payload` treats an empty one as "no calibrations at all".
 FAKE_BOUNDS = {"minX": 0, "maxX": 260, "minY": 0, "maxY": 260}
-# Fields that legitimately change without the parsed data changing.
-VOLATILE_FIELDS = ("parserVersion",)
+# Fields that legitimately change without the parsed data changing. `protocolBuild` moves with the
+# bundled `heroprotocol` (a fixture decoded by the fallback today gets its exact decoder after a
+# bump): excluding it keeps "the golden diff is empty" meaning "the fallback decoded this build
+# correctly" -- the signal the heroprotocol-upgrade procedure relies on.
+VOLATILE_FIELDS = ("parserVersion", "protocolBuild")
 
 PLAYER_FIELDS = ("battletag", "heroId", "team", "winner", "kills", "deaths", "assists", "heroDamage")
 

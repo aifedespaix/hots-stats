@@ -296,7 +296,17 @@ from __future__ import annotations
 # is byte-identical (golden tests), and nothing already stored changes meaning -- the change only
 # stops new incoherent decodes from being uploaded. Those replays are retried, without a bump,
 # once a daemon ships a heroprotocol with their decoder (see `parse_attempt_key`).
-PARSER_VERSION = "1.20"
+# 1.21: adds `protocolBuild` to the payload -- the build of the `heroprotocol` decoder used
+# (`_resolve_protocol`): the replay's own `m_baseBuild` with the exact decoder, the newest older
+# one when the replay went through the fallback. Purely additive (optional on the API side,
+# stored on `matches.protocol_build`, counted per (baseBuild, protocolBuild) in /admin/errors):
+# every other field of every payload is unchanged (golden tests; `protocolBuild` is a
+# VOLATILE_FIELD there, so a heroprotocol bump only shows a diff when the *data* changed). Not
+# paired with a MIN_PARSER_VERSION bump: nothing stored is wrong, matches ingested before 1.21
+# just keep `protocol_build = NULL` ("decoder unknown") until they are resynced for another
+# reason. The PARSER_VERSION bump itself is what lets a 1.21 re-upload of an existing match
+# overwrite it with its provenance (replay-upsert.service.ts only overwrites on a newer version).
+PARSER_VERSION = "1.21"
 
 
 # How many times a single replay is allowed to fail with a parse error (a

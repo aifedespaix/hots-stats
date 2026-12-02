@@ -1437,6 +1437,13 @@ def parse_replay(
             issues = coherence_issues(payload)
             if issues:
                 raise ReplayIncoherentDecodeError(header["m_version"]["m_baseBuild"], fallback_build, issues)
+        # Decoder provenance (PARSER_VERSION 1.21): the build of the protocol module that decoded
+        # this replay -- its own build with the exact decoder, the older fallback otherwise. Stored
+        # on `matches.protocol_build`, so the API can count fallback-decoded matches per build
+        # and a MIN_PARSER_VERSION bump can be weighed after a `heroprotocol` upgrade.
+        payload["protocolBuild"] = (
+            fallback_build if fallback_build is not None else header["m_version"]["m_baseBuild"]
+        )
         return payload
     except ReplayParseError:
         raise

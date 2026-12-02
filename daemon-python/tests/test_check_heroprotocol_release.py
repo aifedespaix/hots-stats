@@ -43,3 +43,21 @@ def test_main_writes_outputs_and_the_issue_body_only_when_newer(tmp_path, monkey
         text = body.read_text(encoding="utf-8")
         for step in ("generate_protocol_manifest.py", "lock-deps.sh", "python -m tests.golden_replays", "PARSER_VERSION"):
             assert step in text
+
+
+def test_issue_body_explains_how_to_weigh_a_min_parser_version_bump_with_the_decoder_counts():
+    text = check.issue_body("2.55.15.96477", "2.55.18.98800")
+    # Where the counts are, and what they count.
+    for needle in ("/admin/errors", "Matchs décodés par fallback", "GET /admin/errors/decoders", "protocolBuild"):
+        assert needle in text
+    # Which rows matter for *this* release: builds the new decoder now covers.
+    assert "`baseBuild <= 98800`" in text
+    # The decision: only a changed golden *and* stored matches justify the global resync.
+    assert "changed for B, count 0: nothing stored to fix, no bump" in text
+    assert "MIN_PARSER_VERSION" in text and "invalidate_stale" in text
+    assert "forced_protocol_fallback" in text
+    # Pre-1.21 matches have no provenance: the issue says how to count them anyway.
+    assert "protocol_build IS NULL AND game_version LIKE '%.B'" in text
+    # Steps stay numbered in order.
+    steps = [int(line.split(".", 1)[0]) for line in text.splitlines() if line[:2].rstrip(".").isdigit()]
+    assert steps == list(range(1, 8))

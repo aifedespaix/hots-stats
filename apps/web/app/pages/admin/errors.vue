@@ -23,6 +23,17 @@ interface DaemonErrorRow {
   ids: string[];
 }
 
+// Shape of GET /admin/errors/decoders (apps/api/src/services/decoder-provenance.service.ts):
+// stored matches decoded through the daemon's protocol fallback, per (baseBuild, protocolBuild).
+interface FallbackDecodedBuild {
+  baseBuild: number;
+  protocolBuild: number;
+  matchCount: number;
+  parserVersions: string[];
+  firstPlayedAt: string;
+  lastPlayedAt: string;
+}
+
 const config = useRuntimeConfig();
 const toast = useToast();
 
@@ -38,6 +49,11 @@ const { data, pending, refresh } = await useApiFetch<{ errorTypes: string[]; err
   "/admin/errors",
   { query, withGameMode: false, withAccounts: false },
 );
+
+const { data: decoders } = await useApiFetch<{
+  fallbackBuilds: FallbackDecodedBuild[];
+  unknownProvenanceMatches: number;
+}>("/admin/errors/decoders", { withGameMode: false, withAccounts: false });
 
 const typeItems = computed(() => [
   { value: ALL_TYPES, label: "Tous les types" },
@@ -135,5 +151,52 @@ function versions(row: DaemonErrorRow): string {
         >{{ row.errorLog }}</pre>
       </li>
     </ul>
+
+    <section class="space-y-3">
+      <div>
+        <h2 class="font-heading text-lg font-semibold">Matchs décodés par fallback</h2>
+        <p class="mt-1 max-w-2xl text-sm text-muted">
+          Matchs stockés dont le build était plus récent que tout décodeur <code>heroprotocol</code> du daemon,
+          décodés avec un build plus ancien. Après un bump de <code>heroprotocol</code> dont les golden changent pour
+          un de ces builds, ce nombre est ce qu'un bump de <code>MIN_PARSER_VERSION</code> ferait resynchroniser.
+        </p>
+      </div>
+      <p
+        v-if="(decoders?.fallbackBuilds.length ?? 0) === 0"
+        class="rounded-lg border border-border bg-surface px-4 py-6 text-center text-muted"
+      >
+        Aucun match stocké décodé par fallback.
+      </p>
+      <table v-else class="w-full overflow-hidden rounded-lg border border-border bg-surface text-sm">
+        <thead class="text-left text-xs text-muted">
+          <tr>
+            <th class="px-3 py-2">Build du replay</th>
+            <th class="px-3 py-2">Décodeur</th>
+            <th class="px-3 py-2 text-right">Matchs</th>
+            <th class="px-3 py-2">Versions parser</th>
+            <th class="px-3 py-2">Joués</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="row in decoders?.fallbackBuilds ?? []"
+            :key="`${row.baseBuild}:${row.protocolBuild}`"
+            class="border-t border-border"
+          >
+            <td class="px-3 py-2 font-mono">{{ row.baseBuild }}</td>
+            <td class="px-3 py-2 font-mono">{{ row.protocolBuild }}</td>
+            <td class="px-3 py-2 text-right font-mono">{{ row.matchCount }}</td>
+            <td class="px-3 py-2 font-mono text-xs">{{ row.parserVersions.join(", ") }}</td>
+            <td class="px-3 py-2 text-xs text-muted">
+              {{ formatDate(row.firstPlayedAt) }} → {{ formatDate(row.lastPlayedAt) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="decoders?.unknownProvenanceMatches" class="text-xs text-muted">
+        {{ decoders.unknownProvenanceMatches }} match(s) sans décodeur connu (ingérés avant le parser 1.21) : impossible
+        de savoir s'ils ont été décodés par fallback.
+      </p>
+    </section>
   </div>
 </template>

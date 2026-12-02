@@ -92,7 +92,8 @@ build-specific adapter must be hand-written and registered in `CUSTOM_ADAPTERS`
 
 **Ingestion trust rules** (`POST /ingest` accepts any valid PAT, and every payload field is
 client-declared): bodies are capped (`MAX_INGEST_BODY_BYTES`, `routes/ingest.ts`) and the Zod schema
-bounds every array/string (`REPLAY_PAYLOAD_LIMITS`, `replay-payload.ts`, sized from real replays);
+bounds every array/string and every number (`REPLAY_PAYLOAD_LIMITS`, `replay-payload.ts`, sized from
+real replays, all <= int4 so no value can 500 on an `integer` column or a `sum()::int`);
 `selfBattletag` is only auto-linked when it is a player of the replay; an existing match is only
 overwritten by its original uploader or an account linked to one of its players
 (`mayOverwriteMatch`, `replay-upsert.service.ts`); concurrent uploads of one game are serialized by
@@ -105,14 +106,18 @@ when touching ingestion -- `replay-ingest.service.test.ts` covers them against a
 API exception is a generic 500 with an opaque `errorId`; the server log line under that id has
 user, `replayHash`/`baseBuild` (set via `setErrorLogContext`) and the stack with its `cause`
 chain (`lib/error-handler.ts`). `GET /ingest/version` also reports `latestSeenBaseBuild`
-(`ingested_builds`).
+(`ingested_builds`). Resolved errors are purged after 90 days (`jobs/daemon-errors-retention.job.ts`).
 
 **New HotS builds.** A replay newer than every bundled `heroprotocol` decoder is decoded through
 the parser's fallback (`_resolve_protocol`); `parse_replay` runs `src/coherence.py` on such
 decodes and raises `ReplayIncoherentDecodeError` (a `ReplayParseError`, reported with its
 `baseBuild`) rather than upload garbage. The parse retry budget is keyed on PARSER_VERSION *and*
 the heroprotocol version (`constants.parse_attempt_key`), so a heroprotocol-only release retries
-those replays without a version bump. `.github/workflows/heroprotocol-watch.yml` opens a weekly
+those replays without a version bump. Since PARSER_VERSION 1.21 the payload carries
+`protocolBuild` (the decoder actually used), stored on `matches.protocol_build`;
+`/admin/errors` lists stored matches with `protocolBuild != baseBuild` per build pair -- the counts
+the weekly issue's procedure uses to decide whether a `MIN_PARSER_VERSION` bump (forced resync) is
+worth it after a `heroprotocol` upgrade. `.github/workflows/heroprotocol-watch.yml` opens a weekly
 issue with the upgrade procedure when Blizzard tags a newer `heroprotocol`.
 
 **Two independent version gates, both bumped only when actually needed:**

@@ -9,6 +9,7 @@ import {
   listDaemonErrorsByFingerprint,
   markDaemonErrorsResolved,
 } from "../services/daemon-errors.service";
+import { getDecoderProvenanceOverview } from "../services/decoder-provenance.service";
 
 type Env = { Variables: { user?: User } };
 
@@ -37,6 +38,8 @@ export const adminErrorsRoute = new Hono<Env>()
     const errors = await listDaemonErrorsByFingerprint(query.data);
     return c.json({ errorTypes: daemonErrorTypeEnum.enumValues, errors });
   })
+  // Stored matches decoded through the daemon's protocol fallback, per (baseBuild, protocolBuild).
+  .get("/decoders", async (c) => c.json(await getDecoderProvenanceOverview()))
   .post("/resolve", async (c) => {
     const body = resolveBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) {

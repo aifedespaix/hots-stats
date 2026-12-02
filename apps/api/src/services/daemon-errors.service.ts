@@ -1,6 +1,6 @@
 import { type DaemonIngestError, daemonIngestErrors, db } from "@hots-stats/db";
 import type { DaemonErrorReportInput } from "@hots-stats/shared-types";
-import { type SQL, and, desc, eq, inArray, sql } from "drizzle-orm";
+import { type SQL, and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 type ErrorValues = typeof daemonIngestErrors.$inferInsert;
@@ -266,4 +266,26 @@ export async function markDaemonErrorsResolved(ids: string[]): Promise<number> {
     .where(inArray(daemonIngestErrors.id, ids))
     .returning({ id: daemonIngestErrors.id });
   return result.length;
+}
+
+/** How long a resolved daemon error is kept before `purgeResolvedDaemonErrors` deletes it. */
+export const RESOLVED_DAEMON_ERROR_RETENTION_DAYS = 90;
+
+/**
+ * Deletes daemon error rows resolved more than `retentionDays` ago (run daily by
+ * jobs/daemon-errors-retention.job.ts); returns how many were deleted. Open rows are never touched,
+ * whatever their age, and a resolved row that fails again is reopened by `recordDaemonError`
+ * (status back to open, `resolvedAt` cleared) so it is out of reach too. Once purged, a recurrence
+ * simply starts a fresh row -- the history is lost, which after 90 quiet days is the point.
+ */
+export async function purgeResolvedDaemonErrors(
+  now: Date = new Date(),
+  retentionDays: number = RESOLVED_DAEMON_ERROR_RETENTION_DAYS,
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+  const deleted = await db
+    .delete(daemonIngestErrors)
+    .where(and(eq(daemonIngestErrors.status, "resolved"), lt(daemonIngestErrors.resolvedAt, cutoff)))
+    .returning({ id: daemonIngestErrors.id });
+  return deleted.length;
 }

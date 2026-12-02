@@ -157,3 +157,38 @@ def test_exact_decoder_payload_is_not_run_through_the_fallback_guard(monkeypatch
     monkeypatch.setattr(parser, "build_payload", _corrupting(parser.build_payload, siegeDamage=0))
     payload = golden.parse("braxis-holdout")
     assert all(p["siegeDamage"] == 0 for p in payload["players"])
+
+
+# -- decoder provenance (PARSER_VERSION 1.21) ------------------------------------------------
+# `protocolBuild` tells the API which decoder produced a match, so fallback-decoded matches can be
+# counted per build (GET /admin/errors/decoders) and resynced if a later heroprotocol proves the
+# fallback wrong for that build.
+
+
+@pytest.mark.parametrize("name", PLAYED_FIXTURES)
+def test_protocol_build_is_the_decoder_actually_used(name):
+    payload = golden.parse(name)
+    base_build = payload["m_baseBuild"]
+    expected = base_build if base_build in KNOWN_PROTOCOL_BUILDS else max(KNOWN_PROTOCOL_BUILDS)
+    assert payload["protocolBuild"] == expected
+
+
+def test_protocol_build_records_a_forced_fallback():
+    snapshot = json.loads(golden.snapshot_path("braxis-holdout").read_text(encoding="utf-8"))
+    with golden.forced_protocol_fallback(snapshot["m_baseBuild"]) as fallback_build:
+        payload = golden.parse("braxis-holdout")
+    assert payload["protocolBuild"] == fallback_build != payload["m_baseBuild"]
+
+
+def test_protocol_build_is_the_replay_build_with_the_exact_decoder(monkeypatch):
+    from src import parser
+
+    real_resolve = parser._resolve_protocol
+    monkeypatch.setattr(parser, "_resolve_protocol", lambda header: (real_resolve(header)[0], None))
+    payload = golden.parse("braxis-holdout")
+    assert payload["protocolBuild"] == payload["m_baseBuild"]
+
+
+def test_protocol_build_is_volatile_so_a_heroprotocol_bump_alone_leaves_the_golden_unchanged():
+    payload = golden.parse("standard-battlefield-of-eternity")
+    assert golden.normalize(payload) == golden.normalize({**payload, "protocolBuild": payload["m_baseBuild"]})
