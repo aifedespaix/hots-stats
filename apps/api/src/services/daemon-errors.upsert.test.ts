@@ -16,10 +16,15 @@ const parse = (over: Record<string, unknown>) =>
   });
 
 describe("buildErrorUpsert", () => {
-  test("a report with a replayHash is keyed on (user, replay) and ignores the fingerprint", () => {
+  test("a report with a fingerprint is keyed on (user, fingerprint), replayHash or not", () => {
     const plan = buildErrorUpsert("u1", parse({ replayHash: "a".repeat(64), fingerprint: "f".repeat(32) }), now);
-    expect(plan.kind).toBe("replay");
-    expect(plan.values.fingerprint).toBeNull();
+    expect(plan.kind).toBe("fingerprint");
+    expect(plan.values.fingerprint).toBe("f".repeat(32));
+    expect(plan.values.replayHash).toBe("a".repeat(64));
+  });
+
+  test("a legacy report (replayHash, no fingerprint) keeps the (user, replay) key", () => {
+    expect(buildErrorUpsert("u1", parse({ replayHash: "a".repeat(64) }), now).kind).toBe("replay");
   });
 
   test("a report without a replayHash but with a fingerprint is keyed on (user, fingerprint)", () => {

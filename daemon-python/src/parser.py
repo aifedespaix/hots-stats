@@ -47,6 +47,7 @@ if "imp" not in sys.modules:
 
 from . import constants
 from ._protocol_versions import KNOWN_PROTOCOL_BUILDS
+from .coherence import coherence_issues
 from .hasher import hash_replay_file
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,28 @@ class ReplaySkipped(ReplayParseError):
     def __init__(self, message: str, *, reason: str) -> None:
         super().__init__(message)
         self.reason = reason
+
+
+class ReplayIncoherentDecodeError(ReplayParseError):
+    """A replay of a build newer than every bundled decoder, decoded through the fallback
+    (`_build_protocol`), produced a payload `coherence.coherence_issues` rejects: the wire format
+    changed under the old decoder. Never uploaded -- see `parse_replay`.
+
+    A `ReplayParseError` (not an upload flagged unreliable) on purpose: nothing wrong reaches the
+    API's aggregates, and the replay stays a local `error` that is retried once the daemon ships a
+    `heroprotocol` with a real decoder for `base_build` (the parse retry budget is keyed on
+    `constants.parse_attempt_key()`, which includes the heroprotocol version). Carries the builds so
+    the `/ingest/errors` report says which one needs a decoder."""
+
+    def __init__(self, base_build: int, fallback_build: int, issues: list[str]) -> None:
+        super().__init__(
+            f"Replay build {base_build} decoded with fallback protocol {fallback_build} is "
+            f"incoherent ({'; '.join(issues)}); not uploading it -- needs a heroprotocol "
+            "release with a decoder for this build."
+        )
+        self.base_build = base_build
+        self.fallback_build = fallback_build
+        self.issues = issues
 
 
 def _s(value: bytes | str) -> str:
@@ -181,9 +204,15 @@ def _protocol_module(build_number: int):
 
 
 def _build_protocol(header: dict):
+    return _resolve_protocol(header)[0]
+
+
+def _resolve_protocol(header: dict) -> tuple[Any, int | None]:
+    """The decoder module for the replay's build, and the build it was made for when that is a
+    *fallback* (None when `heroprotocol` has the exact decoder)."""
     base_build = header["m_version"]["m_baseBuild"]
     try:
-        return _protocol_module(base_build)
+        return _protocol_module(base_build), None
     except Exception as err:
         newest_known = max(KNOWN_PROTOCOL_BUILDS)
         if base_build > newest_known:
@@ -191,14 +220,15 @@ def _build_protocol(header: dict):
             # for it -- that upstream lag is routinely days to weeks. The wire
             # format essentially never changes between consecutive builds, so
             # best-effort decode with the newest build we do have rather than
-            # refusing every replay until the next `heroprotocol` bump.
+            # refusing every replay until the next `heroprotocol` bump. The
+            # result is checked by `coherence_issues` in `parse_replay`.
             logger.warning(
                 "No `heroprotocol` decoder for replay base build %d yet; "
                 "falling back to newest known build %d.",
                 base_build,
                 newest_known,
             )
-            return _protocol_module(newest_known)
+            return _protocol_module(newest_known), newest_known
         raise ReplayParseError(
             f"Unsupported replay base build {base_build}; upgrade the `heroprotocol` package."
         ) from err
@@ -1377,7 +1407,7 @@ def parse_replay(
         # (see `_protocol_module`), hence the newest known build rather than
         # `heroprotocol.versions.latest()`.
         header = _protocol_module(max(KNOWN_PROTOCOL_BUILDS)).decode_replay_header(header_contents)
-        protocol = _build_protocol(header)
+        protocol, fallback_build = _resolve_protocol(header)
 
         details = protocol.decode_replay_details(_read_archive_file(archive, "replay.details"))
         initdata = protocol.decode_replay_initdata(_read_archive_file(archive, "replay.initData"))
@@ -1389,7 +1419,7 @@ def parse_replay(
         )
         battletags = _extract_battletags(archive, details["m_playerList"])
 
-        return build_payload(
+        payload = build_payload(
             header=header,
             details=details,
             initdata=initdata,
@@ -1400,6 +1430,14 @@ def parse_replay(
             calibrations_by_map=calibrations,
             expected_toon_handle=expected_toon_handle,
         )
+        if fallback_build is not None:
+            # Only fallback decodes are checked: with the exact decoder, a payload that trips
+            # this is a parser bug the dedicated guards in `build_payload` (and the API's
+            # plausibility check) handle, not a wire-format change.
+            issues = coherence_issues(payload)
+            if issues:
+                raise ReplayIncoherentDecodeError(header["m_version"]["m_baseBuild"], fallback_build, issues)
+        return payload
     except ReplayParseError:
         raise
     except Exception as err:

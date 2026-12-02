@@ -1,0 +1,49 @@
+name: heroprotocol watch
+
+# Weekly: is there a Blizzard/heroprotocol release newer than the one the daemon pins? If so, open
+# (once) an issue with the upgrade procedure. Never pushes anything: bumping the decoder means
+# regenerating golden snapshots and deciding on PARSER_VERSION, which needs a human review.
+# Logic in daemon-python/scripts/check_heroprotocol_release.py (tested by pytest).
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: daemon-python
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compare the pinned heroprotocol with the latest tag
+        id: compare
+        run: |
+          gh api 'repos/Blizzard/heroprotocol/tags?per_page=100' > "$RUNNER_TEMP/tags.json"
+          python scripts/check_heroprotocol_release.py "$RUNNER_TEMP/tags.json" --issue-body "$RUNNER_TEMP/issue.md"
+
+      - name: Open an issue (unless one is already open for this release)
+        if: steps.compare.outputs.newer == 'true'
+        env:
+          TITLE: "heroprotocol v${{ steps.compare.outputs.latest }} is available (pinned: v${{ steps.compare.outputs.pinned }})"
+        run: |
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and .title == env.TITLE)] | length")
+          if [ "$existing" != "0" ]; then
+            echo "An open issue already tracks this release."
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITLE" -F body=@"$RUNNER_TEMP/issue.md"

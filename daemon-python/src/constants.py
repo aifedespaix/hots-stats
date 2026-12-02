@@ -289,6 +289,13 @@ from __future__ import annotations
 # the worse case, invisible to every guardrail. Paired with
 # `MIN_PARSER_VERSION` and `MIN_RELIABLE_STATS_PARSER_VERSION` bumps: every
 # already-stored match may hold mid-game numbers.
+# (2026-12, no version bump) `parse_replay` now runs `coherence.coherence_issues` on every
+# replay decoded through the protocol fallback and raises `ReplayIncoherentDecodeError` instead
+# of returning an incoherent payload. Deliberately NOT a bump of PARSER_VERSION,
+# MIN_PARSER_VERSION or MIN_RELIABLE_STATS_PARSER_VERSION: every payload that is still produced
+# is byte-identical (golden tests), and nothing already stored changes meaning -- the change only
+# stops new incoherent decodes from being uploaded. Those replays are retried, without a bump,
+# once a daemon ships a heroprotocol with their decoder (see `parse_attempt_key`).
 PARSER_VERSION = "1.20"
 
 
@@ -298,7 +305,7 @@ PARSER_VERSION = "1.20"
 # failure is a pure function of the file's bytes and this build's parsing
 # code, so retrying it forever on every sync cycle only burns CPU and spams
 # the API with an identical report each time (see sync_state.py's
-# `mark_parse_error` / `parse_retry_budget_exhausted`). A PARSER_VERSION bump
+# `mark_parse_error` / `parse_retry_budget_exhausted`). A PARSER_VERSION (or heroprotocol) bump
 # resets the budget, since a parser fix could legitimately make a
 # previously-unparseable file succeed.
 MAX_PARSE_RETRY_ATTEMPTS = 5
@@ -648,3 +655,13 @@ def stat_field_name(raw_name: str) -> str:
     if renamed is not None:
         return renamed
     return raw_name[:1].lower() + raw_name[1:] if raw_name else raw_name
+
+def parse_attempt_key() -> str:
+    """What the parse retry budget (`MAX_PARSE_RETRY_ATTEMPTS`, sync_state.py's
+    `mark_parse_error` / `parse_retry_budget_exhausted`) is counted against: a parse failure
+    is a pure function of the file's bytes, the parsing code *and* the protocol decoders, so a
+    daemon release that only bumps `heroprotocol` -- typically to get a real decoder for a build
+    the fallback could not read (parser.ReplayIncoherentDecodeError) -- must give those replays
+    a fresh budget too, without a PARSER_VERSION bump. A function, not a constant, so a test
+    patching either version sees it."""
+    return f"{PARSER_VERSION}+heroprotocol-{HEROPROTOCOL_VERSION}"

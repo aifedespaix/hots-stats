@@ -885,3 +885,46 @@ def test_a_long_api_outage_sends_one_report_per_replay_once_the_api_is_back(tmp_
     server_reports = [r for r in sent if r["errorType"] == "server"]
     assert sorted(r["replayHash"] for r in server_reports) == ["h0", "h1", "h2"]
     assert sum(r["occurrences"] for r in server_reports) == 150
+
+
+def test_ingest_file_reports_incoherent_fallback_decode_with_its_build(tmp_path):
+    """A fallback decode refused as incoherent is a parse error like any other (never uploaded),
+    reported with the replay's base build so the API's error view groups it by build."""
+    from src import parser as replay_parser
+
+    client = api_client.ApiClient(_config(tmp_path))
+    replay = tmp_path / "new-build.StormReplay"
+    replay.write_bytes(b"whatever")
+    sync_state = SyncState(tmp_path / "synced.json")
+    reports = []
+    err = replay_parser.ReplayIncoherentDecodeError(99999, 96477, ["heroDamage=0 for every player"])
+
+    with (
+        patch.object(replay_parser, "parse_replay", side_effect=err),
+        patch.object(client, "post_replay") as post_replay,
+        patch.object(client, "post_ingest_error", side_effect=lambda r: reports.append(r) or True),
+    ):
+        outcome = ingest_file(client, replay, sync_state)
+
+    assert outcome.status == "error"
+    post_replay.assert_not_called()
+    assert [(r["errorType"], r["baseBuild"]) for r in reports] == [("parse", 99999)]
+
+
+def test_heroprotocol_bump_resets_parse_retry_budget(tmp_path):
+    """A daemon release that only ships a newer heroprotocol (a real decoder for a build the
+    fallback could not read) must retry exhausted replays without a PARSER_VERSION bump."""
+    client = api_client.ApiClient(_config(tmp_path))
+    bad_file = tmp_path / "not-a-replay.StormReplay"
+    bad_file.write_bytes(b"not an mpq archive")
+    sync_state = SyncState(tmp_path / "synced.json")
+
+    with patch.object(client, "post_ingest_error"):
+        for _ in range(constants.MAX_PARSE_RETRY_ATTEMPTS):
+            ingest_file(client, bad_file, sync_state)
+        exhausted = ingest_file(client, bad_file, sync_state)
+        with patch.object(constants, "HEROPROTOCOL_VERSION", "9.99.0.99999"):
+            bumped = ingest_file(client, bad_file, sync_state)
+
+    assert exhausted.status == "skipped"
+    assert bumped.status == "error"

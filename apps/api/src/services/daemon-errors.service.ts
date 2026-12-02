@@ -1,6 +1,7 @@
-import { daemonIngestErrors, db } from "@hots-stats/db";
+import { type DaemonIngestError, daemonIngestErrors, db } from "@hots-stats/db";
 import type { DaemonErrorReportInput } from "@hots-stats/shared-types";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { type SQL, and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 type ErrorValues = typeof daemonIngestErrors.$inferInsert;
 
@@ -11,15 +12,18 @@ export interface ErrorUpsertPlan {
 
 /**
  * Decides how one report is stored. Pure so it's unit-testable without a database.
- * A report with a `replayHash` keeps the original (user, replay) dedup; one without
- * (runtime / dependency errors have no replay) dedups on (user, fingerprint) instead,
- * since Postgres treats every NULL `replayHash` as distinct.
+ *
+ * Keyed on (user, fingerprint) whenever the daemon sent one -- every daemon since the
+ * `ErrorReporter` does (error_reporter.py's `make_fingerprint`: errorType + message with digits
+ * normalised + replayHash), so one row is one distinct failure, and a replay that fails in two
+ * different ways keeps both. Older daemons without a fingerprint keep the original
+ * (user, replayHash) dedup; a report with neither (hash failure on an old daemon) is a plain insert,
+ * since Postgres treats every NULL as distinct.
  */
 export function buildErrorUpsert(userId: string, input: DaemonErrorReportInput, now: Date): ErrorUpsertPlan {
-  const hasReplay = input.replayHash !== null;
-  const fingerprint = hasReplay ? null : (input.fingerprint ?? null);
+  const fingerprint = input.fingerprint ?? null;
   return {
-    kind: hasReplay ? "replay" : fingerprint !== null ? "fingerprint" : "insert",
+    kind: fingerprint !== null ? "fingerprint" : input.replayHash !== null ? "replay" : "insert",
     values: {
       userId,
       replayHash: input.replayHash,
@@ -39,46 +43,132 @@ export function buildErrorUpsert(userId: string, input: DaemonErrorReportInput, 
 }
 
 /**
- * Records one daemon-reported ingestion failure (see `POST /ingest/errors`),
- * collapsing repeats of the same (user, replay) into a single row -- a
- * failing replay is retried on every daemon restart (see sync_state.py's
- * `is_up_to_date`), so without this the table would fill with duplicates of
- * the exact same failure instead of showing how persistent it is. Reopens a
- * previously `resolved` row: if it's failing again, whatever fix resolved it
- * before didn't actually stick (or a different bug now hits the same
- * replay).
+ * SQL for "the newer of the stored and the incoming version": dotted-numeric versions ("1.0.69",
+ * "1.20", "2.55.15.96477") compare numerically part by part, so a report from a user's second,
+ * not-yet-updated machine never rolls the row back to an older daemon. Anything else (null, a
+ * non-numeric dev build) falls back to "incoming wins unless null".
+ */
+function newestVersion(column: AnyPgColumn, incoming: string | null): SQL {
+  const pattern = "^[0-9]+(\\.[0-9]+)*$";
+  return sql`CASE
+    WHEN ${incoming}::text IS NULL THEN ${column}
+    WHEN ${column} IS NULL THEN ${incoming}::text
+    WHEN ${incoming}::text ~ ${pattern} AND ${column} ~ ${pattern}
+      THEN CASE WHEN string_to_array(${incoming}::text, '.')::numeric[] >= string_to_array(${column}, '.')::numeric[]
+        THEN ${incoming}::text ELSE ${column} END
+    ELSE ${incoming}::text
+  END`;
+}
+
+/**
+ * Records one daemon-reported ingestion failure (see `POST /ingest/errors`) as an upsert on its
+ * key (see `buildErrorUpsert`): occurrences are summed (the daemon already collapses repeats
+ * client-side and sends the count), `firstOccurredAt` is kept, `lastOccurredAt` moves to now,
+ * message/log/build follow the latest report, and the daemon/parser/heroprotocol versions keep
+ * the most recent one seen (`newestVersion`). Reopens a previously `resolved` row: if it's failing
+ * again, whatever fix resolved it before didn't actually stick.
  */
 export async function recordDaemonError(userId: string, input: DaemonErrorReportInput): Promise<void> {
   const now = new Date();
   const plan = buildErrorUpsert(userId, input, now);
   const set = {
-    baseBuild: input.baseBuild,
+    baseBuild: sql`COALESCE(${input.baseBuild}::integer, ${daemonIngestErrors.baseBuild})`,
     errorType: input.errorType,
     errorMessage: input.errorMessage,
     errorLog: input.errorLog,
-    parserVersion: input.parserVersion,
-    daemonVersion: input.daemonVersion,
-    heroprotocolVersion: input.heroprotocolVersion ?? null,
+    parserVersion: newestVersion(daemonIngestErrors.parserVersion, input.parserVersion),
+    daemonVersion: newestVersion(daemonIngestErrors.daemonVersion, input.daemonVersion),
+    heroprotocolVersion: newestVersion(daemonIngestErrors.heroprotocolVersion, input.heroprotocolVersion ?? null),
     status: "open" as const,
     occurrenceCount: sql`${daemonIngestErrors.occurrenceCount} + ${input.occurrences}`,
     lastOccurredAt: now,
     resolvedAt: null,
   };
   const insert = db.insert(daemonIngestErrors).values(plan.values);
-  if (plan.kind === "replay") {
-    await insert.onConflictDoUpdate({
-      target: [daemonIngestErrors.userId, daemonIngestErrors.replayHash],
-      set,
-    });
-  } else if (plan.kind === "fingerprint") {
+  if (plan.kind === "fingerprint") {
     await insert.onConflictDoUpdate({
       target: [daemonIngestErrors.userId, daemonIngestErrors.fingerprint],
       targetWhere: sql`${daemonIngestErrors.fingerprint} IS NOT NULL`,
       set,
     });
+  } else if (plan.kind === "replay") {
+    await insert.onConflictDoUpdate({
+      target: [daemonIngestErrors.userId, daemonIngestErrors.replayHash],
+      targetWhere: sql`${daemonIngestErrors.fingerprint} IS NULL`,
+      set,
+    });
   } else {
     await insert;
   }
+}
+
+export const DAEMON_ERROR_SORTS = ["lastSeen", "occurrences"] as const;
+export type DaemonErrorSort = (typeof DAEMON_ERROR_SORTS)[number];
+
+export interface DaemonErrorFingerprintRow {
+  /** The fingerprint, or `row:<id>` for a legacy row without one. */
+  key: string;
+  errorType: string;
+  baseBuild: number | null;
+  errorMessage: string;
+  errorLog: string | null;
+  daemonVersion: string | null;
+  parserVersion: string | null;
+  heroprotocolVersion: string | null;
+  occurrences: number;
+  affectedUsers: number;
+  firstOccurredAt: string;
+  lastOccurredAt: string;
+  ids: string[];
+}
+
+/**
+ * Admin triage list (GET /admin/errors): open errors aggregated by fingerprint *across users* --
+ * a runtime error with no replay has the same fingerprint on every machine, so it surfaces once
+ * with its total occurrences and how many players hit it. Message, log and versions are those of
+ * the most recently seen row. `ids` feed `markDaemonErrorsResolved`.
+ */
+export async function listDaemonErrorsByFingerprint(params: {
+  errorType?: DaemonIngestError["errorType"];
+  sort: DaemonErrorSort;
+  limit: number;
+}): Promise<DaemonErrorFingerprintRow[]> {
+  const t = daemonIngestErrors;
+  const key = sql<string>`COALESCE(${t.fingerprint}, 'row:' || ${t.id}::text)`;
+  const latest = <T>(column: AnyPgColumn) =>
+    sql<T>`(array_agg(${column} ORDER BY ${t.lastOccurredAt} DESC))[1]`;
+  const occurrences = sql<number>`sum(${t.occurrenceCount})::integer`;
+  const lastSeen = sql<Date>`max(${t.lastOccurredAt})`;
+  const conditions = [eq(t.status, "open")];
+  if (params.errorType) conditions.push(eq(t.errorType, params.errorType));
+
+  const rows = await db
+    .select({
+      key,
+      errorType: latest<string>(t.errorType),
+      baseBuild: latest<number | null>(t.baseBuild),
+      errorMessage: latest<string>(t.errorMessage),
+      errorLog: latest<string | null>(t.errorLog),
+      daemonVersion: latest<string | null>(t.daemonVersion),
+      parserVersion: latest<string | null>(t.parserVersion),
+      heroprotocolVersion: latest<string | null>(t.heroprotocolVersion),
+      occurrences,
+      affectedUsers: sql<number>`count(DISTINCT ${t.userId})::integer`,
+      firstOccurredAt: sql<Date>`min(${t.firstOccurredAt})`,
+      lastOccurredAt: lastSeen,
+      ids: sql<string[]>`array_agg(${t.id}::text)`,
+    })
+    .from(t)
+    .where(and(...conditions))
+    .groupBy(key)
+    .orderBy(...(params.sort === "occurrences" ? [desc(occurrences), desc(lastSeen)] : [desc(lastSeen)]))
+    .limit(params.limit);
+
+  return rows.map((row) => ({
+    ...row,
+    firstOccurredAt: new Date(row.firstOccurredAt).toISOString(),
+    lastOccurredAt: new Date(row.lastOccurredAt).toISOString(),
+  }));
 }
 
 export interface DaemonErrorGroup {

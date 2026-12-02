@@ -4,14 +4,16 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { API_VERSION, MIN_HEROPROTOCOL_VERSION, MIN_PARSER_VERSION } from "../constants";
 import { resolveScope } from "../lib/account-scope";
+import { type ErrorLogContext, setErrorLogContext } from "../lib/error-handler";
 import { authToken } from "../middleware/auth-token";
 import { recordDaemonError } from "../services/daemon-errors.service";
+import { getLatestSeenBaseBuild } from "../services/ingested-builds.service";
 import { lookupMatches } from "../services/match-lookup.service";
 import { listAccounts } from "../services/player-accounts.service";
 import { ingestReplayPayload } from "../services/replay-ingest.service";
 import { getStatsSummary } from "../services/stats.service";
 
-type Env = { Variables: { user: User } };
+type Env = { Variables: { user: User; errorLogContext?: ErrorLogContext } };
 
 /**
  * Largest request body accepted from the daemon. The biggest real payload
@@ -49,7 +51,7 @@ export const ingestRoute = new Hono<Env>()
     const user = c.get("user");
     return c.json(await getStatsSummary(await resolveScope(user.id)));
   })
-  .get("/version", (c) => {
+  .get("/version", async (c) => {
     // Checked by the daemon on every startup (see sync_state.py /
     // app.py's `_sync_api_version`) so *the API* -- not the daemon -- gets
     // to decide when previously-synced replays need reprocessing, and
@@ -60,11 +62,16 @@ export const ingestRoute = new Hono<Env>()
     // Settings (see routes/auth.ts's POST /me/reset-data), after which the
     // daemon drops ALL of its local sync state (not just stale entries) so
     // every replay still on disk gets reparsed and re-uploaded from scratch.
+    //
+    // `latestSeenBaseBuild` is the largest replay build any daemon has uploaded (see
+    // ingested_builds): above the daemon's newest bundled `heroprotocol` decoder, it means
+    // replays of that build are being decoded through the parser's fallback right now.
     const user = c.get("user");
     return c.json({
       apiVersion: API_VERSION,
       minParserVersion: MIN_PARSER_VERSION,
       minHeroprotocolVersion: MIN_HEROPROTOCOL_VERSION,
+      latestSeenBaseBuild: await getLatestSeenBaseBuild(),
       dataResetAt: user.dataResetAt ? user.dataResetAt.toISOString() : null,
     });
   })
@@ -76,6 +83,13 @@ export const ingestRoute = new Hono<Env>()
 
     const record = body as Record<string, unknown>;
     const user = c.get("user");
+    // Logged with the stack if anything below throws (see lib/error-handler.ts): enough to find
+    // the replay and the build again, nothing more of the body.
+    setErrorLogContext(c, {
+      replayHash: typeof record.replayHash === "string" ? record.replayHash.slice(0, 128) : null,
+      baseBuild: typeof record.m_baseBuild === "number" ? record.m_baseBuild : null,
+      parserVersion: typeof record.parserVersion === "string" ? record.parserVersion.slice(0, 32) : null,
+    });
     const result = await ingestReplayPayload(record, user.id);
 
     switch (result.status) {

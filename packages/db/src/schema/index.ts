@@ -21,3 +21,4 @@ export * from "./match-hero-trajectories";
 export * from "./match-structure-events";
 export * from "./match-objective-events";
 export * from "./daemon-authorization-codes";
+export * from "./ingested-builds";

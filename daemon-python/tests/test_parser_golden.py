@@ -119,3 +119,41 @@ def test_coherence_check_flags_garbage_decodes(mutate, issue):
     assert golden.coherence_issues(good) == []
     issues = golden.coherence_issues(mutate(good))
     assert any(i.startswith(issue) for i in issues), issues
+
+
+# -- the same guard, in production -----------------------------------------------------------
+# `parser.parse_replay` runs `coherence_issues` on every fallback decode and refuses to return an
+# incoherent payload (ReplayIncoherentDecodeError), so it is never uploaded as a real game.
+
+
+def _corrupting(real_build_payload, **changes):
+    def _build_payload(**kwargs):
+        return _bad(real_build_payload(**kwargs), **changes)
+
+    return _build_payload
+
+
+def test_incoherent_fallback_decode_is_refused_not_returned(monkeypatch):
+    from src import parser
+
+    snapshot = json.loads(golden.snapshot_path("braxis-holdout").read_text(encoding="utf-8"))
+    monkeypatch.setattr(parser, "build_payload", _corrupting(parser.build_payload, siegeDamage=0))
+    with golden.forced_protocol_fallback(snapshot["m_baseBuild"]) as fallback_build:
+        with pytest.raises(parser.ReplayIncoherentDecodeError) as excinfo:
+            golden.parse("braxis-holdout")
+    err = excinfo.value
+    assert isinstance(err, parser.ReplayParseError)  # handled like any parse error by ingestion
+    assert (err.base_build, err.fallback_build) == (snapshot["m_baseBuild"], fallback_build)
+    assert err.issues == ["siegeDamage=0 for every player"]
+    assert str(snapshot["m_baseBuild"]) in str(err)
+
+
+def test_exact_decoder_payload_is_not_run_through_the_fallback_guard(monkeypatch):
+    """With the exact decoder there is no wire-format doubt: other guards own parser bugs."""
+    from src import parser
+
+    real_resolve = parser._resolve_protocol
+    monkeypatch.setattr(parser, "_resolve_protocol", lambda header: (real_resolve(header)[0], None))
+    monkeypatch.setattr(parser, "build_payload", _corrupting(parser.build_payload, siegeDamage=0))
+    payload = golden.parse("braxis-holdout")
+    assert all(p["siegeDamage"] == 0 for p in payload["players"])

@@ -20,6 +20,13 @@ const adminFeatures: AdminFeature[] = [
     label: "Calibration des cartes",
     tone: "brand",
   },
+  {
+    to: "/admin/errors",
+    icon: "i-heroicons-bug-ant",
+    eyebrow: "Daemon",
+    label: "Erreurs remontées",
+    tone: "danger",
+  },
 ];
 </script>
 

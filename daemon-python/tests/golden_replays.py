@@ -30,6 +30,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
+# The guard itself lives in the daemon (it also runs in production on fallback decodes, see
+# src/coherence.py); re-exported so tests keep calling `golden.coherence_issues`.
+from src.coherence import coherence_issues  # noqa: F401
+
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "replays"
 # Map slug of each fixture, for its fake calibration (a wrong map detection shows up as a
 # snapshot diff on `map` *and* a missing `spatial` block).
@@ -83,39 +87,6 @@ def normalize(payload: dict[str, Any]) -> dict[str, Any]:
     for field in VOLATILE_FIELDS:
         data.pop(field, None)
     return data
-
-
-def coherence_issues(payload: dict[str, Any]) -> list[str]:
-    """Manifestly impossible results for a real, concluded 5v5 game -- what a decoder built for
-    another game build typically produces when the wire format did change under it (fields read
-    at the wrong offset: zeros, missing heroes, a nonsense duration...). Empty when coherent.
-
-    Deliberately coarse: a legitimate replay must never trip it (a mirror QuickMatch has the same
-    hero on both teams, a healer can deal little damage...), so only checks no real game fails."""
-    issues: list[str] = []
-    duration = payload.get("durationSeconds") or 0
-    if duration <= 0:
-        issues.append(f"durationSeconds={duration}")
-    players = payload.get("players") or []
-    if len(players) != 10:
-        issues.append(f"{len(players)} players")
-    missing_hero = [p.get("battletag") for p in players if not p.get("heroId")]
-    if missing_hero:
-        issues.append(f"no hero for {missing_hero}")
-    if not payload.get("map"):
-        issues.append("no map")
-    teams = sorted(p.get("team") for p in players)
-    if teams != [0] * 5 + [1] * 5:
-        issues.append(f"teams={teams}")
-    winning_teams = {p.get("team") for p in players if p.get("winner")}
-    if len(winning_teams) != 1 or sum(1 for p in players if p.get("winner")) != 5:
-        issues.append("not exactly one winning team of 5")
-    for field in ("heroDamage", "siegeDamage", "deaths", "experienceContribution", "level"):
-        if players and all(not p.get(field) for p in players):
-            issues.append(f"{field}=0 for every player")
-    if not any((payload.get("timeline") or {}).values()):
-        issues.append("empty timeline")
-    return issues
 
 
 @contextmanager

@@ -265,15 +265,15 @@ def ingest_file(
             return IngestOutcome("skipped", "already synced")
 
         if replay_hash is not None and sync_state.parse_retry_budget_exhausted(
-            replay_hash, constants.PARSER_VERSION, constants.MAX_PARSE_RETRY_ATTEMPTS
+            replay_hash, constants.parse_attempt_key(), constants.MAX_PARSE_RETRY_ATTEMPTS
         ):
             # Already failed to parse `constants.MAX_PARSE_RETRY_ATTEMPTS`
             # times at this exact PARSER_VERSION -- a parse error is a pure
             # function of the file's bytes and this build's parsing code, so
             # retrying it again would just reproduce the same failure. Skips
             # both the CPU cost of reparsing and another identical
-            # `/ingest/errors` report; a future PARSER_VERSION bump resets
-            # the budget (see `mark_parse_error`).
+            # `/ingest/errors` report; a future PARSER_VERSION or heroprotocol
+            # bump resets the budget (see `constants.parse_attempt_key`).
             logger.debug("Skipping %s: parse retry budget exhausted for this parser version", path)
             return IngestOutcome("skipped", "parse retry budget exhausted")
 
@@ -315,14 +315,16 @@ def ingest_file(
         logger.warning("Skipping %s: %s", path, err)
         if sync_state is not None and replay_hash is not None:
             sync_state.mark_parse_error(
-                replay_hash, str(path), str(err), traceback.format_exc(), constants.PARSER_VERSION
+                replay_hash, str(path), str(err), traceback.format_exc(), constants.parse_attempt_key()
             )
         _report_error(
             client,
             sync_state,
             error_type="parse",
             replay_hash=replay_hash,
-            base_build=None,
+            # Set by `ReplayIncoherentDecodeError`: lets the API's error view group a build the
+            # protocol fallback cannot read. Unknown for other parse failures.
+            base_build=getattr(err, "base_build", None),
             message=str(err),
             reporter=reporter,
         )

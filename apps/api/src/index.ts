@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { startQuarantineVerificationJob } from "./jobs/quarantine-verification.job";
 import { env } from "./lib/env";
+import { handleUnhandledError } from "./lib/error-handler";
+import { adminErrorsRoute } from "./routes/admin-errors";
 import { adminSpatialRoute } from "./routes/admin-spatial";
 import { authRoute } from "./routes/auth";
 import { daemonAuthRoute } from "./routes/daemon-auth";
@@ -63,15 +64,11 @@ app.route("/_internal", internalRoute);
 app.route("/spatial", spatialAggregateRoute);
 app.route("/spatial", spatialRoute);
 app.route("/admin/spatial", adminSpatialRoute);
+app.route("/admin/errors", adminErrorsRoute);
 
-// Uncaught errors become a JSON 500 (the shape every route already uses for
-// its own errors, and what the daemon's `_safe_json` logs) instead of Hono's
-// plain-text default. Details stay in the server log only.
-app.onError((err, c) => {
-  if (err instanceof HTTPException) return err.getResponse();
-  console.error("Unhandled error on %s %s:", c.req.method, c.req.path, err);
-  return c.json({ error: "Internal server error" }, 500);
-});
+// Uncaught errors become a JSON 500 with an opaque errorId; method, path, user,
+// request context and stack go to the server log only (see lib/error-handler.ts).
+app.onError(handleUnhandledError);
 
 startQuarantineVerificationJob();
 

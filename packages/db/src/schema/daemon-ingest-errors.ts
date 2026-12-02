@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
 export const daemonErrorTypeEnum = pgEnum("daemon_error_type", [
@@ -47,7 +47,9 @@ export const daemonIngestErrors = pgTable(
     parserVersion: text("parser_version"),
     daemonVersion: text("daemon_version"),
     heroprotocolVersion: text("heroprotocol_version"),
-    // Only set for reports with no `replayHash` (runtime/dependency): the dedup key for those.
+    // The daemon's `make_fingerprint` (error_reporter.py): sha1 of (errorType, message with
+    // digits normalised, replayHash). The dedup key of every report that carries one -- null only
+    // for reports from a daemon older than the fingerprint (keyed on (user, replayHash) instead).
     fingerprint: text("fingerprint"),
     status: daemonErrorStatusEnum("status").notNull().default("open"),
     // Bumped instead of inserting a new row on every retry -- a failing
@@ -61,13 +63,17 @@ export const daemonIngestErrors = pgTable(
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   },
   (table) => ({
-    // Only dedupes when `replayHash` is known -- Postgres treats each NULL
-    // as distinct, so the rare hash-failure case always inserts a fresh row
-    // instead of colliding with unrelated ones.
-    userReplayUnique: uniqueIndex("daemon_ingest_errors_user_replay_idx").on(table.userId, table.replayHash),
+    // Legacy dedup for reports without a fingerprint (daemons predating `ErrorReporter`). Partial: a replay
+    // can now hold several rows, one per distinct failure (fingerprint) it hit. Postgres treats
+    // each NULL `replayHash` as distinct, so a report with neither key always inserts.
+    userReplayUnique: uniqueIndex("daemon_ingest_errors_user_replay_idx")
+      .on(table.userId, table.replayHash)
+      .where(sql`${table.fingerprint} IS NULL`),
     userFingerprintUnique: uniqueIndex("daemon_ingest_errors_user_fingerprint_idx")
       .on(table.userId, table.fingerprint)
       .where(sql`${table.fingerprint} IS NOT NULL`),
+    // Admin triage view (GET /admin/errors): open rows, newest first.
+    statusLastSeenIdx: index("daemon_ingest_errors_status_last_idx").on(table.status, table.lastOccurredAt),
   }),
 );
 

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from . import accounts_discovery, api_client, constants, draft_capture, draft_layout, hotkey, ocr, single_instance, updater
+from ._protocol_versions import KNOWN_PROTOCOL_BUILDS
 from .config import Config, ConfigError, config_exists, has_access_token, is_auto_update_enabled, load_config
 from .dependency_guard import DependencyGuard
 from .error_reporter import ErrorReporter, ReportingHandler, install_logging_handler, uninstall_logging_handler
@@ -89,8 +90,25 @@ def _is_provably_known(path: Path, sync_state: SyncState | None) -> bool:
     if replay_hash is None:
         return False
     return sync_state.is_up_to_date(replay_hash, constants.PARSER_VERSION) or sync_state.parse_retry_budget_exhausted(
-        replay_hash, constants.PARSER_VERSION, constants.MAX_PARSE_RETRY_ATTEMPTS
+        replay_hash, constants.parse_attempt_key(), constants.MAX_PARSE_RETRY_ATTEMPTS
     )
+
+
+def _log_fallback_build(latest_seen: object) -> None:
+    """`GET /ingest/version`'s `latestSeenBaseBuild` above every bundled decoder means replays of
+    that build (here or on other players' machines) go through the parser's protocol fallback --
+    worth a line in daemon.log, since a fallback decode can now be refused as incoherent
+    (parser.ReplayIncoherentDecodeError). INFO, not WARNING: nothing to report to the API, which
+    is where the number came from."""
+    if isinstance(latest_seen, int) and not isinstance(latest_seen, bool):
+        newest_known = max(KNOWN_PROTOCOL_BUILDS)
+        if latest_seen > newest_known:
+            logger.info(
+                "Replays of build %d have been ingested; newest bundled heroprotocol decoder is %d "
+                "(those replays are decoded through the fallback).",
+                latest_seen,
+                newest_known,
+            )
 
 
 def _run_sync_loop(
@@ -284,6 +302,7 @@ class _DaemonRunner:
         if info is None:
             # Unreachable API is "unknown", not "no requirement": leave the guard as it was.
             return
+        _log_fallback_build(info.get("latestSeenBaseBuild"))
         minimum = info.get("minHeroprotocolVersion")
         sync_state.set_meta("min_heroprotocol_version", minimum or "")
         if not self.dependency_guard.update(minimum):

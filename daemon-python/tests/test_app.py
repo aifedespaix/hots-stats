@@ -156,7 +156,7 @@ def test_run_sync_loop_does_not_enqueue_replays_whose_parse_retry_budget_is_spen
     stat = path.stat()
     sync_state.cache_hash(str(path), stat.st_size, stat.st_mtime, "brokenhash")
     for _ in range(constants.MAX_PARSE_RETRY_ATTEMPTS):
-        sync_state.mark_parse_error("brokenhash", str(path), "boom", None, constants.PARSER_VERSION)
+        sync_state.mark_parse_error("brokenhash", str(path), "boom", None, constants.parse_attempt_key())
     scheduler = _RecordingScheduler()
 
     with patch("src.app.watch_replays"):
@@ -565,3 +565,16 @@ def test_daemon_runner_start_and_stop_never_overlap():
         for t in threads:
             t.join()
     assert overlaps == []
+
+
+def test_log_fallback_build_only_mentions_builds_past_the_bundled_decoders(caplog):
+    from src.app import KNOWN_PROTOCOL_BUILDS, _log_fallback_build
+
+    newest = max(KNOWN_PROTOCOL_BUILDS)
+    with caplog.at_level("INFO", logger="src.app"):
+        _log_fallback_build(newest)
+        _log_fallback_build(None)
+        _log_fallback_build("99999")
+        assert caplog.records == []
+        _log_fallback_build(newest + 1)
+    assert [str(newest + 1) in r.getMessage() for r in caplog.records] == [True]

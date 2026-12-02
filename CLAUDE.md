@@ -99,6 +99,22 @@ overwritten by its original uploader or an account linked to one of its players
 advisory locks inside the upsert transaction; pending quarantine rows are capped per user. Keep these
 when touching ingestion -- `replay-ingest.service.test.ts` covers them against a real DB.
 
+**Feedback loop.** The daemon reports its failures to `POST /ingest/errors`; they are upserted per
+(user, fingerprint) -- occurrences summed, first/last seen, newest daemon/parser versions kept
+(`daemon-errors.service.ts`) -- and triaged at `/admin/errors` (web, admin session). An uncaught
+API exception is a generic 500 with an opaque `errorId`; the server log line under that id has
+user, `replayHash`/`baseBuild` (set via `setErrorLogContext`) and the stack with its `cause`
+chain (`lib/error-handler.ts`). `GET /ingest/version` also reports `latestSeenBaseBuild`
+(`ingested_builds`).
+
+**New HotS builds.** A replay newer than every bundled `heroprotocol` decoder is decoded through
+the parser's fallback (`_resolve_protocol`); `parse_replay` runs `src/coherence.py` on such
+decodes and raises `ReplayIncoherentDecodeError` (a `ReplayParseError`, reported with its
+`baseBuild`) rather than upload garbage. The parse retry budget is keyed on PARSER_VERSION *and*
+the heroprotocol version (`constants.parse_attempt_key`), so a heroprotocol-only release retries
+those replays without a version bump. `.github/workflows/heroprotocol-watch.yml` opens a weekly
+issue with the upgrade procedure when Blizzard tags a newer `heroprotocol`.
+
 **Two independent version gates, both bumped only when actually needed:**
 - `MIN_PARSER_VERSION` (`apps/api/src/constants.ts`) vs. the daemon's `PARSER_VERSION`
   (`daemon-python/src/constants.py`, changelog in comments above it) — `GET /ingest/version`

@@ -1,6 +1,7 @@
 import { DefaultAdapter, ReplayValidationError, resolveAdapter } from "../adapters";
 import type { ParsedReplayData, ReplayAdapter } from "../adapters";
 import { drainQuarantinedBuildInBackground } from "./build-verification.service";
+import { recordIngestedBuild } from "./ingested-builds.service";
 import { countPendingQuarantinedForUser, markBuildVerified, quarantineRawReplay } from "./quarantine.service";
 import type { ProcessParsedReplayResult } from "./replay-process.service";
 import { processParsedReplay } from "./replay-process.service";
@@ -24,8 +25,12 @@ export type IngestReplayResult =
 /** `m_baseBuild` is Blizzard's own replay header field name -- kept as-is at the top level of the payload rather than camelCased, so adapters can read it the same way regardless of what else changed in a given build's structure. */
 function extractBaseBuild(body: Record<string, unknown>): number | null {
   const value = body.m_baseBuild;
-  return typeof value === "number" && Number.isInteger(value) ? value : null;
+  // Bounded to a positive int4: it is written to integer columns (quarantine, known/ingested
+  // builds), where an out-of-range value would be a 500 instead of a 400.
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= MAX_BASE_BUILD ? value : null;
 }
+
+const MAX_BASE_BUILD = 2_147_483_647;
 
 /**
  * Resolves the right adapter for a parsed-replay JSON payload (whichever
@@ -44,9 +49,22 @@ export async function ingestReplayPayload(
   const hasBaseBuild = "m_baseBuild" in record;
   const baseBuild = extractBaseBuild(record);
   if (hasBaseBuild && baseBuild === null) {
-    return { status: "invalid", detail: "m_baseBuild must be an integer" };
+    return { status: "invalid", detail: "m_baseBuild must be a positive integer" };
   }
+  const result = await ingestByBuild(record, userId, baseBuild);
+  // Only builds of payloads that were accepted (stored or quarantined): `GET /ingest/version`'s
+  // `latestSeenBaseBuild` must not move on a body the schema rejected.
+  if (baseBuild !== null && result.status !== "invalid") {
+    await recordIngestedBuild(baseBuild);
+  }
+  return result;
+}
 
+async function ingestByBuild(
+  record: Record<string, unknown>,
+  userId: string,
+  baseBuild: number | null,
+): Promise<IngestReplayResult> {
   // No `m_baseBuild` at all: a daemon version predating this feature --
   // always the default (and, until now, only) structure.
   if (baseBuild === null) {
