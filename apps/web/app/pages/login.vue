@@ -8,15 +8,14 @@ if (data.value?.user) {
 
 const { data: providers } = await useAuthProviders();
 
-useSeoMeta({
+// Reachable and followed, but not indexed: the landing page (/) is the one
+// that should rank for the site's name and "stats HotS".
+useSiteSeo({
   title: "Connexion",
   description: "Connecte-toi pour accéder à tes statistiques Heroes of the Storm sur HotS Analytics.",
-  ogTitle: "Connexion - HotS Analytics",
-  ogDescription: "Connecte-toi pour accéder à tes statistiques Heroes of the Storm sur HotS Analytics.",
-  ogImage: "/og/login.png",
-  twitterCard: "summary_large_image",
-  twitterImage: "/og/login.png",
-  robots: "index, follow",
+  path: "/login",
+  image: "/og/login.png",
+  index: false,
 });
 </script>
 
@@ -51,6 +50,10 @@ useSeoMeta({
           Se connecter avec Battle.net
         </UButton>
       </div>
+      <p class="mt-6 text-center text-xs text-muted">
+        Pas encore prêt ?
+        <NuxtLink to="/meta" class="text-brand hover:underline">Découvre les stats de la communauté</NuxtLink>
+      </p>
     </UCard>
   </main>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PublicProfileResponse } from "~/types/analytics";
 
-definePageMeta({ layout: "public-profile" });
+definePageMeta({ layout: "public" });
 
 const route = useRoute();
 const handle = route.params.handle as string;
@@ -20,21 +20,17 @@ const summary = data.value!.summary;
 
 const description = `${profile.displayName} a joué ${summary.gamesPlayed} parties (${formatPercent(summary.winrate)} de victoires) sur Heroes of the Storm.`;
 
-useSeoMeta({
+useSiteSeo({
   title: profile.displayName,
   description,
-  ogTitle: `${profile.displayName} - HotS Analytics`,
-  ogDescription: description,
-  ogType: "profile",
-  twitterCard: "summary",
-  ogImage: profile.avatarUrl ?? "/og/u-[handle].png",
-  twitterImage: profile.avatarUrl ?? "/og/u-[handle].png",
-  robots: "index, follow",
+  path: `/u/${handle}`,
+  type: "profile",
+  image: profile.avatarUrl ?? "/og/u-[handle].png",
 });
 </script>
 
 <template>
-  <div v-if="data" class="space-y-8">
+  <div v-if="data" class="mx-auto max-w-3xl space-y-8">
     <div class="flex items-center gap-4">
       <PlayersPlayerAvatar :avatar-url="profile.avatarUrl" :display-name="profile.displayName" />
       <div class="min-w-0">

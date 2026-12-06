@@ -26,6 +26,8 @@ COPY packages/shared-types packages/shared-types
 WORKDIR /app/apps/web
 ARG NUXT_PUBLIC_API_BASE
 ENV NUXT_PUBLIC_API_BASE=${NUXT_PUBLIC_API_BASE}
+ARG NUXT_PUBLIC_SITE_URL
+ENV NUXT_PUBLIC_SITE_URL=${NUXT_PUBLIC_SITE_URL}
 RUN bun run build
 
 FROM base AS runtime

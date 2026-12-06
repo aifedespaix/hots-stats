@@ -12,3 +12,4 @@ export * from "./spatial-grid";
 export * from "./goals";
 export * from "./match-lookup";
 export * from "./game-flow";
+export * from "./public-meta";

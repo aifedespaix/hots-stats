@@ -46,6 +46,13 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || "http://localhost:3001",
+      // Absolute origin of the web app, without trailing slash: canonical
+      // URLs, og:url/og:image (crawlers ignore relative ones), sitemap.xml
+      // and robots.txt are built from it. Set NUXT_PUBLIC_SITE_URL in prod.
+      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || "http://localhost:3000",
+      // "false" on a staging/preview deployment: robots.txt then disallows
+      // everything and every page is noindex, so only production is indexed.
+      siteIndexable: process.env.NUXT_PUBLIC_SITE_INDEXABLE !== "false",
     },
   },
 });

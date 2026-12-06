@@ -122,6 +122,8 @@ multi-arch et tournent nativement en arm64, sans émulation.
    | Variable | Exemple |
    |---|---|
    | `NUXT_PUBLIC_API_BASE` | `https://api.mondomaine.fr` |
+   | `NUXT_PUBLIC_SITE_URL` | `https://mondomaine.fr` (URL publique du site : canonical, og:image, `sitemap.xml`, `robots.txt`) |
+   | `NUXT_PUBLIC_SITE_INDEXABLE` | `true` (`false` sur un environnement de préproduction : tout est `noindex`) |
 
    Cette variable est injectée **au build** (elle est publique et embarquée
    dans le bundle client) : tout changement nécessite un redeploy, pas juste

@@ -256,6 +256,21 @@ talent's 1-based `sort`, 0 = none) + `,` + the hero's `hyperlinkId` + `]` (`enco
 `talent-lang` cookie, `useTalentLanguage`); used in the match recap, the talent analyzer (copy and
 paste build codes), the hero page's full talent tree and `/analysis`.
 
+## Public pages & SEO
+
+Anonymous visitors get a public, indexable site (`docs/seo.md` has the audit and the rationale):
+`/` renders `HomeLanding` (public layout) when signed out and `HomeDashboard` when signed in
+(`pages/index.vue`, `layout: false`); the `/meta` section (`/meta`, `/meta/heros[/:slug]`,
+`/meta/cartes[/:mapId]`, layout `public`) reads `GET /public/meta/*` (`routes/public.ts`,
+`services/public-meta.service.ts`) through `usePublicApi` (no cookie, no header mode/account filter).
+Those endpoints return **aggregates only** -- never a BattleTag, user or match id (`routes/public.test.ts`
+checks it); keep it that way, and never make per-match or per-player pages public. Every public page
+calls `useSiteSeo` (canonical, absolute og:url/og:image, robots) and `useJsonLd`; `?mode=` variants
+canonicalise to the unfiltered page. `/sitemap.xml` and `/robots.txt` are Nitro routes
+(`apps/web/server/routes/`) built from `app/utils/seo.ts` (add a new private section to
+`PRIVATE_PATH_PREFIXES`). Needs `NUXT_PUBLIC_SITE_URL` in production; `NUXT_PUBLIC_SITE_INDEXABLE=false`
+noindexes a staging deployment.
+
 ## Auth
 
 Two separate schemes on the same API: session cookie (`middleware/auth-session.ts`) for the web

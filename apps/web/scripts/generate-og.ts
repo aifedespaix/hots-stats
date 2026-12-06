@@ -16,7 +16,10 @@ const routesMap: Record<string, string> = {
   "players/[battletag].vue": "Profil Joueur",
   "settings/index.vue": "Paramètres du compte",
   "upload.vue": "Upload & Synchronisation",
-  "u/[handle].vue": "Profil Utilisateur"
+  "u/[handle].vue": "Profil Utilisateur",
+  "meta/index.vue": "Méta de la communauté",
+  "meta/heros/index.vue": "Tier list des héros",
+  "meta/cartes/index.vue": "Meilleurs héros par carte",
 };
 
 async function generateOgImages() {

@@ -7,9 +7,14 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE}
+        NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL}
     restart: unless-stopped
     environment:
       NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE}
+      # Canonical URLs, og:image, sitemap.xml, robots.txt (SEO). "false" below on a
+      # staging deployment keeps it out of search engines.
+      NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL}
+      NUXT_PUBLIC_SITE_INDEXABLE: ${NUXT_PUBLIC_SITE_INDEXABLE:-true}
     # Dokploy maps its assigned domain to this container port — configure it
     # in the app's "Domains" tab rather than publishing a host port here.
     expose:

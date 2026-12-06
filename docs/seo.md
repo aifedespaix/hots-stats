@@ -1,0 +1,60 @@
+# Pages publiques & SEO
+
+## Audit (avant ce chantier)
+
+| # | Constat | Gravité |
+|---|---|---|
+| 1 | `/` redirigeait tout visiteur anonyme vers `/login` : **la page d'accueil n'était pas indexable** et le site n'avait aucun contenu visible sans compte. | Bloquant |
+| 2 | Toutes les pages de stats étaient derrière `middleware: "auth"` (`robots: noindex`). Seul `/u/:handle` était public. | Bloquant |
+| 3 | Pas de `sitemap.xml`, pas de `robots.txt`. | Élevée |
+| 4 | `og:image` / `twitter:image` en chemins **relatifs** (`/og/index.png`) : ignorés par Google, Discord, X, Facebook... Pas de `og:url`. | Élevée |
+| 5 | Aucune balise `<link rel="canonical">`. | Moyenne |
+| 6 | Aucune donnée structurée (JSON-LD). | Moyenne |
+| 7 | `/login` en `index, follow` : page sans contenu en concurrence avec l'accueil sur le nom du site. | Faible |
+| 8 | Descriptions des talents chargées uniquement côté client (au survol) : invisibles pour les moteurs. | Moyenne (pour les pages héros) |
+| 9 | Points déjà bons : SSR Nuxt, `<html lang="fr">`, `titleTemplate`, un `<h1>` par page, images avec `alt`, polices auto-hébergées. | - |
+
+## Ce qui a été fait
+
+**Pages publiques (layout `public`, aucune donnée personnelle, agrégats uniquement)**
+
+| URL | Contenu | Indexée |
+|---|---|---|
+| `/` (anonyme) | Landing : proposition de valeur, chiffres de la communauté en direct, héros du moment, liens vers toutes les cartes, FAQ, CTA inscription. Connecté : le dashboard, comme avant. | oui |
+| `/meta` | Vue d'ensemble : parties, joueurs, héros joués, durée moyenne, héros les plus joués, meilleurs winrates (Wilson, min. 20 parties), répartition par mode. | oui |
+| `/meta/heros` | Tier list : winrate, popularité (% des parties), KDA, participation aux kills, tri/recherche/filtre rôle. | oui |
+| `/meta/heros/:slug` | Fiche héros : stats, build le plus joué (+ code de build), **arbre de talents avec descriptions FR rendues côté serveur**, matchups, winrate par carte, héros du même rôle (maillage interne). | oui (même à 0 partie : les talents suffisent) |
+| `/meta/cartes` | Toutes les cartes : parties, durée moyenne. | oui |
+| `/meta/cartes/:mapId` | Meilleurs héros en classé sur la carte (borne de Wilson, min. 10 parties). | oui si au moins une partie, sinon `noindex` |
+| `/u/:handle` | Profil partagé (inchangé, passé sur le layout public). | oui, mais pas dans le sitemap |
+| `/login` | Ajout d'un lien vers `/meta`. | `noindex, follow` |
+
+Filtre de mode (`?mode=ranked|quickmatch|aram`) en liens `rel="nofollow"` ; chaque variante filtrée déclare la page non filtrée en canonical (pas de contenu dupliqué).
+
+Pages volontairement **non** publiées : historique et détail des parties (`/matches/:id` contient les BattleTags des 10 joueurs, qui n'ont pas consenti), joueurs, amis, face-à-face, progression, diagnostic, draft.
+
+**API** : `GET /public/meta/{overview,heroes,heroes/:id,maps,maps/:id,sitemap}` (`apps/api/src/routes/public.ts`, `services/public-meta.service.ts`), non authentifiées, sans BattleTag ni id de partie (vérifié par `routes/public.test.ts`), cache mémoire 5 min + `Cache-Control: public`, ids validés (slug) avant toute requête.
+
+**Technique SEO**
+- `useSiteSeo()` (`app/composables/useSiteSeo.ts`) : title, description (tronquée à ~158 car.), canonical absolu, `og:url`, `og:image` absolu (+ dimensions pour les cartes `/og/*`), Twitter card, `robots` (`max-image-preview:large`).
+- `useJsonLd()` : `WebSite` + `Organization` sur l'accueil, `BreadcrumbList` sur toutes les pages méta (+ fil d'Ariane visible).
+- `/sitemap.xml` dynamique (`apps/web/server/routes/sitemap.xml.ts`) : accueil, sections méta, chaque héros et chaque carte jouée, avec `lastmod` = dernière partie.
+- `/robots.txt` dynamique : `Disallow` sur toutes les sections privées, lien vers le sitemap ; `NUXT_PUBLIC_SITE_INDEXABLE=false` => `Disallow: /` et tout en `noindex` (préprod).
+- Images OG générées pour `/meta`, `/meta/heros`, `/meta/cartes` (`bun run generate:og`).
+- Footer avec liens internes et mention « non affilié à Blizzard ».
+
+## À faire en production (hors code)
+
+1. **Définir `NUXT_PUBLIC_SITE_URL`** (ex. `https://mondomaine.fr`) sur le frontend, sinon canonical/sitemap pointent vers `http://localhost:3000`.
+2. **Google Search Console** (et Bing Webmaster Tools) : vérifier le domaine, soumettre `https://<domaine>/sitemap.xml`, puis suivre « Pages » et « Améliorations > Fils d'Ariane ».
+3. Tester une fiche héros dans le [test des résultats enrichis](https://search.google.com/test/rich-results) et un partage dans Discord pour valider l'aperçu.
+4. Rediriger en 301 les variantes de domaine (`www` <-> nu, `http` -> `https`) vers une seule origine.
+
+## Pistes suivantes
+
+- **Volume de données** : avec peu de parties, winrates et matchups sont bruités (les seuils minimums et la mention « échantillon faible » limitent la casse). Le SEO des fiches héros repose d'abord sur les talents en français ; plus il y aura de parties, plus les pages auront de valeur.
+- Image OG dynamique par héros (1200x630 avec portrait + winrate) au lieu du portrait carré.
+- Page « Patch notes / changements de talents » à partir de `changedIn` (contenu frais, requêtes « patch HotS »).
+- Pages « Héros X contre héros Y » ou « meilleurs héros [rôle] » une fois l'échantillon suffisant.
+- Version anglaise (`/en/...` + `hreflang`) : les noms/descriptions EN des talents sont déjà disponibles.
+- Mesurer les Core Web Vitals (Lighthouse / PageSpeed) sur la landing et une fiche héros.
