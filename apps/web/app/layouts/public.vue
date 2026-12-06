@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PUBLIC_ROLE_PAGES } from "~/utils/publicRoles";
 import { publicPaths } from "~/utils/seo";
 
 // Shared by every public (indexable) page: the landing, the /meta section and
@@ -71,6 +72,9 @@ function isActive(to: string) {
             <li><NuxtLink :to="publicPaths.meta" class="hover:text-foreground">Méta de la communauté</NuxtLink></li>
             <li><NuxtLink :to="publicPaths.heroes" class="hover:text-foreground">Tier list et stats des héros</NuxtLink></li>
             <li><NuxtLink :to="publicPaths.maps" class="hover:text-foreground">Meilleurs héros par carte</NuxtLink></li>
+            <li v-for="rolePage in PUBLIC_ROLE_PAGES" :key="rolePage.slug">
+              <NuxtLink :to="publicPaths.role(rolePage.slug)" class="hover:text-foreground">Meilleurs {{ rolePage.plural }}</NuxtLink>
+            </li>
           </ul>
         </nav>
         <div>

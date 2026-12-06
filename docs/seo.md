@@ -24,6 +24,7 @@
 | `/meta` | Vue d'ensemble : parties, joueurs, héros joués, durée moyenne, héros les plus joués, meilleurs winrates (Wilson, min. 20 parties), répartition par mode. | oui |
 | `/meta/heros` | Tier list : winrate, popularité (% des parties), KDA, participation aux kills, tri/recherche/filtre rôle. | oui |
 | `/meta/heros/:slug` | Fiche héros : stats, build le plus joué (+ code de build), **arbre de talents avec descriptions FR rendues côté serveur**, matchups, winrate par carte, héros du même rôle (maillage interne). | oui (même à 0 partie : les talents suffisent) |
+| `/meta/roles/:role` | « Meilleurs tanks / soigneurs / ... » : intro rédigée, podium (Wilson, min. 20 parties), tableau des héros du rôle. Slugs FR : `tank`, `bagarreur`, `assassin-distance`, `assassin-melee`, `soigneur`, `soutien`. | oui |
 | `/meta/cartes` | Toutes les cartes : parties, durée moyenne. | oui |
 | `/meta/cartes/:mapId` | Meilleurs héros en classé sur la carte (borne de Wilson, min. 10 parties). | oui si au moins une partie, sinon `noindex` |
 | `/u/:handle` | Profil partagé (inchangé, passé sur le layout public). | oui, mais pas dans le sitemap |

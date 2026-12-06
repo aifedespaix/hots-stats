@@ -5,6 +5,7 @@ import {
   type PublicHeroListResponse,
 } from "@hots-stats/shared-types";
 import type { HeroTalentFile } from "~/types/talents";
+import { rolePageByRole } from "~/utils/publicRoles";
 import { breadcrumbJsonLd, heroOgImage, publicPaths } from "~/utils/seo";
 
 definePageMeta({ layout: "public" });
@@ -68,6 +69,7 @@ const sameRole = computed(() =>
     .slice(0, 8),
 );
 
+const rolePage = computed(() => rolePageByRole(hero.value.heroRole));
 const patch = patchLabel(TALENT_INDEX.version);
 const roleLabel = computed(() => formatHeroRole(hero.value.heroRole).toLowerCase());
 const summary = computed(() =>
@@ -208,7 +210,10 @@ useJsonLd(() =>
     </section>
 
     <section v-if="sameRole.length > 0" aria-labelledby="related-title">
-      <h2 id="related-title" class="mb-3 font-heading text-xl font-medium">Autres héros : {{ roleLabel }}</h2>
+      <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="related-title" class="font-heading text-xl font-medium">Autres héros : {{ roleLabel }}</h2>
+        <UiArrowLink v-if="rolePage" :to="publicPaths.role(rolePage.slug)">Meilleurs {{ rolePage.plural }}</UiArrowLink>
+      </div>
       <ul class="flex flex-wrap gap-2">
         <li v-for="other in sameRole" :key="other.heroId">
           <NuxtLink :to="publicPaths.hero(other.heroId)" class="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3 text-sm hover:border-brand">

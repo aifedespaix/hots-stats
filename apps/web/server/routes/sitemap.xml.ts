@@ -1,4 +1,5 @@
 import type { PublicSitemapResponse } from "@hots-stats/shared-types";
+import { PUBLIC_ROLE_PAGES } from "~/utils/publicRoles";
 import { type SitemapEntry, publicPaths, sitemapXml } from "~/utils/seo";
 
 /**
@@ -24,6 +25,12 @@ export default defineEventHandler(async (event) => {
     { path: publicPaths.meta, lastmod: last, changefreq: "daily", priority: 0.9 },
     { path: publicPaths.heroes, lastmod: last, changefreq: "daily", priority: 0.9 },
     { path: publicPaths.maps, lastmod: last, changefreq: "weekly", priority: 0.7 },
+    ...PUBLIC_ROLE_PAGES.map((page) => ({
+      path: publicPaths.role(page.slug),
+      lastmod: last,
+      changefreq: "daily" as const,
+      priority: 0.8,
+    })),
     ...(data?.heroes ?? []).map((hero) => ({
       path: publicPaths.hero(hero.heroId),
       lastmod: hero.lastPlayedAt,

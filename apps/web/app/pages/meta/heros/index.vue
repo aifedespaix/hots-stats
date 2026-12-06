@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PUBLIC_META_MIN_GAMES, type PublicHeroListResponse } from "@hots-stats/shared-types";
+import { PUBLIC_ROLE_PAGES } from "~/utils/publicRoles";
 import { breadcrumbJsonLd, publicPaths } from "~/utils/seo";
 
 definePageMeta({ layout: "public" });
@@ -56,6 +57,16 @@ useJsonLd(
         <strong class="text-foreground">{{ data.totalMatches.toLocaleString("fr-FR") }} parties</strong>
         de la communauté. Un astérisque signale un échantillon de moins de {{ PUBLIC_META_MIN_GAMES }} parties.
       </p>
+      <nav aria-label="Meilleurs héros par rôle" class="flex flex-wrap gap-2 text-sm">
+        <NuxtLink
+          v-for="rolePage in PUBLIC_ROLE_PAGES"
+          :key="rolePage.slug"
+          :to="publicPaths.role(rolePage.slug)"
+          class="rounded-full border border-border px-3 py-1 text-muted transition-colors hover:border-brand hover:text-foreground"
+        >
+          Meilleurs {{ rolePage.plural }}
+        </NuxtLink>
+      </nav>
       <MetaModeTabs />
     </header>
 

@@ -84,3 +84,11 @@ describe("entity share cards", () => {
     expect(mapOgImage("sky-temple")).toBe("/og/cartes/sky-temple.jpg");
   });
 });
+
+describe("role pages", () => {
+  test("one page per hero role, unique slugs", async () => {
+    const { PUBLIC_ROLE_PAGES } = await import("./publicRoles");
+    expect(new Set(PUBLIC_ROLE_PAGES.map((p) => p.role)).size).toBe(6);
+    expect(new Set(PUBLIC_ROLE_PAGES.map((p) => p.slug)).size).toBe(6);
+  });
+});
