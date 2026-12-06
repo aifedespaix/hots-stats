@@ -108,6 +108,11 @@ const mapOptions = computed<MapSelectItem[]>(() =>
   ),
 );
 
+const selectedHero = computed(() => heroesData.value?.heroes.find((h) => h.heroId === heroId.value) ?? null);
+const selectedMapName = computed(() => mapsData.value?.maps.find((m) => m.mapId === mapId.value)?.mapName ?? null);
+/** Below this many games for the hero (with the current filters), every recommendation is fragile. */
+const LOW_SAMPLE_GAMES = 50;
+const lowSample = computed(() => (selectedHero.value?.gamesPlayed ?? 0) < LOW_SAMPLE_GAMES);
 const selectedHeroName = computed(() => heroesData.value?.heroes.find((h) => h.heroId === heroId.value)?.heroName ?? "");
 
 const { primary: talentLang } = useTalentLanguage();
@@ -118,11 +123,6 @@ const mode = computed<Mode>(() => {
   if (heroId.value) return "hero";
   return "map";
 });
-const modeLabel: Record<Mode, string> = {
-  hero: "Héros seul -- build général, toutes cartes",
-  map: "Carte seule -- héros les plus forts sur cette carte",
-  both: "Héros + Carte -- build optimal sur cette carte précise",
-};
 
 // --- Pins: which talent is locked at which tier, narrowing the population every later tier is computed against ---
 const pins = ref<TalentPins>(parseTalentPins(route.query.pins));
@@ -260,26 +260,6 @@ const orderedPins = computed(() =>
   TALENT_TIERS.filter((tier) => pins.value[tier]).map((tier) => ({ tier, ...pins.value[tier]! })),
 );
 
-const buildColumns = [
-  { key: "rank", label: "#" },
-  { key: "build", label: "Build" },
-  { key: "winrate", label: "Winrate", numeric: true, sortable: false },
-  { key: "gamesPlayed", label: "Parties", numeric: true, sortable: false },
-  { key: "code", label: "Code", sortable: false },
-];
-
-const buildRows = computed(() =>
-  (analyzerData.value?.topBuilds ?? []).map((build, index) => ({
-    id: `${index}`,
-    rank: index + 1,
-    build: build.picks.map((p) => formatTalentName(p.talentName, selectedHeroName.value, talentLang.value)).join(" -> "),
-    winrate: build.winrate,
-    gamesPlayed: build.gamesPlayed,
-    wilsonLowerBound: build.wilsonLowerBound,
-    picks: build.picks,
-  })),
-);
-
 // --- In-game build codes ([T1321231,Stitches]) ---
 const pinnedPicks = computed(() => orderedPins.value.map((pin) => ({ tier: pin.tier, talentId: pin.talentId })));
 
@@ -334,7 +314,8 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
     <div>
       <h1 class="font-heading text-2xl font-semibold">Analyseur de talents</h1>
       <p class="mt-1 text-sm text-muted">
-        Choisis un héros, une carte, ou les deux -- épingle un talent à un palier pour recalculer la suite du build.
+        Choisis un héros (et une carte si tu veux) : tu obtiens le build qui gagne le plus, puis tu peux explorer
+        palier par palier.
       </p>
     </div>
 
@@ -345,7 +326,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
       @update:model-value="setScope"
     />
 
-    <div class="space-y-3">
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
       <div>
         <label class="mb-1.5 block text-xs uppercase tracking-wide text-muted">Héros</label>
         <USelectMenu
@@ -357,7 +338,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           clear
           size="xl"
           class="w-full"
-          :ui="{ base: 'h-14 w-full rounded-full px-5 text-base', leadingIcon: 'size-5', trailingIcon: 'size-5', itemLabel: 'w-full', item: 'py-2.5' }"
+          :ui="{ base: 'h-12 w-full rounded-full px-5 text-base', leadingIcon: 'size-5', trailingIcon: 'size-5', itemLabel: 'w-full', item: 'py-2.5' }"
         >
           <template #item-label="{ item }">
             <div
@@ -395,7 +376,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           clear
           size="xl"
           class="w-full"
-          :ui="{ base: 'h-14 w-full rounded-full px-5 text-base', leadingIcon: 'size-5', trailingIcon: 'size-5', itemLabel: 'w-full', item: 'py-2.5' }"
+          :ui="{ base: 'h-12 w-full rounded-full px-5 text-base', leadingIcon: 'size-5', trailingIcon: 'size-5', itemLabel: 'w-full', item: 'py-2.5' }"
         >
           <template #item-label="{ item }">
             <div
@@ -432,24 +413,38 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
         </USelectMenu>
       </div>
     </div>
-    <p class="text-xs text-muted">
-      <UIcon name="i-heroicons-adjustments-horizontal" class="mr-1 inline h-3.5 w-3.5" />{{ modeLabel[mode] }}
-      <span v-if="analyzerData && heroId"> -- {{ analyzerData.gamesPlayed }} parties correspondantes</span>
-    </p>
 
-    <div class="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center">
+    <!-- Outils secondaires: code de build, langue, options -->
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
       <form class="flex min-w-0 flex-1 items-center gap-2" @submit.prevent="loadBuildCode">
-        <UIcon name="i-heroicons-clipboard-document-list" class="h-4 w-4 shrink-0 text-muted" />
         <UInput
           v-model="buildCodeInput"
           size="sm"
+          icon="i-heroicons-clipboard-document-list"
           class="min-w-0 flex-1"
-          placeholder="Coller un code de build : [T1321231,Stitches]"
+          placeholder="Coller un code de build du jeu : [T1321231,Stitches]"
           aria-label="Code de build à charger"
         />
         <UButton type="submit" size="sm" color="neutral" variant="soft" :disabled="!buildCodeInput.trim()">Charger</UButton>
       </form>
-      <TalentLanguageToggle class="self-end sm:self-auto" />
+      <div class="flex items-center gap-2 self-end sm:self-auto">
+        <TalentLanguageToggle />
+        <UPopover :content="{ align: 'end', sideOffset: 6 }">
+          <UButton size="sm" color="neutral" variant="ghost" icon="i-heroicons-adjustments-horizontal">Options</UButton>
+          <template #content>
+            <div class="w-72 space-y-2 p-3">
+              <label for="talent-min-games" class="block text-xs font-medium">
+                Griser les talents joués moins de {{ minGames }} fois
+              </label>
+              <input id="talent-min-games" v-model.number="minGames" type="range" min="5" max="50" step="5" class="w-full accent-brand">
+              <p class="text-[11px] text-muted">
+                Les talents et builds sont classés par winrate « prudent » : à winrate égal, celui joué le plus souvent
+                passe devant. Un talent gagné une seule fois ne peut donc pas arriver premier.
+              </p>
+            </div>
+          </template>
+        </UPopover>
+      </div>
     </div>
     <p v-if="buildCodeError" class="-mt-3 text-xs text-accent">{{ buildCodeError }}</p>
 
@@ -483,54 +478,65 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           <template #cell-pickRate="{ row }">{{ formatPercent(row.pickRate as number) }}</template>
         </UiDataTable>
         </UiTableScrollPanel>
-        <p class="mt-3 text-xs text-muted">Clique un héros pour voir son board de talents sur cette carte.</p>
+        <p class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span>Clique un héros pour voir ses talents sur cette carte.</span>
+          <NuxtLink :to="`/maps/${mapId}`" class="text-brand hover:underline">Tout sur cette carte</NuxtLink>
+        </p>
       </UiPanel>
     </div>
 
-    <!-- Héros seul / Héros + carte: board de talents -->
+    <!-- Héros seul / Héros + carte -->
     <template v-else>
-      <!-- Fil du build -->
-      <div v-if="orderedPins.length > 0" class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3">
-        <span class="text-xs uppercase tracking-wide text-muted">Build en cours</span>
-        <template v-for="(pin, index) in orderedPins" :key="pin.tier">
-          <UIcon v-if="index > 0" name="i-heroicons-arrow-right" class="h-3.5 w-3.5 text-muted" />
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 text-xs font-medium text-brand"
-            @click="unpinTier(pin.tier)"
-          >
-            <span>P{{ pin.tier }} -- {{ formatTalentName(pin.talentName, selectedHeroName, talentLang) }}</span>
-            <UIcon name="i-heroicons-x-mark" class="h-3 w-3" />
-          </button>
-        </template>
-        <TalentBuildCodeButton class="ml-auto" :hero-name="selectedHeroName" :picks="pinnedPicks" label="Copier le code" />
-        <UButton
-          size="xs"
-          color="neutral"
-          variant="soft"
-          icon="i-heroicons-arrow-path"
-          @click="resetPins"
-        >
-          Réinitialiser
-        </UButton>
-      </div>
-
       <UiStateCard v-if="!heroId" state="empty" message="Choisis un héros pour démarrer une analyse." />
 
       <template v-else>
-        <!-- Fiabilité -->
-        <div class="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-center gap-2 text-xs text-muted">
-            <UIcon name="i-heroicons-shield-check" class="h-4 w-4" />
-            Fiabilité stricte -- masque visuellement les talents joués moins de {{ minGames }} fois
+        <!-- Résumé de ce qui est analysé -->
+        <div class="rounded-lg border border-border bg-surface p-3">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span class="font-medium">{{ selectedHeroName }}</span>
+            <span class="text-muted">·</span>
+            <span class="text-muted">{{ selectedMapName ?? "Toutes les cartes" }}</span>
+            <span class="text-muted">·</span>
+            <span class="text-muted">{{ scope === "personal" ? "Tes parties" : "Toute l'app" }}</span>
+            <template v-if="selectedHero">
+              <span class="text-muted">·</span>
+              <span class="font-mono">{{ selectedHero.gamesPlayed }} partie{{ selectedHero.gamesPlayed > 1 ? "s" : "" }}</span>
+              <span class="text-muted">·</span>
+              <span class="font-mono" :class="TONE_TEXT_CLASS[sampledWinrateTone(selectedHero.winrate, selectedHero.gamesPlayed)]">
+                {{ formatPercent(selectedHero.winrate) }} de victoires
+              </span>
+            </template>
           </div>
-          <input v-model.number="minGames" type="range" min="5" max="50" step="5" class="w-full accent-brand sm:w-48" />
+          <p v-if="orderedPins.length > 0 && analyzerData" class="mt-1 text-xs text-muted">
+            Dont <span class="font-mono text-foreground">{{ analyzerData.gamesPlayed }}</span> avec les talents épinglés.
+          </p>
+          <div v-if="lowSample" class="mt-2 flex flex-wrap items-center gap-2 text-xs text-accent">
+            <UIcon name="i-heroicons-exclamation-triangle" class="h-4 w-4" />
+            <span>Peu de parties : les recommandations ci-dessous sont fragiles.</span>
+            <UButton v-if="scope === 'personal'" size="xs" color="neutral" variant="soft" @click="setScope('global')">
+              Voir les parties de toute l'app
+            </UButton>
+          </div>
         </div>
-        <p class="flex items-center gap-1.5 text-[11px] text-muted">
-          <span class="inline-block h-2 w-px shrink-0 bg-foreground/70" />
-          le trait vertical sur chaque barre marque la borne basse de Wilson (95%) -- le classement se fie à ce
-          trait, pas au winrate affiché, pour ne jamais laisser un talent joué une fois passer devant un build éprouvé.
-        </p>
+
+        <!-- Build en cours (talents épinglés) -->
+        <div v-if="orderedPins.length > 0" class="flex flex-wrap items-center gap-2 rounded-lg border border-brand/40 bg-brand/5 p-3">
+          <span class="text-xs uppercase tracking-wide text-muted">Talents épinglés</span>
+          <template v-for="(pin, index) in orderedPins" :key="pin.tier">
+            <UIcon v-if="index > 0" name="i-heroicons-arrow-right" class="h-3.5 w-3.5 text-muted" />
+            <button
+              type="button"
+              class="flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 text-xs font-medium text-brand"
+              :aria-label="`Désépingler le palier ${pin.tier}`"
+              @click="unpinTier(pin.tier)"
+            >
+              <span>P{{ pin.tier }} -- {{ formatTalentName(pin.talentName, selectedHeroName, talentLang) }}</span>
+              <UIcon name="i-heroicons-x-mark" class="h-3 w-3" />
+            </button>
+          </template>
+          <TalentBuildCodeButton class="ml-auto" :hero-name="selectedHeroName" :picks="pinnedPicks" label="Copier le code" />
+          <UButton size="xs" color="neutral" variant="soft" icon="i-heroicons-arrow-path" @click="resetPins">Tout désépingler</UButton>
+        </div>
 
         <div v-if="analyzerError" class="space-y-2">
           <UiStateCard state="error" message="L'analyse n'a pas pu être chargée." />
@@ -539,96 +545,82 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
 
         <UiStateCard v-else-if="analyzerPending && !analyzerData" state="loading" />
 
-        <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <div v-for="tier in TALENT_TIERS" :key="tier" class="rounded-lg border border-border bg-surface p-3">
-            <h3 class="mb-2 font-heading text-sm font-medium text-muted">Palier {{ tier }}</h3>
+        <template v-else-if="analyzerData">
+          <!-- 1. La réponse: le build recommandé et ses variantes -->
+          <section class="rounded-lg border border-border bg-surface p-4" aria-labelledby="talents-build-map">
+            <h2 id="talents-build-map" class="mb-1 font-heading text-base font-medium">Carte des builds</h2>
+            <p class="mb-3 text-xs text-muted">
+              Le build qui gagne le plus, puis ce que chaque variante change par rapport à lui. « Appliquer » épingle
+              tout le build dans les paliers ci-dessous.
+            </p>
+            <TalentBuildMap
+              v-if="analyzerData.topBuilds.length > 0"
+              :builds="analyzerData.topBuilds"
+              :hero-name="selectedHeroName"
+              @apply="applyBuild"
+            />
+            <UiStateCard v-else state="empty" size="sm" message="Pas encore assez de parties pour dégager un build complet." />
+          </section>
 
-            <div v-if="pinnedOption(tier)" class="rounded-md border border-brand/40 bg-brand/10 p-2.5">
-              <UiTalentLabel class="text-sm font-medium" :talent-name="pinnedOption(tier)!.talentName" :hero-name="selectedHeroName" :size="28" show-alternatives />
-              <p class="mt-1 font-mono text-xs text-muted">
-                {{ formatPercent(pinnedOption(tier)!.winrate) }} win -- {{ pinnedOption(tier)!.picks }} parties (100% du palier)
-              </p>
-              <UButton
-                size="xs"
-                color="neutral"
-                variant="soft"
-                icon="i-heroicons-lock-open"
-                class="mt-2"
-                @click="unpinTier(tier)"
-              >
-                Déverrouiller
-              </UButton>
+          <!-- 2. Explorer palier par palier -->
+          <section aria-labelledby="talents-tiers">
+            <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="talents-tiers" class="font-heading text-base font-medium">Palier par palier</h2>
+              <p class="text-xs text-muted">Clique un talent pour l'épingler : les paliers suivants se recalculent avec lui.</p>
             </div>
+            <div class="-mx-1 overflow-x-auto px-1 pb-2">
+              <div class="grid min-w-[1050px] grid-cols-7 gap-3">
+                <div v-for="tier in TALENT_TIERS" :key="tier" class="flex min-w-0 flex-col gap-2">
+                  <h3 class="font-mono text-[11px] uppercase tracking-wider text-muted">Palier {{ tier }}</h3>
 
-            <div v-else-if="(tierData(tier)?.options.length ?? 0) === 0" class="text-xs text-muted">Aucune donnée.</div>
-
-            <ul v-else class="space-y-2">
-              <li
-                v-for="option in tierData(tier)!.options"
-                :key="option.talentId"
-                class="rounded-md border border-border p-2"
-                :class="option.reliable ? '' : 'opacity-60'"
-              >
-                <div class="flex items-start justify-between gap-2">
-                  <UiTalentLabel class="text-xs font-medium leading-tight" :talent-name="option.talentName" :hero-name="selectedHeroName" :size="28" />
-                  <button
-                    type="button"
-                    class="shrink-0 rounded-full p-1 text-muted transition-colors hover:bg-brand/15 hover:text-brand"
-                    title="Épingler"
-                    @click="togglePin(tier, option.talentId, option.talentName)"
-                  >
-                    <UIcon name="i-heroicons-lock-closed" class="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <UTooltip
-                  :text="`Borne basse de Wilson (95%) : ${formatPercent(option.wilsonLowerBound)} -- winrate garanti au-delà de ce trait avec ${option.picks} parties observées`"
-                  :content="{ side: 'top' }"
-                >
-                  <div class="mt-1.5">
-                    <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" :games="option.picks" size="sm" />
+                  <div v-if="pinnedOption(tier)" class="rounded-md border border-brand bg-brand/10 p-2.5">
+                    <UiTalentLabel class="text-sm font-medium" wrap :talent-name="pinnedOption(tier)!.talentName" :hero-name="selectedHeroName" :size="28" show-alternatives />
+                    <p class="mt-1 font-mono text-xs text-muted">
+                      {{ formatPercent(pinnedOption(tier)!.winrate) }} win · {{ pinnedOption(tier)!.picks }} parties
+                    </p>
+                    <UButton size="xs" color="neutral" variant="soft" icon="i-heroicons-lock-open" class="mt-2" @click="unpinTier(tier)">
+                      Désépingler
+                    </UButton>
                   </div>
-                </UTooltip>
-                <div class="mt-1 flex items-center justify-between font-mono text-[11px] text-muted">
-                  <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks)]">{{ formatPercent(option.winrate) }} win</span>
-                  <span>{{ formatPercent(option.pickRate) }} pick · {{ option.picks }}</span>
+
+                  <p v-else-if="(tierData(tier)?.options.length ?? 0) === 0" class="text-xs text-muted">Aucune donnée.</p>
+
+                  <ul v-else class="space-y-2">
+                    <li
+                      v-for="option in tierData(tier)!.options"
+                      :key="option.talentId"
+                      class="group rounded-md border border-border bg-surface transition-colors hover:border-brand/60"
+                      :class="option.reliable ? '' : 'opacity-60'"
+                    >
+                      <div class="px-2 pt-2">
+                        <UiTalentLabel class="text-xs font-medium leading-tight" wrap :talent-name="option.talentName" :hero-name="selectedHeroName" :size="26" />
+                      </div>
+                      <button
+                        type="button"
+                        class="block w-full rounded-b-md px-2 pb-2 pt-1.5 text-left"
+                        :aria-label="`Épingler ${formatTalentName(option.talentName, selectedHeroName, talentLang)} au palier ${tier}`"
+                        @click="togglePin(tier, option.talentId, option.talentName)"
+                      >
+                        <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" :games="option.picks" size="sm" />
+                        <span class="mt-1 flex items-center justify-between font-mono text-[11px] text-muted">
+                          <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks)]">{{ formatPercent(option.winrate) }} win</span>
+                          <span>{{ formatPercent(option.pickRate) }} · {{ option.picks }}</span>
+                        </span>
+                        <span class="mt-1 flex items-center justify-between text-[10px]">
+                          <span v-if="!option.reliable" class="text-accent">peu de parties</span>
+                          <span v-else />
+                          <span class="flex items-center gap-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                            <UIcon name="i-heroicons-lock-closed" class="h-3 w-3" />Épingler
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  </ul>
                 </div>
-                <p v-if="!option.reliable" class="mt-1 flex items-center gap-1 text-[10px] text-accent">
-                  <UIcon name="i-heroicons-exclamation-triangle" class="h-3 w-3" />échantillon faible
-                </p>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div v-if="buildRows.length > 1" class="rounded-lg border border-border bg-surface p-4">
-          <h2 class="mb-1 font-heading text-sm font-medium">Carte des builds</h2>
-          <p class="mb-3 text-xs text-muted">
-            Le build le mieux classé, puis ce que chaque variante change par rapport à lui. « Appliquer » épingle tout
-            le build dans le board ci-dessus.
-          </p>
-          <TalentBuildMap :builds="analyzerData?.topBuilds ?? []" :hero-name="selectedHeroName" @apply="applyBuild" />
-        </div>
-
-        <UiPanel title="Top builds complets" :count="buildRows.length">
-          <UiDataTable :columns="buildColumns" :rows="buildRows" row-key="id" clickable @row-click="(row) => applyBuild(row as (typeof buildRows)[number])">
-            <template #cell-code="{ row }">
-              <TalentBuildCodeButton
-                :hero-name="selectedHeroName"
-                :picks="(row.picks as (typeof buildRows)[number]['picks']).map((p) => ({ tier: p.tier, talentId: p.talentId }))"
-              />
-            </template>
-            <template #cell-winrate="{ row }">
-              <span :class="TONE_TEXT_CLASS[winrateTone(row.winrate as number)]">
-                {{ formatPercent(row.winrate as number) }}
-              </span>
-            </template>
-          </UiDataTable>
-          <p class="mt-3 text-xs text-muted">
-            Triés par borne basse de Wilson (95%), pas par winrate brut -- un build gagné une fois ne passe pas devant
-            un build éprouvé. Clique une ligne pour l'épingler entièrement, ou copie son code de build pour le charger
-            en jeu (à coller dans le chat).
-          </p>
-        </UiPanel>
+              </div>
+            </div>
+          </section>
+        </template>
       </template>
     </template>
   </div>

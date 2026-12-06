@@ -72,7 +72,7 @@ function plural(n: number, word: string) {
           class="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-2.5"
         >
           <span class="font-mono text-[11px] uppercase tracking-wider text-muted">Palier {{ view.tiers[index] }}</span>
-          <UiTalentLabel v-if="pick" class="text-sm font-medium leading-tight" :talent-name="pick.talentId" :hero-name="heroName" :size="32" />
+          <UiTalentLabel v-if="pick" class="text-sm font-medium leading-tight" wrap :talent-name="pick.talentId" :hero-name="heroName" :size="32" />
           <span v-else class="text-sm text-muted">--</span>
         </li>
       </ol>
@@ -88,7 +88,7 @@ function plural(n: number, word: string) {
         </p>
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[900px] border-collapse text-sm">
+        <table class="w-full min-w-[820px] border-collapse text-sm">
           <thead>
             <tr class="text-[11px] uppercase tracking-wide text-muted">
               <th scope="col" class="px-2 py-2 text-left font-medium">Build</th>
@@ -104,8 +104,8 @@ function plural(n: number, word: string) {
               <td v-for="cell in variant.cells" :key="cell.tier" class="px-1 py-2 text-center align-middle">
                 <span v-if="cell.kind === 'same'" class="text-lg font-bold text-foreground/30" title="Même talent que le build recommandé">·<span class="sr-only">identique</span></span>
                 <span v-else-if="cell.kind === 'missing'" class="text-xs text-muted" title="Aucun talent à ce palier">--</span>
-                <span v-else class="inline-flex max-w-36 rounded-md border border-border bg-surface px-1.5 py-1 text-left">
-                  <UiTalentLabel class="text-xs font-medium leading-tight" :talent-name="cell.pick.talentId" :hero-name="heroName" :size="22" />
+                <span v-else class="inline-flex max-w-32 rounded-md border border-border bg-surface px-1.5 py-1 text-left">
+                  <UiTalentLabel class="text-xs font-medium leading-tight" wrap :talent-name="cell.pick.talentId" :hero-name="heroName" :size="22" />
                 </span>
               </td>
               <td class="whitespace-nowrap px-2 py-2 text-right">
@@ -117,7 +117,7 @@ function plural(n: number, word: string) {
               </td>
               <td class="px-2 py-2">
                 <div class="flex items-center gap-2">
-                  <span class="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-foreground/10">
+                  <span class="h-1.5 w-10 shrink-0 overflow-hidden rounded-full bg-foreground/10">
                     <span class="block h-full rounded-full bg-brand" :style="{ width: `${(variant.build.gamesPlayed / maxGames) * 100}%` }" />
                   </span>
                   <span class="font-mono text-xs">{{ variant.build.gamesPlayed }}</span>
@@ -125,7 +125,15 @@ function plural(n: number, word: string) {
               </td>
               <td class="whitespace-nowrap px-2 py-2 text-right">
                 <TalentBuildCodeButton :hero-name="heroName" :picks="picksOf(variant.build)" />
-                <UButton size="xs" color="neutral" variant="soft" @click="emit('apply', variant.build)">Appliquer</UButton>
+                <UButton
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-heroicons-lock-closed"
+                  :aria-label="`Appliquer le build #${variant.rank}`"
+                  :title="`Épingler tout le build #${variant.rank}`"
+                  @click="emit('apply', variant.build)"
+                />
               </td>
             </tr>
           </tbody>
