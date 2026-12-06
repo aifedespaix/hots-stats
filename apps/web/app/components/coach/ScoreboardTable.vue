@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { ScoreboardRow, TopPerformerBadge } from "~/types/coach";
 
 const props = defineProps<{
@@ -72,7 +73,7 @@ function onRowClick(row: Record<string, unknown>) {
         />
         <span class="font-medium">{{ row.heroName }}</span>
       </span>
-      <span class="ml-3 text-xs text-muted">{{ formatHeroRole((row as unknown as ScoreboardRow).heroRole) }}</span>
+      <span class="ml-3 text-xs text-muted">{{ heroRoleName((row as unknown as ScoreboardRow).heroRole) }}</span>
     </template>
 
     <template #cell-battletag="{ row }">

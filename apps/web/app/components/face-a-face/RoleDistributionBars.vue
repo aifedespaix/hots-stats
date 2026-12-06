@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { FaceAFaceRoleDistributionEntry } from "@hots-stats/shared-types";
 import type { TooltipItem } from "chart.js";
 
@@ -26,7 +27,7 @@ const merged = computed<MergedRole[]>(() => {
   return [...roles]
     .map((role) => ({
       role,
-      label: formatHeroRole(role),
+      label: heroRoleName(role),
       myPct: (props.me.find((r) => r.role === role)?.percentage ?? 0) * 100,
       friendPct: (props.friend.find((r) => r.role === role)?.percentage ?? 0) * 100,
     }))

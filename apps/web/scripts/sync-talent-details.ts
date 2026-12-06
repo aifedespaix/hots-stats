@@ -2,6 +2,7 @@ import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/prom
 import { existsSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { writeHeroNames } from "./build-hero-names";
 import { writeTalentChanges } from "./build-talent-changes";
 import {
   applyJsonPatch,
@@ -447,6 +448,7 @@ async function main() {
 
   const patchCount = await writeTalentChanges();
   console.log(`public/data/talent-changes.json: ${patchCount} patches.`);
+  console.log(`app/data/hero-names.json: ${await writeHeroNames()} heroes.`);
 
   const changed = [...changedIn.values()].filter(Boolean).length;
   await writeOutput({ updated: "true", version: latest.version });

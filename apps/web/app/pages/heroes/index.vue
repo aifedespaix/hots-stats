@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { HeroListResponse, HeroStats } from "~/types/analytics";
 import { HEROES_SORTABLE_COLUMNS } from "~/stores/useHeroesFiltersStore";
 import { DEFAULT_GAME_MODE_TAG_KEYS, GAME_MODE_TAG_KEYS, type GameModeTagKey } from "~/utils/gameModeTags";
@@ -40,7 +41,7 @@ const { data } = await useApiFetch<HeroListResponse>("/heroes", { query });
 const sortedHeroes = computed(() => {
   const searchTerm = search.value.trim().toLowerCase();
   const heroes = (data.value?.heroes ?? []).filter((hero) =>
-    searchTerm ? hero.heroName.toLowerCase().includes(searchTerm) : true,
+    searchTerm ? gameNameMatches(hero.heroName, searchTerm) : true,
   );
   return sortByKey(heroes, sortKey.value as keyof HeroStats, sortDir.value);
 });
@@ -141,7 +142,7 @@ function goToHero(row: Record<string, unknown>) {
             <span class="truncate">{{ row.heroName }}</span>
           </div>
         </template>
-        <template #cell-heroRole="{ row }">{{ formatHeroRole(row.heroRole as string | null) }}</template>
+        <template #cell-heroRole="{ row }">{{ heroRoleName(row.heroRole as string | null) }}</template>
         <template #cell-winrate="{ row }">
           <span :class="TONE_TEXT_CLASS[sampledWinrateTone(row.winrate as number, row.gamesPlayed as number)]">
             {{ formatPercent(row.winrate as number) }}

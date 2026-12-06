@@ -14,7 +14,8 @@
     "sync:talents": "bun run scripts/sync-talents.ts && bun run scripts/sync-talent-details.ts",
     "sync:talent-details": "bun run scripts/sync-talent-details.ts",
     "generate:og-entities": "bun run scripts/generate-og-entities.ts",
-    "build:talent-changes": "bun run scripts/build-talent-changes.ts"
+    "build:talent-changes": "bun run scripts/build-talent-changes.ts",
+    "build:hero-names": "bun run scripts/build-hero-names.ts"
   },
   "dependencies": {
     "@hots-stats/shared-types": "workspace:*",

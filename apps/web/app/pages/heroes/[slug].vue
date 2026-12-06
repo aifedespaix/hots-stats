@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { HeroDetailResponse, HeroListResponse, HeroMatchupsResponse, HeroTalentsResponse } from "~/types/analytics";
 import { GAME_MODE_TAGS } from "~/utils/gameModeTags";
 
@@ -140,7 +141,7 @@ const heroErrorMessage = computed(() => {
               class="mb-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
               :class="[roleColors.tint, roleColors.text]"
             >
-              {{ formatHeroRole(data.hero.heroRole) }}
+              {{ heroRoleName(data.hero.heroRole) }}
             </p>
             <h1 class="font-heading text-2xl font-semibold">{{ data.hero.heroName }}</h1>
           </div>
@@ -269,7 +270,6 @@ const heroErrorMessage = computed(() => {
     <div>
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-heading text-lg font-medium">Arbre de talents</h2>
-        <TalentLanguageToggle />
       </div>
       <p class="mb-3 text-xs text-muted">
         Tous les talents du patch {{ patchLabel(TALENT_INDEX.version) }}, dans l'ordre du jeu -- survole-en un pour sa

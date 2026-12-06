@@ -30,7 +30,7 @@ const { data: result, pending } = useAsyncResource<HeroMatchupResponse | null>({
   immediate: false,
 });
 
-const heroItems = computed(() => props.heroOptions.map((hero) => ({ label: hero.name, value: hero.id })));
+const heroItems = computed(() => props.heroOptions.map((hero) => ({ label: hero.name, value: hero.id, aliases: gameNameSearchText(hero.name) })));
 
 const losses = computed(() => (result.value ? result.value.opponent.gamesPlayed - result.value.opponent.wins : 0));
 
@@ -45,6 +45,7 @@ function closeCard() {
       v-model="selectedOpponentId"
       value-key="value"
       :items="heroItems"
+      :filter-fields="['label', 'aliases']"
       placeholder="Chercher un adversaire..."
     >
       <template #trailing>

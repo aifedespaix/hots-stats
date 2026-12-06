@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { DraftPlayerSlot } from "@hots-stats/shared-types";
 import type { HeroMatchupsResponse, HeroStats } from "~/types/analytics";
 import {
@@ -126,7 +127,7 @@ const waitingMessage = computed(() => {
           :key="role.role"
           class="rounded-full bg-background px-2 py-0.5 text-[11px]"
         >
-          {{ formatHeroRole(role.role) }} ×{{ role.count }}
+          {{ heroRoleName(role.role) }} ×{{ role.count }}
         </span>
         <span v-if="composition.partial" class="text-[11px] text-muted">
           {{ composition.resolved }}/{{ composition.total }} héros reconnus

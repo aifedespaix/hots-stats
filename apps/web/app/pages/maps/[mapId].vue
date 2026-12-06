@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { MapDetailResponse } from "~/types/maps";
 
 definePageMeta({ middleware: "auth" });
@@ -30,7 +31,7 @@ const metaSearch = ref("");
 const { sortKey: metaSortKey, sortDir: metaSortDir, onSort: onMetaSort } = useSortState<string>("winrate", "desc");
 const filteredMeta = computed(() => {
   const term = metaSearch.value.trim().toLowerCase();
-  const rows = (data.value?.metaHeroes ?? []).filter((h) => (term ? h.heroName.toLowerCase().includes(term) : true));
+  const rows = (data.value?.metaHeroes ?? []).filter((h) => (term ? gameNameMatches(h.heroName, term) : true));
   return sortByKey(rows, metaSortKey.value as keyof (typeof rows)[number], metaSortDir.value);
 });
 const metaColumns = [
@@ -131,7 +132,7 @@ const teamImpactChartOptions = computed(() => ({
         @sort="onMetaSort"
         @row-click="(row) => goToTalents(row.heroId as string)"
       >
-        <template #cell-heroRole="{ row }">{{ formatHeroRole(row.heroRole as string | null) }}</template>
+        <template #cell-heroRole="{ row }">{{ heroRoleName(row.heroRole as string | null) }}</template>
         <template #cell-winrate="{ row }">
           <span :class="TONE_TEXT_CLASS[sampledWinrateTone(row.winrate as number, row.gamesPlayed as number)]">
             {{ formatPercent(row.winrate as number) }}
@@ -233,7 +234,7 @@ const teamImpactChartOptions = computed(() => ({
           label="Score d'impact"
           :value="`${data.teamImpact.score} / 100`"
           :tone="winrateTone(data.teamImpact.score, 50)"
-          :sublabel="`Rôle ${formatHeroRole(data.teamImpact.role)} · ${data.teamImpact.gamesPlayed} parties`"
+          :sublabel="`Rôle ${heroRoleName(data.teamImpact.role)} · ${data.teamImpact.gamesPlayed} parties`"
         />
         <div class="h-56">
           <ChartsRadarChart :data="teamImpactChartData" :options="teamImpactChartOptions" />

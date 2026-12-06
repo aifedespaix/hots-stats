@@ -37,10 +37,7 @@ const olderThanData = computed(() => gameBuild.value !== null && dataBuild !== n
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="font-heading text-lg font-medium">Talents</h2>
-      <div class="flex items-center gap-2">
-        <span class="hidden text-xs text-muted sm:inline">Survole un talent pour sa description</span>
-        <TalentLanguageToggle />
-      </div>
+      <span class="hidden text-xs text-muted sm:inline">Survole un talent pour sa description</span>
     </div>
     <div class="overflow-x-auto rounded-lg border border-border bg-surface">
       <table class="w-full text-sm">

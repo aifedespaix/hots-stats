@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { TooltipItem } from "chart.js";
 import type { DashboardRoleStats } from "~/types/matches";
 
@@ -18,7 +19,7 @@ const sortedRoles = computed(() =>
 );
 
 const chartData = computed(() => ({
-  labels: sortedRoles.value.map((role) => formatHeroRole(role.role)),
+  labels: sortedRoles.value.map((role) => heroRoleName(role.role)),
   datasets: [
     {
       data: sortedRoles.value.map((role) => role.totalDurationSeconds),
@@ -38,7 +39,7 @@ const chartOptions = computed(() => ({
         label: (ctx: TooltipItem<"doughnut">) => {
           const role = sortedRoles.value[ctx.dataIndex];
           if (!role) return "";
-          return `${formatHeroRole(role.role)} · ${formatTotalDuration(role.totalDurationSeconds)} (${role.gamesPlayed} partie${role.gamesPlayed > 1 ? "s" : ""})`;
+          return `${heroRoleName(role.role)} · ${formatTotalDuration(role.totalDurationSeconds)} (${role.gamesPlayed} partie${role.gamesPlayed > 1 ? "s" : ""})`;
         },
       },
     },

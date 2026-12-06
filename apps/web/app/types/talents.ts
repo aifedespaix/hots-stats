@@ -47,5 +47,3 @@ export interface TalentIndex {
   /** talent id -> French name */
   fr: Record<string, string>;
 }
-
-export type TalentLanguage = "fr" | "en" | "both";

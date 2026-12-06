@@ -11,19 +11,6 @@ const { locale, t, paths, alternatePath } = usePublicI18n();
 
 useHead({ htmlAttrs: { lang: locale } });
 
-// English pages show talents in English; French pages go back to the visitor's
-// own choice (cookie). Only the in-memory state changes, never the cookie.
-const { language: talentLanguage } = useTalentLanguage();
-const talentCookie = useCookie<string>("talent-lang");
-watch(
-  locale,
-  (value) => {
-    if (value === "en") talentLanguage.value = "en";
-    else talentLanguage.value = talentCookie.value === "en" || talentCookie.value === "both" ? talentCookie.value : "fr";
-  },
-  { immediate: true },
-);
-
 const navItems = computed(() => [
   { to: paths.value.meta, label: t.value.layout.nav.meta },
   { to: paths.value.heroes, label: t.value.layout.nav.heroes },

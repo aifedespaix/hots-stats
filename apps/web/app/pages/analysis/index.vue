@@ -88,7 +88,7 @@ const {
 const filteredMatchups = computed(() => {
   const term = matchupsSearch.value.trim().toLowerCase();
   const rows = (weaknesses.value?.matchups ?? []).filter((m) =>
-    term ? m.heroName.toLowerCase().includes(term) : true,
+    term ? gameNameMatches(m.heroName, term) : true,
   );
   return sortByKey(rows, matchupsSortKey.value, matchupsSortDir.value);
 });
@@ -113,7 +113,7 @@ const filteredTalents = computed(() => {
   const rows = (weaknesses.value?.talents ?? []).filter((t) => {
     if (!term) return true;
     return (
-      t.heroName.toLowerCase().includes(term) ||
+      gameNameMatches(t.heroName, term) ||
       formatTalentName(t.talentName, t.heroName, "fr").toLowerCase().includes(term) ||
       formatTalentName(t.talentName, t.heroName, "en").toLowerCase().includes(term)
     );

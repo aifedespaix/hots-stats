@@ -138,8 +138,20 @@ describe("source mappers", () => {
       label: "Anub'arak",
       group: "heroes",
       to: "/heroes/anubarak",
-      keywords: ["Tank"],
     });
+    expect(hero!.keywords).toContain("Tank");
+  });
+
+  test("finds a hero or a map by its name in either language", () => {
+    const entries = [
+      ...heroCommandEntries([{ heroId: "brightwing", heroName: "Luisaile", heroRole: "Healer" } as never]),
+      ...mapCommandEntries([{ mapId: "silver-city", mapName: "Silver City" } as never]),
+    ];
+    const ids = (query: string) => groupCommandEntries(entries, query).flatMap((g) => g.entries.map((e) => e.id));
+    expect(ids("brightwing")).toEqual(["hero-brightwing"]);
+    expect(ids("luisaile")).toEqual(["hero-brightwing"]);
+    expect(ids("soigneur")).toEqual(["hero-brightwing"]);
+    expect(ids("cite d'arg")).toEqual(["map-silver-city"]);
   });
 
   test("maps maps to /maps/:mapId", () => {

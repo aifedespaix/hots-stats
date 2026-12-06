@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import { TALENT_ANALYZER_MIN_GAMES_DEFAULT, TALENT_TIERS } from "@hots-stats/shared-types";
 import type { HeroListResponse } from "~/types/analytics";
 import type { MapHubResponse } from "~/types/maps";
@@ -55,6 +56,8 @@ const { data: mapsData } = await useApiFetch<MapHubResponse>("/maps", {
 interface HeroSelectItem {
   value: string;
   label: string;
+  /** Every language's name: the menu's search matches it ("Luisaile" finds Brightwing). */
+  aliases: string;
   heroRole: string | null;
   gamesPlayed: number;
   winrate: number;
@@ -65,6 +68,7 @@ interface HeroSelectItem {
 interface MapSelectItem {
   value: string;
   label: string;
+  aliases: string;
   gamesPlayed: number;
   winrate: number;
   recentForm: boolean[];
@@ -83,6 +87,7 @@ const heroOptions = computed<HeroSelectItem[]>(() =>
     (heroesData.value?.heroes ?? []).map((h) => ({
       value: h.heroId,
       label: h.heroName,
+      aliases: gameNameSearchText(h.heroName),
       heroRole: h.heroRole,
       gamesPlayed: h.gamesPlayed,
       winrate: h.winrate,
@@ -98,6 +103,7 @@ const mapOptions = computed<MapSelectItem[]>(() =>
     (mapsData.value?.maps ?? []).map((m) => ({
       value: m.mapId,
       label: m.mapName,
+      aliases: gameNameSearchText(m.mapName),
       gamesPlayed: m.gamesPlayed,
       winrate: m.winrate,
       recentForm: m.recentForm,
@@ -345,6 +351,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
         <USelectMenu
           v-model="heroId"
           :items="heroOptions"
+          :filter-fields="['label', 'aliases']"
           value-key="value"
           label-key="label"
           placeholder="-- aucun --"
@@ -383,6 +390,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
         <USelectMenu
           v-model="mapId"
           :items="mapOptions"
+          :filter-fields="['label', 'aliases']"
           value-key="value"
           label-key="label"
           placeholder="-- aucune --"
@@ -441,7 +449,6 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
         <UButton type="submit" size="sm" color="neutral" variant="soft" :disabled="!buildCodeInput.trim()">Charger</UButton>
       </form>
       <div class="flex items-center gap-2 self-end sm:self-auto">
-        <TalentLanguageToggle />
         <UPopover :content="{ align: 'end', sideOffset: 6 }">
           <UButton size="sm" color="neutral" variant="ghost" icon="i-heroicons-adjustments-horizontal">Options</UButton>
           <template #content>
@@ -482,7 +489,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           mobile-badge-key="winrate"
           @row-click="(row) => pickHeroFromMeta(row.heroId as string)"
         >
-          <template #cell-heroRole="{ row }">{{ formatHeroRole(row.heroRole as string | null) }}</template>
+          <template #cell-heroRole="{ row }">{{ heroRoleName(row.heroRole as string | null) }}</template>
           <template #cell-winrate="{ row }">
             <span :class="TONE_TEXT_CLASS[winrateTone(row.winrate as number)]">
               {{ formatPercent(row.winrate as number) }}

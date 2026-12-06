@@ -158,7 +158,6 @@ useSiteSeo({
     <section aria-labelledby="talents-title">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="talents-title" class="font-heading text-xl font-medium">{{ t.hero.talentsOf(hero.heroName, patch) }}</h2>
-        <TalentLanguageToggle v-if="locale === 'fr'" />
       </div>
       <div class="grid gap-4 md:grid-cols-2">
         <section v-for="tier in tiers" :key="tier" class="rounded-lg border border-border bg-surface p-4" :aria-label="t.hero.tierAria(tier)">

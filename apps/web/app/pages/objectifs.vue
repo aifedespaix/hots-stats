@@ -50,10 +50,10 @@ const goals = computed(() => data.value?.goals ?? []);
 const metrics = computed<GoalMetricOption[]>(() => data.value?.availableMetrics ?? []);
 const metricItems = computed(() => metrics.value.map((metric) => ({ value: metric.key, label: metric.label })));
 const heroItems = computed(() =>
-  (heroesData.value?.heroes ?? []).map((hero) => ({ value: hero.heroId, label: hero.heroName })),
+  (heroesData.value?.heroes ?? []).map((hero) => ({ value: hero.heroId, label: hero.heroName, aliases: gameNameSearchText(hero.heroName) })),
 );
 const mapItems = computed(() =>
-  (mapsData.value?.maps ?? []).map((map) => ({ value: map.mapId, label: map.mapName })),
+  (mapsData.value?.maps ?? []).map((map) => ({ value: map.mapId, label: map.mapName, aliases: gameNameSearchText(map.mapName) })),
 );
 
 // Defensive: a suggestions payload that is not an array (an error envelope, a
@@ -324,6 +324,7 @@ function metricLabel(goal: PlayerGoal): string {
             v-model="scopeHeroId"
             value-key="value"
             :items="heroItems"
+            :filter-fields="['label', 'aliases']"
             placeholder="Tous mes héros"
             clear
           />
@@ -334,6 +335,7 @@ function metricLabel(goal: PlayerGoal): string {
             v-model="scopeMapId"
             value-key="value"
             :items="mapItems"
+            :filter-fields="['label', 'aliases']"
             placeholder="Toutes les cartes"
             clear
           />

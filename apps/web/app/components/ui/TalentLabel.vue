@@ -21,13 +21,8 @@ const props = withDefaults(
   }>(),
   { size: 24, gameVersion: null, showAlternatives: false, noTooltip: false, wrap: false },
 );
-const { primary, secondary } = useTalentLanguage();
+const { primary } = useTalentLanguage();
 const label = computed(() => formatTalentName(props.talentName, props.heroName, primary.value));
-const secondaryLabel = computed(() => {
-  if (!secondary.value) return null;
-  const other = formatTalentName(props.talentName, props.heroName, secondary.value);
-  return other !== label.value ? other : null;
-});
 const icon = computed(() => talentIconUrl(props.talentName));
 </script>
 
@@ -47,10 +42,7 @@ const icon = computed(() => talentIconUrl(props.talentName));
         class="shrink-0 rounded border border-border"
         :style="{ width: `${size}px`, height: `${size}px` }"
       >
-      <span class="min-w-0">
-        <span class="block" :class="wrap ? 'line-clamp-2 hyphens-auto break-words' : 'truncate'">{{ label }}</span>
-        <span v-if="secondaryLabel" class="block truncate text-[0.85em] font-normal text-muted">{{ secondaryLabel }}</span>
-      </span>
+      <span class="block min-w-0" :class="wrap ? 'line-clamp-2 hyphens-auto break-words' : 'truncate'">{{ label }}</span>
     </span>
   </component>
 </template>

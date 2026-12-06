@@ -95,12 +95,14 @@ export function useApiFetch<T>(url: string, opts: ApiFetchOptions = {}) {
     }),
   );
 
-  return useFetch<T>(url, {
-    baseURL: config.public.apiBase,
-    credentials: "include",
-    headers,
-    query,
-    lazy: opts.lazy,
-    immediate: opts.immediate,
-  });
+  return withLocalizedNames(
+    useFetch<T>(url, {
+      baseURL: config.public.apiBase,
+      credentials: "include",
+      headers,
+      query,
+      lazy: opts.lazy,
+      immediate: opts.immediate,
+    }),
+  );
 }

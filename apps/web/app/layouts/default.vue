@@ -2,6 +2,33 @@
 const { data: authData } = await useAuthUser();
 const route = useRoute();
 
+const { locale } = useAppLocale();
+useHead({ htmlAttrs: { lang: locale } });
+/** The shell's own copy (page copy is migrated page by page); French is the reference. */
+const NAV_EN: Record<string, string> = {
+  "/dashboard": "Dashboard",
+  "/upload": "Upload",
+  "/draft": "Live Draft",
+  "/matches": "Match history",
+  "/heroes": "Heroes",
+  "/maps": "Maps",
+  "/talents": "Talents",
+  "/players": "Players",
+  "/analysis": "Diagnostic",
+  "/progress": "Progress",
+  "/session": "Session recap",
+  "/objectifs": "Goals",
+  "/friends": "Friends",
+  "/settings": "Settings",
+  "/admin": "Admin",
+};
+const navLabel = (item: { to: string; label: string }) => (locale.value === "en" ? (NAV_EN[item.to] ?? item.label) : item.label);
+const shell = computed(() =>
+  locale.value === "en"
+    ? { palette: "Open the command palette", search: "Search", logout: "Log out", collapse: "Collapse the menu", expand: "Expand the menu", reduce: "Collapse" }
+    : { palette: "Ouvrir la palette de commandes", search: "Rechercher", logout: "Se déconnecter", collapse: "Réduire le menu", expand: "Déplier le menu", reduce: "Réduire" },
+);
+
 const sidebarExpanded = ref(false);
 const engagement = useEngagementStore();
 useEngagementWatchers();
@@ -106,16 +133,17 @@ async function handleLogout() {
         <button
           type="button"
           class="hidden items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs text-muted transition-colors hover:text-foreground md:flex"
-          aria-label="Ouvrir la palette de commandes"
+          :aria-label="shell.palette"
           @click="openCommandPalette"
         >
           <UIcon name="i-heroicons-magnifying-glass" class="h-4 w-4" />
-          <span>Rechercher</span>
+          <span>{{ shell.search }}</span>
           <kbd class="rounded border border-border px-1 text-[10px]">Ctrl K</kbd>
         </button>
         <template v-if="authData?.user">
           <UiAccountSwitcher />
         </template>
+        <UiLocaleSwitcher />
         <div class="hidden md:block">
           <UiThemeSwitcher />
         </div>
@@ -137,11 +165,11 @@ async function handleLogout() {
           <button
             type="button"
             class="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted transition-colors hover:text-danger"
-            title="Se déconnecter"
+            :title="shell.logout"
             @click="handleLogout"
           >
             <UIcon name="i-heroicons-arrow-right-on-rectangle" class="h-5 w-5" />
-            <span class="hidden md:inline">Se déconnecter</span>
+            <span class="hidden md:inline">{{ shell.logout }}</span>
           </button>
         </template>
       </div>
@@ -180,21 +208,21 @@ async function handleLogout() {
               <UIcon :name="item.icon" class="h-5 w-5 shrink-0" />
             </UChip>
             <UIcon v-else :name="item.icon" class="h-5 w-5 shrink-0" />
-            <span :class="sidebarExpanded ? 'inline' : 'hidden lg:inline'">{{ item.label }}</span>
+            <span :class="sidebarExpanded ? 'inline' : 'hidden lg:inline'">{{ navLabel(item) }}</span>
           </NuxtLink>
         </nav>
 
         <button
           type="button"
           class="hidden items-center justify-center gap-2 rounded-md border border-border py-2 text-xs text-muted transition-colors hover:text-foreground md:flex lg:hidden"
-          :aria-label="sidebarExpanded ? 'Réduire le menu' : 'Déplier le menu'"
+          :aria-label="sidebarExpanded ? shell.collapse : shell.expand"
           @click="sidebarExpanded = !sidebarExpanded"
         >
           <UIcon
             :name="sidebarExpanded ? 'i-heroicons-chevron-double-left' : 'i-heroicons-chevron-double-right'"
             class="h-4 w-4"
           />
-          <span v-if="sidebarExpanded">Réduire</span>
+          <span v-if="sidebarExpanded">{{ shell.reduce }}</span>
         </button>
       </aside>
 
@@ -228,7 +256,7 @@ async function handleLogout() {
             <UIcon :name="item.icon" class="h-5 w-5" />
           </UChip>
           <UIcon v-else :name="item.icon" class="h-5 w-5" />
-          <span v-if="isActive(item.to)" class="truncate px-0.5">{{ item.label }}</span>
+          <span v-if="isActive(item.to)" class="truncate px-0.5">{{ navLabel(item) }}</span>
         </NuxtLink>
       </div>
 
@@ -244,7 +272,7 @@ async function handleLogout() {
           >
             <UIcon :name="mobileDashboardItem.icon" class="h-6 w-6" />
           </span>
-          <span v-if="isActive(mobileDashboardItem.to)" class="truncate px-0.5 font-medium">{{ mobileDashboardItem.label }}</span>
+          <span v-if="isActive(mobileDashboardItem.to)" class="truncate px-0.5 font-medium">{{ navLabel(mobileDashboardItem) }}</span>
         </NuxtLink>
       </div>
 
@@ -265,7 +293,7 @@ async function handleLogout() {
             <UIcon :name="item.icon" class="h-5 w-5" />
           </UChip>
           <UIcon v-else :name="item.icon" class="h-5 w-5" />
-          <span v-if="isActive(item.to)" class="truncate px-0.5">{{ item.label }}</span>
+          <span v-if="isActive(item.to)" class="truncate px-0.5">{{ navLabel(item) }}</span>
         </NuxtLink>
       </div>
     </nav>

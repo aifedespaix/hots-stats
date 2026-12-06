@@ -8,7 +8,10 @@ const props = defineProps<{
 
 const selectedHeroId = ref("");
 
-const heroSelectOptions = computed(() => [{ id: "", name: "Tous les héros" }, ...props.heroOptions]);
+const heroSelectOptions = computed(() => [
+  { id: "", name: "Tous les héros", aliases: "" },
+  ...props.heroOptions.map((hero) => ({ ...hero, aliases: gameNameSearchText(hero.name) })),
+]);
 
 const query = computed<Record<string, unknown>>(() => ({
   mapId: props.mapId,
@@ -39,6 +42,7 @@ const unknownKillTypes = computed(() => {
         value-key="id"
         label-key="name"
         :items="heroSelectOptions"
+        :filter-fields="['name', 'aliases']"
         size="sm"
         class="w-52"
       />

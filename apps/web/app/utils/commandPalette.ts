@@ -6,6 +6,7 @@
 
 import type { MapHubEntry } from "@hots-stats/shared-types";
 import type { HeroStats } from "~/types/analytics";
+import { gameNameAliases, roleNameIn } from "~/utils/gameNames";
 import type { FriendUser } from "~/types/friends";
 import type { MatchListItem } from "~/types/matches";
 
@@ -144,6 +145,11 @@ export function pageCommandEntries(pages: readonly CommandPageSource[]): Command
   }));
 }
 
+function roleKeywords(role: string | null | undefined): string[] {
+  if (!role) return [];
+  return [...new Set([role, roleNameIn(role, "fr"), roleNameIn(role, "en")])].filter((name): name is string => Boolean(name));
+}
+
 export function heroCommandEntries(heroes: readonly HeroStats[]): CommandPaletteEntry[] {
   return heroes.map((hero) => ({
     id: `hero-${hero.heroId}`,
@@ -151,7 +157,8 @@ export function heroCommandEntries(heroes: readonly HeroStats[]): CommandPalette
     group: "heroes",
     to: `/heroes/${hero.heroId}`,
     icon: "i-heroicons-fire",
-    keywords: hero.heroRole ? [hero.heroRole] : [],
+    // The palette finds a hero by its name in either language, and by its role in either.
+    keywords: [...new Set([...gameNameAliases(hero.heroName), ...roleKeywords(hero.heroRole)])],
   }));
 }
 
@@ -162,6 +169,7 @@ export function mapCommandEntries(maps: readonly MapHubEntry[]): CommandPaletteE
     group: "maps",
     to: `/maps/${map.mapId}`,
     icon: "i-heroicons-map",
+    keywords: gameNameAliases(map.mapName),
   }));
 }
 
@@ -186,7 +194,7 @@ export function matchCommandEntries(matches: readonly MatchListItem[]): CommandP
     group: "context",
     to: `/matches/${match.id}`,
     icon: "i-heroicons-clock",
-    keywords: [match.heroName, match.mapName, match.gameMode],
+    keywords: [...gameNameAliases(match.heroName), ...gameNameAliases(match.mapName), match.gameMode],
     rank: index,
   }));
 }

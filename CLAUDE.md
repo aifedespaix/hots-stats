@@ -258,8 +258,7 @@ build since 2.51) and the bundled `app/data/talent-index.json` (hero name -> fil
 warn "changed since this game" / "retired". In-game build codes are `[T` + one digit per tier (the
 talent's 1-based `sort`, 0 = none) + `,` + the hero's `hyperlinkId` + `]` (`encodeTalentBuild` /
 `decodeTalentBuild`), computed with current positions. UI: `TalentPopover`/`TalentTooltipCard`
-(hover or tap), `UiTalentLabel`, `TalentBuildCodeButton`, `TalentLanguageToggle` (FR / EN / both,
-`talent-lang` cookie, `useTalentLanguage`); used in the match recap, the talent analyzer (copy and
+(hover or tap), `UiTalentLabel`, `TalentBuildCodeButton`; talent names follow the site language (`useTalentLanguage` = `useAppLocale`); used in the match recap, the talent analyzer (copy and
 paste build codes), the hero page's full talent tree and `/analysis`.
 
 ## Public pages & SEO
@@ -281,6 +280,21 @@ text or a `/meta/...` path in a public page or component, use `t` / `paths`. `/s
 `PRIVATE_PATH_PREFIXES`). Hero/map share cards are static JPEGs (`scripts/generate-og-entities.ts`, from `packages/db/src/catalog.ts`, the
 hero/map list `seed.ts` inserts): re-run `generate:og-entities` when a hero or map ships. Needs `NUXT_PUBLIC_SITE_URL` in production; `NUXT_PUBLIC_SITE_INDEXABLE=false`
 noindexes a staging deployment.
+
+## Language (FR / EN, whole site)
+
+One language for everything: `useAppLocale` (`app/composables/useAppLocale.ts`) -- from the URL on `/meta/*` and
+`/en/meta/*` (SEO: one URL per language), from the `lang` cookie everywhere else (the `/meta` pages keep the cookie
+in step, client-side only). `UiLocaleSwitcher` in the dashboard header; the public layout keeps its crawlable
+`hreflang` link. Hero/map names are English in the API and DB: `localizeGameNames` (`app/utils/gameNames.ts`) turns
+them into the visitor's language where data enters the app (`useApiFetch` / `usePublicApi` via
+`withLocalizedNames`), so screens just print `heroName` / `mapName`; roles go through `useHeroRoleName`, talents
+through `formatTalentName`. French hero names: `app/data/hero-names.json` (`scripts/build-hero-names.ts`, run by the
+talent sync); French map names: `MAP_NAMES_FR` in `gameNames.ts` (add a map there when one ships; a test checks the
+catalog). **Search must match every language**: use `gameNameMatches(name, query)` for list filters,
+`gameNameAliases` for command-palette keywords, and `aliases: gameNameSearchText(name)` + `filter-fields` on a
+`USelectMenu` of heroes/maps. Interface copy is translated shell-first (`default.vue`'s nav) and the public pages
+(`publicI18n.ts`); the dashboard pages' French copy is still hard-coded.
 
 ## Auth
 

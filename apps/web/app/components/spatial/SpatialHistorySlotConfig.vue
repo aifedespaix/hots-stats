@@ -54,7 +54,8 @@ const outcome = defineModel<HistoryOutcome>("outcome", { required: true });
           v-model="selectedHeroId"
           value-key="id"
           label-key="name"
-          :items="heroOptions"
+          :items="heroOptions.map((hero) => ({ ...hero, aliases: gameNameSearchText(hero.name) }))"
+          :filter-fields="['name', 'aliases']"
           size="sm"
           class="w-40"
         />

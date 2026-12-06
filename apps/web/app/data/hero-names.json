@@ -1,0 +1,366 @@
+{
+ "abathur": {
+  "en": "Abathur",
+  "fr": "Abathur"
+ },
+ "alarak": {
+  "en": "Alarak",
+  "fr": "Alarak"
+ },
+ "alexstrasza": {
+  "en": "Alexstrasza",
+  "fr": "Alexstrasza"
+ },
+ "ana": {
+  "en": "Ana",
+  "fr": "Ana"
+ },
+ "anduin": {
+  "en": "Anduin",
+  "fr": "Anduin"
+ },
+ "anub-arak": {
+  "en": "Anub'arak",
+  "fr": "Anub’arak"
+ },
+ "artanis": {
+  "en": "Artanis",
+  "fr": "Artanis"
+ },
+ "arthas": {
+  "en": "Arthas",
+  "fr": "Arthas"
+ },
+ "auriel": {
+  "en": "Auriel",
+  "fr": "Auriel"
+ },
+ "azmodan": {
+  "en": "Azmodan",
+  "fr": "Asmodan"
+ },
+ "blaze": {
+  "en": "Blaze",
+  "fr": "Kramer"
+ },
+ "brightwing": {
+  "en": "Brightwing",
+  "fr": "Luisaile"
+ },
+ "cassia": {
+  "en": "Cassia",
+  "fr": "Cassia"
+ },
+ "chen": {
+  "en": "Chen",
+  "fr": "Chen"
+ },
+ "cho": {
+  "en": "Cho",
+  "fr": "Cho"
+ },
+ "chromie": {
+  "en": "Chromie",
+  "fr": "Chromie"
+ },
+ "deathwing": {
+  "en": "Deathwing",
+  "fr": "Aile de mort"
+ },
+ "deckard": {
+  "en": "Deckard",
+  "fr": "Deckard"
+ },
+ "dehaka": {
+  "en": "Dehaka",
+  "fr": "Dehaka"
+ },
+ "diablo": {
+  "en": "Diablo",
+  "fr": "Diablo"
+ },
+ "d-va": {
+  "en": "D.Va",
+  "fr": "D.Va"
+ },
+ "e-t-c": {
+  "en": "E.T.C.",
+  "fr": "E.T.C."
+ },
+ "falstad": {
+  "en": "Falstad",
+  "fr": "Falstad"
+ },
+ "fenix": {
+  "en": "Fenix",
+  "fr": "Fénix"
+ },
+ "gall": {
+  "en": "Gall",
+  "fr": "Gall"
+ },
+ "garrosh": {
+  "en": "Garrosh",
+  "fr": "Garrosh"
+ },
+ "gazlowe": {
+  "en": "Gazlowe",
+  "fr": "Gazleu"
+ },
+ "genji": {
+  "en": "Genji",
+  "fr": "Genji"
+ },
+ "greymane": {
+  "en": "Greymane",
+  "fr": "Grisetête"
+ },
+ "gul-dan": {
+  "en": "Gul'dan",
+  "fr": "Gul’dan"
+ },
+ "hanzo": {
+  "en": "Hanzo",
+  "fr": "Hanzo"
+ },
+ "hogger": {
+  "en": "Hogger",
+  "fr": "Lardeur"
+ },
+ "illidan": {
+  "en": "Illidan",
+  "fr": "Illidan"
+ },
+ "imperius": {
+  "en": "Imperius",
+  "fr": "Impérius"
+ },
+ "jaina": {
+  "en": "Jaina",
+  "fr": "Jaina"
+ },
+ "johanna": {
+  "en": "Johanna",
+  "fr": "Johanna"
+ },
+ "junkrat": {
+  "en": "Junkrat",
+  "fr": "Chacal"
+ },
+ "kael-thas": {
+  "en": "Kael'thas",
+  "fr": "Kael’thas"
+ },
+ "kel-thuzad": {
+  "en": "Kel'Thuzad",
+  "fr": "Kel’Thuzad"
+ },
+ "kerrigan": {
+  "en": "Kerrigan",
+  "fr": "Kerrigan"
+ },
+ "kharazim": {
+  "en": "Kharazim",
+  "fr": "Kharazim"
+ },
+ "leoric": {
+  "en": "Leoric",
+  "fr": "Léoric"
+ },
+ "li-li": {
+  "en": "Li Li",
+  "fr": "Li Li"
+ },
+ "li-ming": {
+  "en": "Li-Ming",
+  "fr": "Li-Ming"
+ },
+ "lt-morales": {
+  "en": "Lt. Morales",
+  "fr": "Lt Morales"
+ },
+ "lucio": {
+  "en": "Lucio",
+  "fr": "Lúcio"
+ },
+ "lunara": {
+  "en": "Lunara",
+  "fr": "Lunara"
+ },
+ "maiev": {
+  "en": "Maiev",
+  "fr": "Maiev"
+ },
+ "malfurion": {
+  "en": "Malfurion",
+  "fr": "Malfurion"
+ },
+ "mal-ganis": {
+  "en": "Mal'Ganis",
+  "fr": "Mal’Ganis"
+ },
+ "malthael": {
+  "en": "Malthael",
+  "fr": "Malthaël"
+ },
+ "medivh": {
+  "en": "Medivh",
+  "fr": "Medivh"
+ },
+ "mei": {
+  "en": "Mei",
+  "fr": "Mei"
+ },
+ "mephisto": {
+  "en": "Mephisto",
+  "fr": "Méphisto"
+ },
+ "muradin": {
+  "en": "Muradin",
+  "fr": "Muradin"
+ },
+ "murky": {
+  "en": "Murky",
+  "fr": "Bourbie"
+ },
+ "nazeebo": {
+  "en": "Nazeebo",
+  "fr": "Nasibo"
+ },
+ "nova": {
+  "en": "Nova",
+  "fr": "Nova"
+ },
+ "orphea": {
+  "en": "Orphea",
+  "fr": "Orphéa"
+ },
+ "probius": {
+  "en": "Probius",
+  "fr": "EDN-OS"
+ },
+ "qhira": {
+  "en": "Qhira",
+  "fr": "Qhira"
+ },
+ "ragnaros": {
+  "en": "Ragnaros",
+  "fr": "Ragnaros"
+ },
+ "raynor": {
+  "en": "Raynor",
+  "fr": "Raynor"
+ },
+ "rehgar": {
+  "en": "Rehgar",
+  "fr": "Rehgar"
+ },
+ "rexxar": {
+  "en": "Rexxar",
+  "fr": "Rexxar"
+ },
+ "samuro": {
+  "en": "Samuro",
+  "fr": "Samuro"
+ },
+ "sgt-hammer": {
+  "en": "Sgt. Hammer",
+  "fr": "Sgt Marteau"
+ },
+ "sonya": {
+  "en": "Sonya",
+  "fr": "Sonya"
+ },
+ "stitches": {
+  "en": "Stitches",
+  "fr": "Balafré"
+ },
+ "stukov": {
+  "en": "Stukov",
+  "fr": "Stukov"
+ },
+ "sylvanas": {
+  "en": "Sylvanas",
+  "fr": "Sylvanas"
+ },
+ "tassadar": {
+  "en": "Tassadar",
+  "fr": "Tassadar"
+ },
+ "the-butcher": {
+  "en": "The Butcher",
+  "fr": "Le Boucher"
+ },
+ "the-lost-vikings": {
+  "en": "The Lost Vikings",
+  "fr": "Les Vikings perdus"
+ },
+ "thrall": {
+  "en": "Thrall",
+  "fr": "Thrall"
+ },
+ "tracer": {
+  "en": "Tracer",
+  "fr": "Tracer"
+ },
+ "tychus": {
+  "en": "Tychus",
+  "fr": "Tychus"
+ },
+ "tyrael": {
+  "en": "Tyrael",
+  "fr": "Tyraël"
+ },
+ "tyrande": {
+  "en": "Tyrande",
+  "fr": "Tyrande"
+ },
+ "uther": {
+  "en": "Uther",
+  "fr": "Uther"
+ },
+ "valeera": {
+  "en": "Valeera",
+  "fr": "Valeera"
+ },
+ "valla": {
+  "en": "Valla",
+  "fr": "Valla"
+ },
+ "varian": {
+  "en": "Varian",
+  "fr": "Varian"
+ },
+ "xalatath": {
+  "en": "Xalatath",
+  "fr": "Xal’atath"
+ },
+ "xul": {
+  "en": "Xul",
+  "fr": "Xul"
+ },
+ "whitemane": {
+  "en": "Whitemane",
+  "fr": "Blanchetête"
+ },
+ "yrel": {
+  "en": "Yrel",
+  "fr": "Yrel"
+ },
+ "zagara": {
+  "en": "Zagara",
+  "fr": "Zagara"
+ },
+ "zarya": {
+  "en": "Zarya",
+  "fr": "Zarya"
+ },
+ "zeratul": {
+  "en": "Zeratul",
+  "fr": "Zeratul"
+ },
+ "zul-jin": {
+  "en": "Zul'jin",
+  "fr": "Zul’jin"
+ }
+}

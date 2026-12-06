@@ -27,7 +27,7 @@ const filtered = computed(() => {
   const term = search.value.trim().toLowerCase();
   return (data.value?.heroes ?? []).filter(
     (hero) =>
-      (role.value === "all" || hero.heroRole === role.value) && (!term || hero.heroName.toLowerCase().includes(term)),
+      (role.value === "all" || hero.heroRole === role.value) && (!term || gameNameMatches(hero.heroName, term)),
   );
 });
 

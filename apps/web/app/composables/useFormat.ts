@@ -60,18 +60,28 @@ export function formatSignedKda(delta: number): string {
   return `${delta > 0 ? "+" : ""}${delta.toFixed(2)}`;
 }
 
-const heroRoleLabels: Record<string, string> = {
-  Tank: "Tank",
-  Bruiser: "Bagarreur",
-  RangedAssassin: "Assassin à distance",
-  MeleeAssassin: "Assassin au corps à corps",
-  Healer: "Soigneur",
-  Support: "Soutien",
+const heroRoleLabels: Record<"fr" | "en", Record<string, string>> = {
+  fr: {
+    Tank: "Tank",
+    Bruiser: "Bagarreur",
+    RangedAssassin: "Assassin à distance",
+    MeleeAssassin: "Assassin au corps à corps",
+    Healer: "Soigneur",
+    Support: "Soutien",
+  },
+  en: {
+    Tank: "Tank",
+    Bruiser: "Bruiser",
+    RangedAssassin: "Ranged Assassin",
+    MeleeAssassin: "Melee Assassin",
+    Healer: "Healer",
+    Support: "Support",
+  },
 };
 
-export function formatHeroRole(role: string | null): string {
-  if (role === null) return "Rôle inconnu";
-  return heroRoleLabels[role] ?? role;
+export function formatHeroRole(role: string | null, locale: "fr" | "en" = "fr"): string {
+  if (role === null) return locale === "en" ? "Unknown role" : "Rôle inconnu";
+  return heroRoleLabels[locale][role] ?? role;
 }
 
 export function formatAvg(value: number): string {

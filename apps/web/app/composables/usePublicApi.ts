@@ -9,8 +9,10 @@ export function usePublicApi<T>(
   opts: { query?: MaybeRefOrGetter<Record<string, unknown>> } = {},
 ) {
   const config = useRuntimeConfig();
-  return useFetch<T>(() => toValue(url), {
-    baseURL: config.public.apiBase as string,
-    query: computed(() => toValue(opts.query) ?? {}),
-  });
+  return withLocalizedNames(
+    useFetch<T>(() => toValue(url), {
+      baseURL: config.public.apiBase as string,
+      query: computed(() => toValue(opts.query) ?? {}),
+    }),
+  );
 }

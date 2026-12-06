@@ -42,7 +42,7 @@ const sortOptions: { value: SortMode; label: string }[] = [
 const filteredMaps = computed(() => {
   const term = search.value.trim().toLowerCase();
   const rows = (data.value?.maps ?? []).filter(
-    (m) => m.gamesPlayed > 0 && (term ? m.mapName.toLowerCase().includes(term) : true),
+    (m) => m.gamesPlayed > 0 && (term ? gameNameMatches(m.mapName, term) : true),
   );
   const sorted = [...rows];
   if (sortMode.value === "performance") sorted.sort((a, b) => a.winrate - b.winrate);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const heroRoleName = useHeroRoleName();
 import type { MatchesDashboardResponse } from "~/types/matches";
 
 /**
@@ -39,7 +40,7 @@ function gamesLabel(count: number): string {
 const roleItems = computed(() =>
   (data.value?.roles ?? []).slice(0, 3).map((role) => ({
     id: role.role ?? "unknown",
-    label: formatHeroRole(role.role),
+    label: heroRoleName(role.role),
     value: formatPercent(role.winrate),
     valueSub: gamesLabel(role.gamesPlayed),
     icon: heroRoleIcon(role.role),
@@ -50,7 +51,7 @@ const heroItems = computed(() =>
   (data.value?.heroes ?? []).slice(0, 3).map((hero) => ({
     id: hero.heroId,
     label: hero.heroName,
-    sublabel: formatHeroRole(hero.heroRole),
+    sublabel: heroRoleName(hero.heroRole),
     value: formatPercent(hero.winrate),
     valueSub: gamesLabel(hero.gamesPlayed),
     avatarLabel: initials(hero.heroName),

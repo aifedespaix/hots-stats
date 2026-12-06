@@ -1,6 +1,6 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import talentIndexJson from "~/data/talent-index.json";
-import type { HeroTalentFile, TalentIndex, TalentLanguage } from "~/types/talents";
+import type { HeroTalentFile, TalentIndex } from "~/types/talents";
 
 /**
  * Talent details (descriptions FR/EN, positions in each tier, last change)
@@ -65,30 +65,14 @@ export async function ensureHeroTalents(heroName: string): Promise<HeroTalentFil
 }
 
 /**
- * Which language talent names/descriptions are shown in: "fr", "en", or
- * "both" (French first, English beside it). Kept in a cookie so SSR renders
- * the same names as the client.
+ * Language talent names/descriptions are shown in: the site's language
+ * (useAppLocale), the same one as the rest of the interface.
  */
 export function useTalentLanguage() {
-  const cookie = useCookie<TalentLanguage>("talent-lang", {
-    default: () => "fr",
-    maxAge: 60 * 60 * 24 * 365,
-    sameSite: "lax",
-  });
-  const language = useState<TalentLanguage>("talent-lang", () =>
-    cookie.value === "en" || cookie.value === "both" ? cookie.value : "fr",
-  );
-  /** Language of the main label. */
-  const primary = computed<"fr" | "en">(() => (language.value === "en" ? "en" : "fr"));
-  /** Language shown next to it, if any. */
-  const secondary = computed<"fr" | "en" | null>(() => (language.value === "both" ? "en" : null));
-  function setLanguage(value: TalentLanguage) {
-    language.value = value;
-    cookie.value = value;
-  }
-  /** Talent display name in the main language (falls back to English, then to the spaced-out key). */
+  const { locale } = useAppLocale();
+  /** Talent display name in the site's language (falls back to English, then to the spaced-out key). */
   function talentName(talentId: string, heroName: string): string {
-    return formatTalentName(talentId, heroName, primary.value);
+    return formatTalentName(talentId, heroName, locale.value);
   }
-  return { language, primary, secondary, setLanguage, talentName };
+  return { primary: locale, talentName };
 }
