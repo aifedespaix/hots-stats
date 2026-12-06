@@ -8,7 +8,12 @@ HotS Analytics: a Heroes of the Storm stats-tracking app. A Windows daemon (Pyth
 `.StormReplay` files and POSTs the extracted stats to an API (Hono/Bun); a Nuxt frontend renders
 them. Monorepo managed with Bun workspaces.
 
-- **`apps/web`** — Nuxt 3 (SSR) + Nuxt UI, Pinia, Chart.js.
+- **`apps/web`** — Nuxt (SSR) + Nuxt UI, Pinia, Chart.js. `/` is the public **landing page**, prerendered
+  at build time (SSG: `routeRules` + `nitro.prerender` in `nuxt.config.ts`, `crawlLinks: false`, so nothing
+  session-dependent is ever rendered at build); it must not read the session during render -- a signed-in
+  visitor is sent to `/dashboard` client-side after hydration. The dashboard lives at `/dashboard`; every other
+  route is server-rendered behind the `auth` middleware. Landing data (the hero timeline) is a static trim of a
+  real replay in `app/data/landing-match.ts`; its screenshots are `public/screens/*.webp`.
 - **`apps/api`** — Hono on Bun; session-cookie auth for the web app, Personal Access Token
   (Bearer) auth for the daemon.
 - **`packages/db`** — Drizzle ORM schema/client for PostgreSQL (`packages/db/src/schema/`).

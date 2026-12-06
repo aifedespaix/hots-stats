@@ -3,7 +3,7 @@ definePageMeta({ layout: "blank" });
 
 const { data } = await useAuthUser();
 if (data.value?.user) {
-  await navigateTo("/");
+  await navigateTo("/dashboard");
 }
 
 const { data: providers } = await useAuthProviders();

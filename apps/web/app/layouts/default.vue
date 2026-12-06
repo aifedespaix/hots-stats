@@ -23,7 +23,7 @@ const { open: openCommandPalette } = useCommandPalette();
 // (when applicable) is appended last of all -- a rare, power-user-only
 // entry, kept out of the fixed mobile bottom bar below.
 const navItems = computed<NavItem[]>(() => [
-  { to: "/", label: "Dashboard", icon: "i-heroicons-squares-2x2", featured: true },
+  { to: "/dashboard", label: "Dashboard", icon: "i-heroicons-squares-2x2", featured: true },
   { to: "/upload", label: "Upload", icon: "i-heroicons-cloud-arrow-up" },
   { to: "/draft", label: "Live Draft", icon: "i-heroicons-bolt" },
   { to: "/matches", label: "Historique", icon: "i-heroicons-clock" },
@@ -53,14 +53,13 @@ const mobileNavRight: NavItem[] = [
   { to: "/heroes", label: "Héros", icon: "i-heroicons-fire" },
 ];
 const mobileDashboardItem: NavItem = {
-  to: "/",
+  to: "/dashboard",
   label: "Dashboard",
   icon: "i-heroicons-squares-2x2",
   featured: true,
 };
 
 function isActive(to: string) {
-  if (to === "/") return route.path === "/";
   return route.path === to || route.path.startsWith(`${to}/`);
 }
 
@@ -87,7 +86,7 @@ function navChip(item: NavItem): { show: boolean; text?: string } | null {
 
 async function handleLogout() {
   await logout();
-  await navigateTo("/login");
+  await navigateTo("/");
 }
 </script>
 
@@ -96,7 +95,7 @@ async function handleLogout() {
     <header
       class="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-3 backdrop-blur sm:px-6"
     >
-      <NuxtLink to="/" class="flex shrink-0 items-center gap-2.5">
+      <NuxtLink to="/dashboard" class="flex shrink-0 items-center gap-2.5">
         <img src="/favicon.svg" alt="" width="32" height="32" class="h-8 w-8">
         <span class="hidden font-heading text-lg font-semibold tracking-tight sm:inline">HotS Analytics</span>
       </NuxtLink>
