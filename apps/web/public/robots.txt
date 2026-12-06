@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /u/
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /matches
+Disallow: /heroes
+Disallow: /maps
+Disallow: /players
+Disallow: /settings
+Disallow: /upload
+Disallow: /daemon
