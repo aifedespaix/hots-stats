@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { TALENT_ANALYZER_MIN_GAMES_DEFAULT, TALENT_TIERS } from "@hots-stats/shared-types";
 import type { HeroListResponse } from "~/types/analytics";
-import type { MapDetailResponse, MapHubResponse } from "~/types/maps";
+import type { MapHubResponse } from "~/types/maps";
 import type { TalentAnalyzerResponse } from "~/types/talent-analyzer";
 
 definePageMeta({ middleware: "auth" });
@@ -17,8 +17,11 @@ useSeoMeta({
 });
 
 const route = useRoute();
+const router = useRouter();
 const config = useRuntimeConfig();
 const gameModeStore = useGameModeStore();
+const accountsStore = useAccountsStore();
+const { data: authData } = useAuthUser();
 
 const { scope, saving: scopeSaving, setScope } = useHeroStatsScope();
 
@@ -122,7 +125,7 @@ const modeLabel: Record<Mode, string> = {
 };
 
 // --- Pins: which talent is locked at which tier, narrowing the population every later tier is computed against ---
-const pins = ref<Partial<Record<number, { talentId: string; talentName: string }>>>({});
+const pins = ref<TalentPins>(parseTalentPins(route.query.pins));
 
 function togglePin(tier: number, talentId: string, talentName: string) {
   if (pins.value[tier]?.talentId === talentId) {
@@ -148,68 +151,96 @@ watch([heroId, mapId], () => {
   resetPins();
 });
 
-const pinsQueryString = computed(() =>
-  Object.entries(pins.value)
-    .map(([tier, pin]) => `${tier}:${pin?.talentId}`)
-    .join(","),
-);
+const pinsQueryString = computed(() => serializeTalentPins(pins.value));
+
+// Hero, map and pins live in the URL: an analysis can be shared, reloaded or
+// reopened. `replace`, not `push`: every pin click would otherwise pile up a
+// history entry.
+watch([heroId, mapId, pins], () => {
+  const query = talentAnalyzerRouteQuery(route.query, { heroId: heroId.value, mapId: mapId.value, pins: pins.value });
+  router.replace({ query: query as Record<string, string> });
+});
 
 // --- Talent Analyzer fetch: client-only, driven by hero/map/scope/pins/reliability ---
+// Same global filters as every `useApiFetch` call (game mode *and* account
+// selection), assembled by the same helpers so this one can't drift.
+const analyzerQuery = computed(() =>
+  heroId.value
+    ? buildApiQuery({
+        base: {
+          heroId: heroId.value,
+          ...(mapId.value ? { mapId: mapId.value } : {}),
+          scope: scope.value,
+          ...(pinsQueryString.value ? { pins: pinsQueryString.value } : {}),
+          minGames: minGames.value,
+        },
+        mode: gameModeStore.modeQueryParam,
+        accounts: accountsScopeParam(accountsStore, authData.value?.user),
+      })
+    : null,
+);
+
 const analyzerData = ref<TalentAnalyzerResponse | null>(null);
 const analyzerPending = ref(false);
+const analyzerError = ref(false);
+let analyzerController: AbortController | null = null;
 
 async function loadAnalyzer() {
-  if (!heroId.value) {
+  // Only the latest request may write: a slower, older response (quick pin
+  // clicks, dragging the reliability slider) must never overwrite a newer one.
+  analyzerController?.abort();
+  const query = analyzerQuery.value;
+  if (!query) {
+    analyzerController = null;
     analyzerData.value = null;
-    return;
-  }
-  analyzerPending.value = true;
-  try {
-    analyzerData.value = await $fetch<TalentAnalyzerResponse>("/talent-analyzer", {
-      baseURL: config.public.apiBase,
-      credentials: "include",
-      query: {
-        heroId: heroId.value,
-        ...(mapId.value ? { mapId: mapId.value } : {}),
-        scope: scope.value,
-        mode: gameModeStore.modeQueryParam,
-        ...(pinsQueryString.value ? { pins: pinsQueryString.value } : {}),
-        minGames: minGames.value,
-      },
-    });
-  } finally {
     analyzerPending.value = false;
-  }
-}
-
-// --- "Carte seule" mode: reuse the map detail endpoint's meta-heroes list ---
-const mapMetaData = ref<MapDetailResponse | null>(null);
-const mapMetaPending = ref(false);
-
-async function loadMapMeta() {
-  if (heroId.value || !mapId.value) {
-    mapMetaData.value = null;
+    analyzerError.value = false;
     return;
   }
-  mapMetaPending.value = true;
+  const controller = new AbortController();
+  analyzerController = controller;
+  analyzerPending.value = true;
+  analyzerError.value = false;
   try {
-    mapMetaData.value = await $fetch<MapDetailResponse>(`/maps/${mapId.value}`, {
+    const data = await $fetch<TalentAnalyzerResponse>("/talent-analyzer", {
       baseURL: config.public.apiBase,
       credentials: "include",
+      query,
+      signal: controller.signal,
     });
+    if (analyzerController === controller) analyzerData.value = data;
+  } catch {
+    if (analyzerController === controller) {
+      analyzerData.value = null;
+      analyzerError.value = true;
+    }
   } finally {
-    mapMetaPending.value = false;
+    if (analyzerController === controller) analyzerPending.value = false;
   }
 }
 
 if (import.meta.client) {
-  watch(
-    [heroId, mapId, scope, pinsQueryString, minGames, () => gameModeStore.modeQueryParam],
-    loadAnalyzer,
-    { immediate: true },
-  );
-  watch([heroId, mapId], loadMapMeta, { immediate: true });
+  watch(analyzerQuery, loadAnalyzer, { immediate: true, deep: true });
 }
+
+// --- "Carte seule" mode: the heroes played on this map, from the Hero select's
+// own list (`/heroes?mapId=`) -- so it follows the scope toggle, the game mode
+// and the account selection like the rest of the page. ---
+const mapHeroRows = computed(() => {
+  const heroes = (heroesData.value?.heroes ?? []).filter((h) => h.gamesPlayed > 0);
+  const totalPicks = heroes.reduce((sum, h) => sum + h.gamesPlayed, 0);
+  return heroes
+    .map((h) => ({
+      heroId: h.heroId,
+      heroName: h.heroName,
+      heroRole: h.heroRole,
+      gamesPlayed: h.gamesPlayed,
+      winrate: h.winrate,
+      pickRate: totalPicks > 0 ? h.gamesPlayed / totalPicks : 0,
+      score: wilsonLowerBound(h.wins, h.gamesPlayed),
+    }))
+    .sort((a, b) => b.score - a.score);
+});
 
 function pickHeroFromMeta(pickedHeroId: string) {
   heroId.value = pickedHeroId;
@@ -292,7 +323,7 @@ async function loadBuildCode() {
 }
 
 function applyBuild(row: { picks: { tier: number; talentId: string; talentName: string }[] }) {
-  const next: Partial<Record<number, { talentId: string; talentName: string }>> = {};
+  const next: TalentPins = {};
   for (const pick of row.picks) next[pick.tier] = { talentId: pick.talentId, talentName: pick.talentName };
   pins.value = next;
 }
@@ -425,8 +456,8 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
     <!-- Carte seule: pas de héros choisi -> table méta, chaque héros ouvre son board -->
     <div v-if="mode === 'map'">
       <UiStateCard v-if="!mapId" state="empty" message="Choisis un héros, une carte, ou les deux pour démarrer une analyse." />
-      <UiStateCard v-else-if="mapMetaPending" state="loading" />
-      <UiPanel v-else title="Héros les plus forts sur cette carte" :count="mapMetaData?.metaHeroes.length">
+      <UiStateCard v-else-if="mapHeroRows.length === 0" state="empty" message="Aucune partie sur cette carte avec ces filtres." />
+      <UiPanel v-else title="Héros les plus forts sur cette carte" :count="mapHeroRows.length">
         <UiTableScrollPanel max-height="50vh">
         <UiDataTable
           :columns="[
@@ -436,7 +467,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
             { key: 'pickRate', label: 'Pickrate', numeric: true },
             { key: 'gamesPlayed', label: 'Parties', numeric: true },
           ]"
-          :rows="mapMetaData?.metaHeroes ?? []"
+          :rows="mapHeroRows"
           row-key="heroId"
           clickable
           mobile-secondary-key="heroRole"
@@ -501,7 +532,12 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           trait, pas au winrate affiché, pour ne jamais laisser un talent joué une fois passer devant un build éprouvé.
         </p>
 
-        <UiStateCard v-if="analyzerPending && !analyzerData" state="loading" />
+        <div v-if="analyzerError" class="space-y-2">
+          <UiStateCard state="error" message="L'analyse n'a pas pu être chargée." />
+          <UButton size="sm" color="neutral" variant="soft" icon="i-heroicons-arrow-path" @click="loadAnalyzer">Réessayer</UButton>
+        </div>
+
+        <UiStateCard v-else-if="analyzerPending && !analyzerData" state="loading" />
 
         <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div v-for="tier in TALENT_TIERS" :key="tier" class="rounded-lg border border-border bg-surface p-3">
