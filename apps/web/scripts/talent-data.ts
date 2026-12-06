@@ -176,3 +176,9 @@ export function lastChangedVersion(history: { version: string; signature: string
   while (index > 0 && history[index - 1]!.signature === final) index--;
   return index === 0 ? null : history[index]!.version;
 }
+
+/** Newest live (non-PTR) version of heroes-data2's `.version.json` list, or null. */
+export function latestLiveVersion(versions: string[]): string | null {
+  const live = versions.filter((v) => !/_ptr$/i.test(v));
+  return live.length > 0 ? live[live.length - 1]! : null;
+}

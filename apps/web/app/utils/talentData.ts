@@ -170,3 +170,23 @@ export function talentTreeRows<S extends { tier: number; talentId: string; pickR
     .map((s) => ({ talentId: s.talentId, talent: null, stats: s }));
   return [...rows, ...extra];
 }
+
+/**
+ * /admin notice when players upload games of a build newer than the talent data
+ * (`latestSeenBaseBuild` of GET /admin/errors/new-build vs. talent-index.json): the daily
+ * talent-data-sync workflow picks the new data up as soon as heroes-data2 publishes it.
+ * Null when the data is current (or nothing was uploaded yet).
+ */
+export function talentDataNotice(
+  latestSeenBaseBuild: number | null | undefined,
+  dataVersion: string,
+): { title: string; description: string } | null {
+  const dataBuild = buildOfVersion(dataVersion);
+  if (!latestSeenBaseBuild || dataBuild === null || latestSeenBaseBuild <= dataBuild) return null;
+  return {
+    title: `Talents : données du patch ${patchLabel(dataVersion)} (build ${dataBuild}), parties reçues en build ${latestSeenBaseBuild}`,
+    description:
+      "La synchro automatique (workflow « Talent data sync », chaque jour) mettra les descriptions à jour dès que " +
+      "les données de ce patch seront publiées. En attendant, les nouveaux talents s'affichent sans description.",
+  };
+}

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -8,6 +8,7 @@ import {
   gameTextToHtml,
   gameTextToPlain,
   lastChangedVersion,
+  latestLiveVersion,
   normalizeHeroKey,
   talentSignature,
   type JsonPatchOp,
@@ -35,7 +36,13 @@ import {
  *  - app/data/talent-catalog.json: adds talents the catalog
  *    (scripts/sync-talents.ts) doesn't know yet, with their icons.
  *
- *   bun run scripts/sync-talent-details.ts
+ *   bun run scripts/sync-talent-details.ts            # always regenerate
+ *   bun run scripts/sync-talent-details.ts --if-newer # only if heroes-data2 has a newer live build
+ *
+ * `--if-newer` is what .github/workflows/talent-data-sync.yml runs every day: it
+ * exits early (nothing written) unless heroes-data2's newest live build is
+ * above `talent-index.json`'s, and reports `updated`/`version` to
+ * $GITHUB_OUTPUT when run in Actions.
  *
  * Re-run after each HotS patch (and after scripts/sync-talents.ts if you run
  * it, since that one rewrites the catalog from scratch).
@@ -223,9 +230,32 @@ interface Snapshot {
   heroNames: { en: Record<string, string>; fr: Record<string, string> };
 }
 
+/** Step outputs for GitHub Actions (no-op elsewhere). */
+async function writeOutput(values: Record<string, string>) {
+  const file = process.env.GITHUB_OUTPUT;
+  if (!file) return;
+  const lines = Object.entries(values).map(([k, v]) => `${k}=${v}\n`).join("");
+  await appendFile(file, lines);
+}
+
 async function main() {
   await mkdir(CACHE_DIR, { recursive: true });
   await mkdir(HERO_FILES_DIR, { recursive: true });
+
+  const versionMeta = await fetchJson<{ versions: string[] }>(`${DATA2_BASE}/.version.json`, "v2/version.json", { cache: false });
+  if (!versionMeta) throw new Error("Cannot download heroes-data2's .version.json");
+  if (process.argv.includes("--if-newer")) {
+    const current = (JSON.parse(await readFile(INDEX_PATH, "utf8")) as { version: string }).version;
+    const available = latestLiveVersion(versionMeta.versions);
+    const currentBuild = buildOfVersion(current) ?? 0;
+    const availableBuild = buildOfVersion(available) ?? 0;
+    if (availableBuild <= currentBuild) {
+      console.log(`Talent data up to date (${current}; newest live source build: ${available ?? "none"}).`);
+      await writeOutput({ updated: "false", version: current });
+      return;
+    }
+    console.log(`Newer live build ${available} (current ${current}): syncing.`);
+  }
 
   // 1. Legacy (archived repo) live builds: only English signatures are needed.
   const history: { version: string; signatures: Map<string, string> }[] = [];
@@ -265,8 +295,6 @@ async function main() {
   }
 
   // 2. heroes-data2: replay full + patches, in order.
-  const versionMeta = await fetchJson<{ versions: string[] }>(`${DATA2_BASE}/.version.json`, "v2/version.json", { cache: false });
-  if (!versionMeta) throw new Error("Cannot download heroes-data2's .version.json");
   let herodata: JsonValue = null;
   let enus: JsonValue = null;
   let frfr: JsonValue = null;
@@ -417,6 +445,7 @@ async function main() {
   await writeFile(CATALOG_PATH, `${JSON.stringify(sortKeys(catalog))}\n`);
 
   const changed = [...changedIn.values()].filter(Boolean).length;
+  await writeOutput({ updated: "true", version: latest.version });
   console.log(`Version ${latest.version}, history since ${index.trackedSince} (${history.length} live builds).`);
   console.log(`${latest.talentsEn.length} talents in ${byHero.size} heroes, ${changed} changed within the tracked history.`);
   if (missingIcons.length) console.log(`Missing icons: ${missingIcons.join(", ")}`);

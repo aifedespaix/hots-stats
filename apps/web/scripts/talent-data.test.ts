@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { applyJsonPatch, gameTextToHtml, gameTextToPlain, lastChangedVersion, talentSignature, withLevelScaling } from "./talent-data";
+import {
+  applyJsonPatch,
+  gameTextToHtml,
+  gameTextToPlain,
+  lastChangedVersion,
+  latestLiveVersion,
+  talentSignature,
+  withLevelScaling,
+} from "./talent-data";
 
 describe("applyJsonPatch", () => {
   it("applies add/replace/remove on objects and arrays, with escaped pointer tokens", () => {
@@ -55,5 +63,12 @@ describe("talentSignature / lastChangedVersion", () => {
     expect(lastChangedVersion(h(["a", "b", "b"]))).toBe("v1");
     expect(lastChangedVersion(h([null, null, "a"]))).toBe("v2");
     expect(lastChangedVersion(h(["a", "b", "a"]))).toBe("v2");
+  });
+});
+
+describe("latestLiveVersion", () => {
+  it("skips PTR builds", () => {
+    expect(latestLiveVersion(["2.57.1.98746", "2.57.1.98785", "2.58.0.99000_ptr"])).toBe("2.57.1.98785");
+    expect(latestLiveVersion(["2.58.0.99000_ptr"])).toBeNull();
   });
 });

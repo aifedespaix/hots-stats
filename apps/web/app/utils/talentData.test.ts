@@ -6,6 +6,7 @@ import {
   encodeTalentBuild,
   normalizeHeroKey,
   patchLabel,
+  talentDataNotice,
   talentTreeRows,
   talentVersionStatus,
   talentsOfBuild,
@@ -137,5 +138,16 @@ describe("talentTreeRows", () => {
   });
   it("falls back to stats alone without a file", () => {
     expect(talentTreeRows(null, stats, 1).map((r) => r.talentId)).toEqual(["A2", "Retired2", "Retired"]);
+  });
+});
+
+describe("talentDataNotice", () => {
+  it("flags uploads newer than the talent data only", () => {
+    expect(talentDataNotice(null, "2.57.1.98785")).toBeNull();
+    expect(talentDataNotice(98785, "2.57.1.98785")).toBeNull();
+    expect(talentDataNotice(98000, "2.57.1.98785")).toBeNull();
+    expect(talentDataNotice(99100, "2.57.1.98785")?.title).toBe(
+      "Talents : données du patch 2.57.1 (build 98785), parties reçues en build 99100",
+    );
   });
 });
