@@ -98,18 +98,13 @@ const verdictClass: Record<Verdict["tone"], string> = {
 
 const talentTiers = [1, 4, 7, 10, 13, 16, 20] as const;
 
-const talentsByTier = computed(() => {
-  const map = new Map<number, HeroTalentsResponse["talents"]>();
-  for (const talent of talentsData.value?.talents ?? []) {
-    const list = map.get(talent.tier) ?? [];
-    list.push(talent);
-    map.set(talent.tier, list);
-  }
-  for (const list of map.values()) {
-    list.sort((a, b) => b.pickRate - a.pickRate);
-  }
-  return map;
-});
+// Every talent of the current patch (scripts/sync-talent-details.ts), with
+// this hero's stats where it was picked; retired talents still in old games'
+// stats come last. Before the talent file loads: the stats alone.
+const { file: talentFile } = useHeroTalents(() => data.value?.hero.heroName);
+function talentTree(tier: number) {
+  return talentTreeRows(talentFile.value, talentsData.value?.talents ?? [], tier);
+}
 
 const heroModeStore = useGameModeStore();
 // A 404 here usually means "no game with this hero *in the active modes*",
@@ -272,30 +267,47 @@ const heroErrorMessage = computed(() => {
     </div>
 
     <div>
-      <h2 class="mb-3 font-heading text-lg font-medium">Talents par palier</h2>
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-heading text-lg font-medium">Arbre de talents</h2>
+        <TalentLanguageToggle />
+      </div>
+      <p class="mb-3 text-xs text-muted">
+        Tous les talents du patch {{ patchLabel(TALENT_INDEX.version) }}, dans l'ordre du jeu -- survole-en un pour sa
+        description. Les talents jamais pris sont grisés, les anciens talents (retirés depuis) listés à la fin.
+      </p>
       <div class="grid gap-4 md:grid-cols-2">
         <div
           v-for="tier in talentTiers"
           :key="tier"
           class="rounded-lg border border-border bg-surface p-4"
         >
-          <h3 class="mb-2 font-heading text-sm font-medium text-muted">Palier {{ tier }}</h3>
-          <div v-if="(talentsByTier.get(tier)?.length ?? 0) === 0" class="text-sm text-muted">
+          <h3 class="mb-2 font-heading text-sm font-medium text-muted">Niveau {{ tier }}</h3>
+          <div v-if="talentTree(tier).length === 0" class="text-sm text-muted">
             Aucune donnée.
           </div>
           <ul v-else class="space-y-2">
             <li
-              v-for="talent in talentsByTier.get(tier)"
-              :key="talent.talentId"
+              v-for="row in talentTree(tier)"
+              :key="row.talentId"
               class="flex items-center justify-between gap-2 text-sm"
+              :class="row.stats ? '' : 'opacity-50'"
             >
-              <UiTalentLabel :talent-name="talent.talentName" :hero-name="data.hero.heroName" />
-              <span class="flex shrink-0 gap-3 font-mono text-xs text-muted">
-                <span>{{ formatPercent(talent.pickRate) }} pick</span>
-                <span :class="TONE_TEXT_CLASS[winrateTone(talent.winrate)]">
-                  {{ formatPercent(talent.winrate) }} win
+              <span class="flex min-w-0 items-center gap-1.5">
+                <span v-if="row.talent" class="w-3 shrink-0 text-center font-mono text-[10px] text-muted">{{ row.talent.sort }}</span>
+                <UiTalentLabel :talent-name="row.talentId" :hero-name="data.hero.heroName" />
+                <span
+                  v-if="!row.talent && talentFile"
+                  class="shrink-0 rounded bg-border/60 px-1.5 py-px text-[10px] text-muted"
+                  title="Talent qui n'existe plus dans le jeu : stats issues d'anciennes parties"
+                >ancien</span>
+              </span>
+              <span v-if="row.stats" class="flex shrink-0 gap-3 font-mono text-xs text-muted">
+                <span>{{ formatPercent(row.stats.pickRate) }} pick</span>
+                <span :class="TONE_TEXT_CLASS[winrateTone(row.stats.winrate)]">
+                  {{ formatPercent(row.stats.winrate) }} win
                 </span>
               </span>
+              <span v-else class="shrink-0 text-xs text-muted">jamais pris</span>
             </li>
           </ul>
         </div>

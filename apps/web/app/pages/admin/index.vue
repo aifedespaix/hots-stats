@@ -45,6 +45,9 @@ const { data: newBuild } = await useApiFetch<NewBuildAlert>("/admin/errors/new-b
   withAccounts: false,
 });
 const banner = computed(() => newBuildBanner(newBuild.value));
+// Same newest uploaded build vs. the bundled talent data (scripts/sync-talent-details.ts, synced
+// daily by .github/workflows/talent-data-sync.yml).
+const talentNotice = computed(() => talentDataNotice(newBuild.value?.latestSeenBaseBuild, TALENT_INDEX.version));
 </script>
 
 <template>
@@ -60,6 +63,15 @@ const banner = computed(() => newBuildBanner(newBuild.value));
       :title="banner.title"
       :description="banner.description"
       :actions="[{ label: 'Matchs décodés par fallback', to: '/admin/errors', color: 'warning', variant: 'outline' }]"
+    />
+
+    <UAlert
+      v-if="talentNotice"
+      color="info"
+      variant="subtle"
+      icon="i-heroicons-sparkles"
+      :title="talentNotice.title"
+      :description="talentNotice.description"
     />
 
     <div class="grid gap-3 sm:grid-cols-2">

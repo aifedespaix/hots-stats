@@ -1,0 +1,64 @@
+name: Talent data sync
+
+# Daily: does HeroesToolChest/heroes-data2 (talent data extracted from the game files) have a live
+# build newer than apps/web/app/data/talent-index.json? If so, regenerate the talent files
+# (apps/web/scripts/sync-talent-details.ts --if-newer), run the web tests and push the result
+# straight to main -- no command to type after a HotS patch. Nothing is committed when the data is
+# already current. The source usually publishes a patch's data within a few days of the patch;
+# meanwhile the web app flags talents of newer games as "pas encore disponibles", and /admin shows
+# that uploaded games are ahead of the talent data (latestSeenBaseBuild vs. talent-index.json).
+
+on:
+  schedule:
+    - cron: "43 4 * * *" # every day 04:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: talent-data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Sync talent data if the source has a newer live build
+        id: sync
+        working-directory: apps/web
+        run: bun run scripts/sync-talent-details.ts --if-newer
+
+      - name: Web tests
+        if: steps.sync.outputs.updated == 'true'
+        run: bun run --filter './apps/web' test
+
+      - name: Commit and push to main
+        if: steps.sync.outputs.updated == 'true'
+        env:
+          VERSION: ${{ steps.sync.outputs.version }}
+        run: |
+          git add apps/web/app/data apps/web/public/data/talents apps/web/public/images/talents
+          if git diff --cached --quiet; then
+            echo "No change to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(web): talent data for HotS ${VERSION}"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main
+          done
+          exit 1

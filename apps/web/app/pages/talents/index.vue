@@ -107,6 +107,8 @@ const mapOptions = computed<MapSelectItem[]>(() =>
 
 const selectedHeroName = computed(() => heroesData.value?.heroes.find((h) => h.heroId === heroId.value)?.heroName ?? "");
 
+const { primary: talentLang } = useTalentLanguage();
+
 type Mode = "hero" | "map" | "both";
 const mode = computed<Mode>(() => {
   if (heroId.value && mapId.value) return "both";
@@ -232,13 +234,14 @@ const buildColumns = [
   { key: "build", label: "Build" },
   { key: "winrate", label: "Winrate", numeric: true, sortable: false },
   { key: "gamesPlayed", label: "Parties", numeric: true, sortable: false },
+  { key: "code", label: "Code", sortable: false },
 ];
 
 const buildRows = computed(() =>
   (analyzerData.value?.topBuilds ?? []).map((build, index) => ({
     id: `${index}`,
     rank: index + 1,
-    build: build.picks.map((p) => formatTalentName(p.talentName, selectedHeroName.value)).join(" -> "),
+    build: build.picks.map((p) => formatTalentName(p.talentName, selectedHeroName.value, talentLang.value)).join(" -> "),
     winrate: build.winrate,
     gamesPlayed: build.gamesPlayed,
     wilsonLowerBound: build.wilsonLowerBound,
@@ -246,7 +249,49 @@ const buildRows = computed(() =>
   })),
 );
 
-function applyBuild(row: (typeof buildRows.value)[number]) {
+// --- In-game build codes ([T1321231,Stitches]) ---
+const pinnedPicks = computed(() => orderedPins.value.map((pin) => ({ tier: pin.tier, talentId: pin.talentId })));
+
+const buildCodeInput = ref("");
+const buildCodeError = ref<string | null>(null);
+
+/**
+ * Pastes a build code: switches to its hero if needed and pins its talents,
+ * so the board shows how that exact build performs (tiers it leaves at 0 stay
+ * free). Positions are read against the current patch's talents.
+ */
+async function loadBuildCode() {
+  buildCodeError.value = null;
+  const decoded = decodeTalentBuild(buildCodeInput.value);
+  if (!decoded) {
+    buildCodeError.value = "Code non reconnu -- format attendu : [T1321231,Héros]";
+    return;
+  }
+  const fileName = heroTalentFileName(decoded.hero);
+  const hero = fileName ? heroesData.value?.heroes.find((h) => heroTalentFileName(h.heroName) === fileName) : undefined;
+  if (!hero) {
+    buildCodeError.value = `Héros « ${decoded.hero} » introuvable dans tes statistiques.`;
+    return;
+  }
+  const file = await ensureHeroTalents(hero.heroName);
+  if (!file) {
+    buildCodeError.value = "Talents de ce héros indisponibles.";
+    return;
+  }
+  const resolved = talentsOfBuild(file, decoded);
+  const invalid = decoded.positions.some((position, index) => position !== null && !resolved[index]);
+  const next: Partial<Record<number, { talentId: string; talentName: string }>> = {};
+  for (const entry of resolved) if (entry) next[entry.tier] = { talentId: entry.talent.id, talentName: entry.talent.id };
+  if (heroId.value !== hero.heroId) {
+    heroId.value = hero.heroId;
+    await nextTick(); // let the hero watcher reset the pins first
+  }
+  pins.value = next;
+  buildCodeInput.value = "";
+  if (invalid) buildCodeError.value = "Certaines positions du code n'existent pas au patch actuel : paliers laissés libres.";
+}
+
+function applyBuild(row: { picks: { tier: number; talentId: string; talentName: string }[] }) {
   const next: Partial<Record<number, { talentId: string; talentName: string }>> = {};
   for (const pick of row.picks) next[pick.tier] = { talentId: pick.talentId, talentName: pick.talentName };
   pins.value = next;
@@ -361,6 +406,22 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
       <span v-if="analyzerData && heroId"> -- {{ analyzerData.gamesPlayed }} parties correspondantes</span>
     </p>
 
+    <div class="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center">
+      <form class="flex min-w-0 flex-1 items-center gap-2" @submit.prevent="loadBuildCode">
+        <UIcon name="i-heroicons-clipboard-document-list" class="h-4 w-4 shrink-0 text-muted" />
+        <UInput
+          v-model="buildCodeInput"
+          size="sm"
+          class="min-w-0 flex-1"
+          placeholder="Coller un code de build : [T1321231,Stitches]"
+          aria-label="Code de build à charger"
+        />
+        <UButton type="submit" size="sm" color="neutral" variant="soft" :disabled="!buildCodeInput.trim()">Charger</UButton>
+      </form>
+      <TalentLanguageToggle class="self-end sm:self-auto" />
+    </div>
+    <p v-if="buildCodeError" class="-mt-3 text-xs text-accent">{{ buildCodeError }}</p>
+
     <!-- Carte seule: pas de héros choisi -> table méta, chaque héros ouvre son board -->
     <div v-if="mode === 'map'">
       <UiStateCard v-if="!mapId" state="empty" message="Choisis un héros, une carte, ou les deux pour démarrer une analyse." />
@@ -407,16 +468,16 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
             class="flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 text-xs font-medium text-brand"
             @click="unpinTier(pin.tier)"
           >
-            <span>P{{ pin.tier }} -- {{ formatTalentName(pin.talentName, selectedHeroName) }}</span>
+            <span>P{{ pin.tier }} -- {{ formatTalentName(pin.talentName, selectedHeroName, talentLang) }}</span>
             <UIcon name="i-heroicons-x-mark" class="h-3 w-3" />
           </button>
         </template>
+        <TalentBuildCodeButton class="ml-auto" :hero-name="selectedHeroName" :picks="pinnedPicks" label="Copier le code" />
         <UButton
           size="xs"
           color="neutral"
           variant="soft"
           icon="i-heroicons-arrow-path"
-          class="ml-auto"
           @click="resetPins"
         >
           Réinitialiser
@@ -447,7 +508,7 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
             <h3 class="mb-2 font-heading text-sm font-medium text-muted">Palier {{ tier }}</h3>
 
             <div v-if="pinnedOption(tier)" class="rounded-md border border-brand/40 bg-brand/10 p-2.5">
-              <p class="text-sm font-medium">{{ formatTalentName(pinnedOption(tier)!.talentName, selectedHeroName) }}</p>
+              <UiTalentLabel class="text-sm font-medium" :talent-name="pinnedOption(tier)!.talentName" :hero-name="selectedHeroName" :size="28" show-alternatives />
               <p class="mt-1 font-mono text-xs text-muted">
                 {{ formatPercent(pinnedOption(tier)!.winrate) }} win -- {{ pinnedOption(tier)!.picks }} parties (100% du palier)
               </p>
@@ -506,14 +567,20 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
         <div v-if="buildRows.length > 1" class="rounded-lg border border-border bg-surface p-4">
           <h2 class="mb-1 font-heading text-sm font-medium">Carte des builds</h2>
           <p class="mb-3 text-xs text-muted">
-            Les {{ Math.min(buildRows.length, 8) }} builds les mieux classés, superposés palier par palier -- suis le
-            trait le plus opaque pour voir le build recommandé se détacher des variantes.
+            Le build le mieux classé, puis ce que chaque variante change par rapport à lui. « Appliquer » épingle tout
+            le build dans le board ci-dessus.
           </p>
-          <ChartsBuildFlowDiagram :builds="analyzerData?.topBuilds ?? []" :hero-name="selectedHeroName" />
+          <TalentBuildMap :builds="analyzerData?.topBuilds ?? []" :hero-name="selectedHeroName" @apply="applyBuild" />
         </div>
 
         <UiPanel title="Top builds complets" :count="buildRows.length">
           <UiDataTable :columns="buildColumns" :rows="buildRows" row-key="id" clickable @row-click="(row) => applyBuild(row as (typeof buildRows)[number])">
+            <template #cell-code="{ row }">
+              <TalentBuildCodeButton
+                :hero-name="selectedHeroName"
+                :picks="(row.picks as (typeof buildRows)[number]['picks']).map((p) => ({ tier: p.tier, talentId: p.talentId }))"
+              />
+            </template>
             <template #cell-winrate="{ row }">
               <span :class="TONE_TEXT_CLASS[winrateTone(row.winrate as number)]">
                 {{ formatPercent(row.winrate as number) }}
@@ -522,7 +589,8 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
           </UiDataTable>
           <p class="mt-3 text-xs text-muted">
             Triés par borne basse de Wilson (95%), pas par winrate brut -- un build gagné une fois ne passe pas devant
-            un build éprouvé. Clique une ligne pour l'épingler entièrement.
+            un build éprouvé. Clique une ligne pour l'épingler entièrement, ou copie son code de build pour le charger
+            en jeu (à coller dans le chat).
           </p>
         </UiPanel>
       </template>

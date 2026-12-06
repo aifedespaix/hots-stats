@@ -585,6 +585,7 @@ export const matchesRoute = new Hono<Env>()
         mapId: matches.mapId,
         mapName: maps.name,
         region: matches.region,
+        gameVersion: matches.gameVersion,
         parserVersion: matches.parserVersion,
       })
       .from(matches)

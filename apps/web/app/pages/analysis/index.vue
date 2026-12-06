@@ -112,7 +112,11 @@ const filteredTalents = computed(() => {
   const term = talentsSearch.value.trim().toLowerCase();
   const rows = (weaknesses.value?.talents ?? []).filter((t) => {
     if (!term) return true;
-    return t.heroName.toLowerCase().includes(term) || formatTalentName(t.talentName, t.heroName).toLowerCase().includes(term);
+    return (
+      t.heroName.toLowerCase().includes(term) ||
+      formatTalentName(t.talentName, t.heroName, "fr").toLowerCase().includes(term) ||
+      formatTalentName(t.talentName, t.heroName, "en").toLowerCase().includes(term)
+    );
   });
   const key = talentsSortKey.value;
   return key === "default" ? rows : sortByKey(rows, key, talentsSortDir.value);
@@ -264,7 +268,7 @@ const talentColumns = [
           @sort="onTalentsSort"
         >
           <template #cell-talentName="{ row }">
-            {{ formatTalentName(row.talentName as string, row.heroName as string) }}
+            <UiTalentLabel :talent-name="row.talentName as string" :hero-name="row.heroName as string" :size="20" />
           </template>
           <template #cell-talentWinrate="{ row }">
             <span class="text-danger">{{ formatPercent(row.talentWinrate as number) }}</span>

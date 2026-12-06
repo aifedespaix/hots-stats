@@ -327,7 +327,7 @@ const displayedInsights = computed(() =>
             @select-player="openCoachModal"
           />
 
-          <CoachPlayerTalents :players="sortedRows" />
+          <CoachPlayerTalents :players="sortedRows" :game-version="data?.match.gameVersion ?? null" />
         </div>
       </template>
 
