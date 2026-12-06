@@ -291,7 +291,7 @@ async function loadBuildCode() {
   if (invalid) buildCodeError.value = "Certaines positions du code n'existent pas au patch actuel : paliers laissés libres.";
 }
 
-function applyBuild(row: (typeof buildRows.value)[number]) {
+function applyBuild(row: { picks: { tier: number; talentId: string; talentName: string }[] }) {
   const next: Partial<Record<number, { talentId: string; talentName: string }>> = {};
   for (const pick of row.picks) next[pick.tier] = { talentId: pick.talentId, talentName: pick.talentName };
   pins.value = next;
@@ -567,10 +567,10 @@ function applyBuild(row: (typeof buildRows.value)[number]) {
         <div v-if="buildRows.length > 1" class="rounded-lg border border-border bg-surface p-4">
           <h2 class="mb-1 font-heading text-sm font-medium">Carte des builds</h2>
           <p class="mb-3 text-xs text-muted">
-            Les {{ Math.min(buildRows.length, 8) }} builds les mieux classés, superposés palier par palier -- suis le
-            trait le plus opaque pour voir le build recommandé se détacher des variantes.
+            Le build le mieux classé, puis ce que chaque variante change par rapport à lui. « Appliquer » épingle tout
+            le build dans le board ci-dessus.
           </p>
-          <ChartsBuildFlowDiagram :builds="analyzerData?.topBuilds ?? []" :hero-name="selectedHeroName" />
+          <TalentBuildMap :builds="analyzerData?.topBuilds ?? []" :hero-name="selectedHeroName" @apply="applyBuild" />
         </div>
 
         <UiPanel title="Top builds complets" :count="buildRows.length">
