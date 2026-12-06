@@ -5,6 +5,7 @@
  */
 
 import ogEntities from "~/data/og-entities.json";
+import { type PublicLocale, publicPathsFor, translatePublicPath } from "./publicI18n";
 
 export const SITE_NAME = "HotS Analytics";
 
@@ -114,6 +115,31 @@ export interface SitemapEntry {
   lastmod?: string | null;
   changefreq?: "daily" | "weekly" | "monthly";
   priority?: number;
+  /** hreflang -> path of the same page in each language (x-default included). */
+  alternates?: Partial<Record<PublicLocale | "x-default", string>>;
+}
+
+/**
+ * hreflang alternates of a public page: French, English and x-default (the
+ * French page). Empty for a page that only exists in French.
+ */
+export function hreflangAlternates(path: string): Partial<Record<PublicLocale | "x-default", string>> {
+  const fr = translatePublicPath(path, "fr");
+  const en = translatePublicPath(path, "en");
+  if (!fr || !en) return {};
+  return { fr, en, "x-default": fr };
+}
+
+/** Adds the English twin of every bilingual entry, both carrying their hreflang alternates. */
+export function withEnglishTwins(entries: SitemapEntry[]): SitemapEntry[] {
+  return entries.flatMap((entry) => {
+    const alternates = hreflangAlternates(entry.path);
+    if (!alternates.en) return [entry];
+    return [
+      { ...entry, alternates },
+      { ...entry, path: alternates.en, alternates },
+    ];
+  });
 }
 
 function escapeXml(value: string): string {
@@ -126,21 +152,13 @@ export function sitemapXml(siteUrl: string, entries: SitemapEntry[]): string {
     if (entry.lastmod) parts.push(`    <lastmod>${entry.lastmod.slice(0, 10)}</lastmod>`);
     if (entry.changefreq) parts.push(`    <changefreq>${entry.changefreq}</changefreq>`);
     if (entry.priority !== undefined) parts.push(`    <priority>${entry.priority.toFixed(1)}</priority>`);
+    for (const [lang, path] of Object.entries(entry.alternates ?? {})) {
+      parts.push(`    <xhtml:link rel="alternate" hreflang="${lang}" href="${escapeXml(absoluteUrl(siteUrl, path!))}"/>`);
+    }
     return `  <url>\n${parts.join("\n")}\n  </url>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-/** Public, indexable routes of the "méta" section. */
-export const publicPaths = {
-  home: "/",
-  meta: "/meta",
-  heroes: "/meta/heros",
-  hero: (heroId: string) => `/meta/heros/${heroId}`,
-  versus: (heroId: string, opponentId: string) => `/meta/heros/${heroId}/contre/${opponentId}`,
-  role: (slug: string) => `/meta/roles/${slug}`,
-  maps: "/meta/cartes",
-  patches: "/meta/patchs",
-  patch: (patch: string) => `/meta/patchs/${patch}`,
-  map: (mapId: string) => `/meta/cartes/${mapId}`,
-} as const;
+/** Public, indexable routes, French (the landing is French-only). English ones: `publicPathsFor("en")`. */
+export const publicPaths = { ...publicPathsFor("fr"), home: "/" };

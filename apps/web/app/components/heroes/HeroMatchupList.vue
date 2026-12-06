@@ -11,6 +11,8 @@ defineProps<{
   linkFor?: (entry: HeroMatchupEntry) => string;
 }>();
 
+// Also used by the dashboard (French): on a private page the locale is "fr".
+const { t, role } = usePublicI18n();
 </script>
 
 <template>
@@ -30,7 +32,7 @@ defineProps<{
           <HeroesHeroAvatar :hero-id="entry.heroId" :name="entry.heroName" :role="entry.heroRole" :size="28" />
           <span class="min-w-0 flex-1">
             <span class="block truncate text-sm font-medium">{{ entry.heroName }}</span>
-            <span class="block text-xs text-muted">{{ formatHeroRole(entry.heroRole) }}</span>
+            <span class="block text-xs text-muted">{{ role(entry.heroRole) }}</span>
           </span>
           <span class="shrink-0 text-right">
             <span
@@ -40,8 +42,8 @@ defineProps<{
               {{ formatSignedPercent(entry.deltaWinrate) }}
             </span>
             <span class="block font-mono text-xs text-muted">
-              {{ formatPercent(entry.winrate) }} · {{ entry.gamesPlayed }} partie{{ entry.gamesPlayed > 1 ? "s" : "" }}
-              <template v-if="entry.smallSample"> · échantillon faible</template>
+              {{ formatPercent(entry.winrate) }} · {{ t.stat.gamesCount(entry.gamesPlayed) }}
+              <template v-if="entry.smallSample"> · {{ t.stat.smallSample.toLowerCase() }}</template>
             </span>
           </span>
         </component>

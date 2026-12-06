@@ -1,3 +1,16 @@
+import type { NuxtPage } from "nuxt/schema";
+import { englishRoutePath } from "./app/utils/publicI18n";
+
+/** English twin of a French /meta page (same component, translated path, "en-" name). */
+function englishPage(page: NuxtPage): NuxtPage {
+  return {
+    ...page,
+    path: page.path.startsWith("/") ? englishRoutePath(page.path) : page.path,
+    name: page.name ? `en-${page.name}` : undefined,
+    children: page.children?.map(englishPage),
+  };
+}
+
 export default defineNuxtConfig({
   compatibilityDate: "2026-08-15",
   devtools: { enabled: true },
@@ -8,6 +21,16 @@ export default defineNuxtConfig({
   // other route stays server-rendered: they depend on the visitor's session cookie.
   routeRules: {
     "/": { prerender: true },
+    // English has no landing: its home is the /meta section.
+    "/en": { redirect: { to: "/en/meta", statusCode: 301 } },
+  },
+  hooks: {
+    // The public /meta section also exists in English, at /en/meta/... with
+    // translated segments (/meta/heros/:slug -> /en/meta/heroes/:slug): same page
+    // files, the language comes from the URL (usePublicI18n).
+    "pages:extend"(pages) {
+      pages.push(...pages.filter((page) => page.path === "/meta" || page.path.startsWith("/meta/")).map(englishPage));
+    },
   },
   nitro: {
     // Only "/" is prerendered. Crawling its links would also prerender /login and friends,

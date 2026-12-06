@@ -89,6 +89,44 @@ describe("role pages", () => {
   test("one page per hero role, unique slugs", async () => {
     const { PUBLIC_ROLE_PAGES } = await import("./publicRoles");
     expect(new Set(PUBLIC_ROLE_PAGES.map((p) => p.role)).size).toBe(6);
-    expect(new Set(PUBLIC_ROLE_PAGES.map((p) => p.slug)).size).toBe(6);
+    expect(new Set(PUBLIC_ROLE_PAGES.map((p) => p.slug.fr)).size).toBe(6);
+    expect(new Set(PUBLIC_ROLE_PAGES.map((p) => p.slug.en)).size).toBe(6);
+  });
+});
+
+describe("English pages", () => {
+  test("translatePublicPath maps segments and role slugs both ways", async () => {
+    const { translatePublicPath } = await import("./publicI18n");
+    expect(translatePublicPath("/meta", "en")).toBe("/en/meta");
+    expect(translatePublicPath("/meta/heros/li-ming/contre/alarak", "en")).toBe("/en/meta/heroes/li-ming/vs/alarak");
+    expect(translatePublicPath("/meta/roles/bagarreur", "en")).toBe("/en/meta/roles/bruiser");
+    expect(translatePublicPath("/en/meta/roles/ranged-assassin", "fr")).toBe("/meta/roles/assassin-distance");
+    expect(translatePublicPath("/en/meta/maps/sky-temple", "fr")).toBe("/meta/cartes/sky-temple");
+    expect(translatePublicPath("/en/meta/patches/2.55.3", "en")).toBe("/en/meta/patches/2.55.3");
+    // French-only pages have no twin.
+    expect(translatePublicPath("/", "en")).toBeNull();
+    expect(translatePublicPath("/u/someone", "en")).toBeNull();
+  });
+
+  test("English route paths of the generated /en pages", async () => {
+    const { englishRoutePath } = await import("./publicI18n");
+    expect(englishRoutePath("/meta/heros/:slug()/contre/:opponent()")).toBe("/en/meta/heroes/:slug()/vs/:opponent()");
+    expect(englishRoutePath("/meta/cartes")).toBe("/en/meta/maps");
+  });
+
+  test("the sitemap lists both languages with hreflang alternates", async () => {
+    const { sitemapXml, withEnglishTwins } = await import("./seo");
+    const xml = sitemapXml("https://hots.example", withEnglishTwins([{ path: "/" }, { path: "/meta/heros/abathur" }]));
+    expect(xml).toContain("<loc>https://hots.example/en/meta/heroes/abathur</loc>");
+    expect(xml).toContain('hreflang="en" href="https://hots.example/en/meta/heroes/abathur"');
+    expect(xml).toContain('hreflang="x-default" href="https://hots.example/meta/heros/abathur"');
+    expect(xml.match(/<loc>/g)).toHaveLength(3);
+  });
+
+  test("both languages have the same copy keys", async () => {
+    const { PUBLIC_COPY } = await import("./publicI18n");
+    const keys = (o: object): string[] =>
+      Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? keys(v).map((c) => `${k}.${c}`) : [k]));
+    expect(keys(PUBLIC_COPY.en)).toEqual(keys(PUBLIC_COPY.fr));
   });
 });

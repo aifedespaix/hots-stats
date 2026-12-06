@@ -271,8 +271,12 @@ the prerendered landing (`/`, see above) links into the `/meta` section, which (
 `services/public-meta.service.ts`) through `usePublicApi` (no cookie, no header mode/account filter).
 Those endpoints return **aggregates only** -- never a BattleTag, user or match id (`routes/public.test.ts`
 checks it); keep it that way, and never make per-match or per-player pages public. Every public page
-calls `useSiteSeo` (canonical, absolute og:url/og:image, robots) and `useJsonLd`; `?mode=` variants
-canonicalise to the unfiltered page. `/sitemap.xml` and `/robots.txt` are Nitro routes
+calls `useSiteSeo` (canonical, absolute og:url/og:image, robots, hreflang) and `useJsonLd`; `?mode=` variants
+canonicalise to the unfiltered page. The `/meta` section is bilingual: `/en/meta/...` (translated segments,
+`heroes`/`vs`/`maps`/`patches`, English role slugs) is generated from the same page files by the `pages:extend`
+hook in `nuxt.config.ts`; the language comes from the URL (`usePublicI18n`), copy and paths live in
+`app/utils/publicI18n.ts` (French is the reference; `seo.test.ts` checks both have the same keys) -- never hard-code
+text or a `/meta/...` path in a public page or component, use `t` / `paths`. `/sitemap.xml` and `/robots.txt` are Nitro routes
 (`apps/web/server/routes/`) built from `app/utils/seo.ts` (add a new private section to
 `PRIVATE_PATH_PREFIXES`). Hero/map share cards are static JPEGs (`scripts/generate-og-entities.ts`, from `packages/db/src/catalog.ts`, the
 hero/map list `seed.ts` inserts): re-run `generate:og-entities` when a hero or map ships. Needs `NUXT_PUBLIC_SITE_URL` in production; `NUXT_PUBLIC_SITE_INDEXABLE=false`

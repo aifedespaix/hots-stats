@@ -1,4 +1,5 @@
-import { SITE_NAME, absoluteUrl, clampDescription } from "~/utils/seo";
+import { localeOfPath } from "~/utils/publicI18n";
+import { SITE_NAME, absoluteUrl, clampDescription, hreflangAlternates } from "~/utils/seo";
 
 export interface SiteSeoInput {
   /** Page title (the "- HotS Analytics" suffix comes from the title template). */
@@ -53,8 +54,23 @@ export function useSiteSeo(input: SiteSeoInput) {
     twitterDescription: () => description.value,
     twitterImage: () => image.value,
     robots: () => robots.value,
+    ogLocale: () => (localeOfPath(toValue(input.path)) === "en" ? "en_GB" : "fr_FR"),
+    ogLocaleAlternate: () => {
+      const alternates = hreflangAlternates(toValue(input.path));
+      if (!alternates.en) return undefined;
+      return localeOfPath(toValue(input.path)) === "en" ? "fr_FR" : "en_GB";
+    },
   });
-  useHead({ link: [{ rel: "canonical", href: () => url.value }] });
+  // Pages of the /meta section exist in French and English: each language
+  // version lists both (and x-default = French), as Google expects.
+  const alternates = computed(() =>
+    Object.entries(hreflangAlternates(toValue(input.path))).map(([hreflang, path]) => ({
+      rel: "alternate" as const,
+      hreflang,
+      href: absoluteUrl(siteUrl, path!),
+    })),
+  );
+  useHead({ link: () => [{ rel: "canonical" as const, href: url.value }, ...alternates.value] });
 }
 
 /** Injects schema.org JSON-LD (one script tag per call). */

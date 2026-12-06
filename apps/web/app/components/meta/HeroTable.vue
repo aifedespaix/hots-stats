@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { PUBLIC_META_MIN_GAMES, type PublicHeroStats } from "@hots-stats/shared-types";
-import { publicPaths } from "~/utils/seo";
 
 const props = defineProps<{ heroes: PublicHeroStats[] }>();
+const { t, paths, role, kda } = usePublicI18n();
 
 type SortKey = "heroName" | "gamesPlayed" | "pickRate" | "winrate" | "kda" | "avgKillParticipation";
 const sortKey = ref<SortKey>("gamesPlayed");
@@ -35,14 +35,14 @@ function ariaSort(key: SortKey) {
   return sortDir.value === "asc" ? "ascending" : "descending";
 }
 
-const columns: { key: SortKey; label: string; numeric: boolean }[] = [
-  { key: "heroName", label: "Héros", numeric: false },
-  { key: "gamesPlayed", label: "Parties", numeric: true },
-  { key: "pickRate", label: "Popularité", numeric: true },
-  { key: "winrate", label: "Winrate", numeric: true },
-  { key: "kda", label: "KDA", numeric: true },
-  { key: "avgKillParticipation", label: "Part. kills", numeric: true },
-];
+const columns = computed<{ key: SortKey; label: string; numeric: boolean }[]>(() => [
+  { key: "heroName", label: t.value.table.hero, numeric: false },
+  { key: "gamesPlayed", label: t.value.table.games, numeric: true },
+  { key: "pickRate", label: t.value.table.popularity, numeric: true },
+  { key: "winrate", label: t.value.table.winrate, numeric: true },
+  { key: "kda", label: t.value.table.kda, numeric: true },
+  { key: "avgKillParticipation", label: t.value.table.kp, numeric: true },
+]);
 </script>
 
 <template>
@@ -72,11 +72,11 @@ const columns: { key: SortKey; label: string; numeric: boolean }[] = [
       <tbody>
         <tr v-for="hero in sorted" :key="hero.heroId" class="border-t border-border" :class="hero.gamesPlayed === 0 ? 'opacity-60' : ''">
           <th scope="row" class="px-3 py-2 text-left font-normal">
-            <NuxtLink :to="publicPaths.hero(hero.heroId)" class="flex items-center gap-2.5 hover:text-brand">
+            <NuxtLink :to="paths.hero(hero.heroId)" class="flex items-center gap-2.5 hover:text-brand">
               <HeroesHeroAvatar :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="28" />
               <span>
                 <span class="block font-medium">{{ hero.heroName }}</span>
-                <span class="block text-xs text-muted">{{ formatHeroRole(hero.heroRole) }}</span>
+                <span class="block text-xs text-muted">{{ role(hero.heroRole) }}</span>
               </span>
             </NuxtLink>
           </th>
@@ -86,14 +86,14 @@ const columns: { key: SortKey; label: string; numeric: boolean }[] = [
             <span
               v-if="hero.gamesPlayed > 0"
               :class="hero.gamesPlayed >= PUBLIC_META_MIN_GAMES ? TONE_TEXT_CLASS[winrateTone(hero.winrate)] : 'text-muted'"
-              :title="hero.gamesPlayed < PUBLIC_META_MIN_GAMES ? 'Échantillon faible' : undefined"
+              :title="hero.gamesPlayed < PUBLIC_META_MIN_GAMES ? t.table.smallSample : undefined"
             >
               {{ formatPercent(hero.winrate) }}<span v-if="hero.gamesPlayed < PUBLIC_META_MIN_GAMES">*</span>
             </span>
             <span v-else class="text-muted">-</span>
           </td>
           <td class="px-3 py-2 text-right font-mono">
-            {{ hero.gamesPlayed > 0 ? formatKda(computeKdaRatio(hero.avgKills, hero.avgDeaths, hero.avgAssists)) : "-" }}
+            {{ hero.gamesPlayed > 0 ? kda(computeKdaRatio(hero.avgKills, hero.avgDeaths, hero.avgAssists)) : "-" }}
           </td>
           <td class="px-3 py-2 text-right font-mono">
             {{ hero.gamesPlayed > 0 ? formatPercent(hero.avgKillParticipation) : "-" }}

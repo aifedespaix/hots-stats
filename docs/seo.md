@@ -31,6 +31,7 @@
 | `/meta/cartes/:mapId` | Meilleurs héros en classé sur la carte (borne de Wilson, min. 10 parties). | oui si au moins une partie, sinon `noindex` |
 | `/u/:handle` | Profil partagé (inchangé, passé sur le layout public). | oui, mais pas dans le sitemap |
 | `/login` | Ajout d'un lien vers `/meta`. | `noindex, follow` |
+| `/en/meta/...` | **Version anglaise** de toute la section méta : `/en/meta`, `/en/meta/heroes[/:slug[/vs/:opponent]]`, `/en/meta/roles/:role` (slugs EN : `tank`, `bruiser`, `ranged-assassin`, `melee-assassin`, `healer`, `support`), `/en/meta/maps[/:mapId]`, `/en/meta/patches[/:patch]`. Mêmes fichiers de pages (routes dupliquées par le hook `pages:extend` de `nuxt.config.ts`), textes dans `app/utils/publicI18n.ts`, talents en anglais. `/en` redirige (301) vers `/en/meta`. | comme leur jumelle FR |
 
 Filtre de mode (`?mode=ranked|quickmatch|aram`) en liens `rel="nofollow"` ; chaque variante filtrée déclare la page non filtrée en canonical (pas de contenu dupliqué).
 
@@ -45,6 +46,7 @@ Pages volontairement **non** publiées : historique et détail des parties (`/ma
 - `/robots.txt` dynamique : `Disallow` sur toutes les sections privées, lien vers le sitemap ; `NUXT_PUBLIC_SITE_INDEXABLE=false` => `Disallow: /` et tout en `noindex` (préprod).
 - Images OG générées pour `/meta`, `/meta/heros`, `/meta/cartes` (`bun run generate:og`), et une carte de partage 1200x630 par héros et par carte (`public/og/heros/`, `public/og/cartes/`, `bun run --filter './apps/web' generate:og-entities`, à relancer quand un héros ou une carte sort : liste dans `packages/db/src/catalog.ts`).
 - Footer avec liens internes et mention « non affilié à Blizzard ».
+- **Bilingue** : chaque page méta déclare ses deux versions (`<link rel="alternate" hreflang="fr|en|x-default">`, x-default = FR), `og:locale` / `og:locale:alternate`, `<html lang>` ; le sitemap liste les deux langues avec leurs `xhtml:link` ; un sélecteur FR/EN dans l'en-tête et le pied de page renvoie vers la même page dans l'autre langue. La landing et le dashboard restent en français (la landing pointe vers `/en/meta`).
 
 ## À faire en production (hors code)
 
@@ -56,5 +58,5 @@ Pages volontairement **non** publiées : historique et détail des parties (`/ma
 ## Pistes suivantes
 
 - **Volume de données** : avec peu de parties, winrates et matchups sont bruités (les seuils minimums et la mention « échantillon faible » limitent la casse). Le SEO des fiches héros repose d'abord sur les talents en français ; plus il y aura de parties, plus les pages auront de valeur.
-- Version anglaise (`/en/...` + `hreflang`) : les noms/descriptions EN des talents sont déjà disponibles.
+- Les images de partage (`/og/*`) restent en français sur les pages anglaises.
 - Mesurer les Core Web Vitals (Lighthouse / PageSpeed) sur la landing et une fiche héros.

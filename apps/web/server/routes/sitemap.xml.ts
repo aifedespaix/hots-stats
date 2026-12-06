@@ -1,10 +1,10 @@
 import type { PublicSitemapResponse } from "@hots-stats/shared-types";
 import { PUBLIC_ROLE_PAGES } from "~/utils/publicRoles";
 import type { TalentChangesFile } from "~/utils/talentChanges";
-import { type SitemapEntry, publicPaths, sitemapXml } from "~/utils/seo";
+import { type SitemapEntry, publicPaths, sitemapXml, withEnglishTwins } from "~/utils/seo";
 
 /**
- * /sitemap.xml: the public pages only (landing + /meta section). Hero and map
+ * /sitemap.xml: the public pages only (landing + /meta section, in French and English). Hero and map
  * ids come from the API, so a hero added by a patch shows up without a deploy.
  * Shared profiles (/u/:handle) are deliberately left out: they stay reachable
  * by link, but the site doesn't advertise its users.
@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
     { path: publicPaths.heroes, lastmod: last, changefreq: "daily", priority: 0.9 },
     { path: publicPaths.maps, lastmod: last, changefreq: "weekly", priority: 0.7 },
     ...PUBLIC_ROLE_PAGES.map((page) => ({
-      path: publicPaths.role(page.slug),
+      path: publicPaths.role(page),
       lastmod: last,
       changefreq: "daily" as const,
       priority: 0.8,
@@ -68,5 +68,6 @@ export default defineEventHandler(async (event) => {
 
   setHeader(event, "Content-Type", "application/xml; charset=utf-8");
   setHeader(event, "Cache-Control", "public, max-age=3600");
-  return sitemapXml(siteUrl, entries);
+  // Every /meta page also exists in English (/en/meta/...), linked by hreflang.
+  return sitemapXml(siteUrl, withEnglishTwins(entries));
 });

@@ -6,6 +6,7 @@ import { PUBLIC_META_MODE_KEYS } from "@hots-stats/shared-types";
 // engines index one page, not four near-duplicates.
 const route = useRoute();
 const mode = usePublicMode();
+const i18n = usePublicI18n();
 
 function linkFor(key: string) {
   const query = { ...route.query };
@@ -16,7 +17,7 @@ function linkFor(key: string) {
 </script>
 
 <template>
-  <nav aria-label="Mode de jeu" class="inline-flex flex-wrap items-center gap-1 rounded-full border border-border bg-surface p-1 text-sm">
+  <nav :aria-label="i18n.t.value.modes.aria" class="inline-flex flex-wrap items-center gap-1 rounded-full border border-border bg-surface p-1 text-sm">
     <NuxtLink
       v-for="key in PUBLIC_META_MODE_KEYS"
       :key="key"
@@ -26,7 +27,7 @@ function linkFor(key: string) {
       class="rounded-full px-3 py-1 transition-colors"
       :class="mode === key ? 'bg-brand text-white' : 'text-muted hover:text-foreground'"
     >
-      {{ PUBLIC_MODE_LABELS[key] }}
+      {{ i18n.mode(key) }}
     </NuxtLink>
   </nav>
 </template>

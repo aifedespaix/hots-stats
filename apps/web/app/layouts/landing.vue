@@ -62,6 +62,7 @@ const links = [
           <NuxtLink to="/meta" class="transition-colors hover:text-foreground">Méta de la communauté</NuxtLink>
           <NuxtLink to="/meta/heros" class="transition-colors hover:text-foreground">Tier list des héros</NuxtLink>
           <NuxtLink to="/meta/cartes" class="transition-colors hover:text-foreground">Meilleurs héros par carte</NuxtLink>
+          <NuxtLink to="/en/meta" hreflang="en" lang="en" class="transition-colors hover:text-foreground">English</NuxtLink>
           <a
             href="https://github.com/aifedespaix/hots-stats/releases/latest"
             rel="noopener"
