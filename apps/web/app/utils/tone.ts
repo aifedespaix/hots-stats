@@ -24,11 +24,16 @@ export const NEUTRAL_WINRATE_BAND = 0.02;
  * hand -- painting a 1-game 0% bright red (or 1-game 100% green) is the most
  * common way a stats page misleads.
  */
-export function sampledWinrateTone(winrate: number | null | undefined, games: number | null | undefined): Tone {
+export function sampledWinrateTone(
+  winrate: number | null | undefined,
+  games: number | null | undefined,
+  /** What "good" is measured against: 50% by default, a hero's own winrate to judge its talents. */
+  baseline = 0.5,
+): Tone {
   if (winrate === null || winrate === undefined) return "default";
   if (games === null || games === undefined || games < MIN_GAMES_FOR_WINRATE_TONE) return "default";
-  if (Math.abs(winrate - 0.5) < NEUTRAL_WINRATE_BAND) return "default";
-  return winrateTone(winrate);
+  if (Math.abs(winrate - baseline) < NEUTRAL_WINRATE_BAND) return "default";
+  return winrateTone(winrate, baseline);
 }
 
 export const TONE_TEXT_CLASS: Record<Tone, string> = {

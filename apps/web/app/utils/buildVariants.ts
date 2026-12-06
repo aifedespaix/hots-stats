@@ -1,7 +1,7 @@
 /**
- * "Carte des builds": the best-ranked build, then every other build expressed
- * as its differences from it, tier by tier. A variant that only swaps the
- * level-20 talent reads as one changed cell instead of a whole new path.
+ * "Carte des builds": the recommended build, then every ranked build
+ * expressed as its differences from it, tier by tier. A build that only swaps
+ * the level-20 talent reads as one changed cell instead of a whole new path.
  */
 export interface BuildPick {
   tier: number;
@@ -22,56 +22,62 @@ export type VariantCell =
   | { tier: number; kind: "missing" };
 
 export interface BuildVariant<B extends RankedBuild = RankedBuild> {
-  /** 1-based rank in the input order (the recommended build is #1). */
+  /** 1-based rank in the leaderboard order. */
   rank: number;
   build: B;
   cells: VariantCell[];
   /** Number of tiers that differ from the recommended build. */
   changes: number;
-  /** variant winrate - recommended winrate, as a fraction (0.03 = +3 points). */
+  /** build winrate - baseline (the hero's winrate with the same filters), as a fraction (0.03 = +3 points). */
   winrateDelta: number;
 }
 
 export interface BuildVariantsView<B extends RankedBuild = RankedBuild> {
-  /** Every tier any build picks at, ascending. */
+  /** Every tier the recommended build or any variant picks at, ascending. */
   tiers: number[];
-  best: B;
   /** The recommended build's picks, one per tier of `tiers` (null when it has none there). */
-  bestPicks: (BuildPick | null)[];
+  referencePicks: (BuildPick | null)[];
   variants: BuildVariant<B>[];
 }
 
-function pickByTier(build: RankedBuild): Map<number, BuildPick> {
-  return new Map(build.picks.map((pick) => [pick.tier, pick]));
+function pickByTier(picks: readonly BuildPick[]): Map<number, BuildPick> {
+  return new Map(picks.map((pick) => [pick.tier, pick]));
 }
 
-/** `builds` must already be ranked (the API sorts them by Wilson lower bound); null when empty. */
-export function buildVariants<B extends RankedBuild>(builds: readonly B[]): BuildVariantsView<B> | null {
-  const best = builds[0];
-  if (!best) return null;
+/**
+ * `builds` must already be ranked (the API sorts them by Wilson lower bound).
+ * A build identical to the reference is left out: it *is* the recommended
+ * build, whose own numbers are shown with it.
+ */
+export function buildVariants<B extends RankedBuild>(
+  reference: readonly BuildPick[],
+  builds: readonly B[],
+  baseline: number,
+): BuildVariantsView<B> {
+  const tiers = [...new Set([...reference, ...builds.flatMap((build) => build.picks)].map((pick) => pick.tier))].sort((a, b) => a - b);
+  const referenceByTier = pickByTier(reference);
 
-  const tiers = [...new Set(builds.flatMap((build) => build.picks.map((pick) => pick.tier)))].sort((a, b) => a - b);
-  const bestByTier = pickByTier(best);
+  const variants = builds
+    .map((build, index): BuildVariant<B> => {
+      const byTier = pickByTier(build.picks);
+      const cells = tiers.map((tier): VariantCell => {
+        const pick = byTier.get(tier);
+        const referencePick = referenceByTier.get(tier);
+        if (!pick) return referencePick ? { tier, kind: "missing" } : { tier, kind: "same" };
+        if (referencePick?.talentId === pick.talentId) return { tier, kind: "same" };
+        return { tier, kind: "changed", pick };
+      });
+      return {
+        rank: index + 1,
+        build,
+        cells,
+        changes: cells.filter((cell) => cell.kind !== "same").length,
+        winrateDelta: build.winrate - baseline,
+      };
+    })
+    .filter((variant) => variant.changes > 0);
 
-  const variants = builds.slice(1).map((build, index): BuildVariant<B> => {
-    const byTier = pickByTier(build);
-    const cells = tiers.map((tier): VariantCell => {
-      const pick = byTier.get(tier);
-      const bestPick = bestByTier.get(tier);
-      if (!pick) return bestPick ? { tier, kind: "missing" } : { tier, kind: "same" };
-      if (bestPick?.talentId === pick.talentId) return { tier, kind: "same" };
-      return { tier, kind: "changed", pick };
-    });
-    return {
-      rank: index + 2,
-      build,
-      cells,
-      changes: cells.filter((cell) => cell.kind !== "same").length,
-      winrateDelta: build.winrate - best.winrate,
-    };
-  });
-
-  return { tiers, best, bestPicks: tiers.map((tier) => bestByTier.get(tier) ?? null), variants };
+  return { tiers, referencePicks: tiers.map((tier) => referenceByTier.get(tier) ?? null), variants };
 }
 
 /** "+3 pts" / "−4 pts" / "= 0 pt", rounded to the point. */

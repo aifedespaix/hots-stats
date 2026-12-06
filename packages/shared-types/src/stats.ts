@@ -421,6 +421,9 @@ export interface TalentAnalyzerOption {
   winrate: number;
   wilsonLowerBound: number;
   reliable: boolean;
+  /** Hero + map analyses only: the same talent's winrate and picks on every map (same pins and filters), to show what this map changes. */
+  winrateAllMaps?: number;
+  picksAllMaps?: number;
 }
 
 export interface TalentAnalyzerTier {
@@ -428,7 +431,7 @@ export interface TalentAnalyzerTier {
   options: TalentAnalyzerOption[];
 }
 
-/** One full (or partial) talent path, ranked for the "Top builds" leaderboard. */
+/** One complete talent path (a pick at every tier), ranked for the "Top builds" leaderboard. */
 export interface TalentAnalyzerBuild {
   picks: { tier: TalentTier; talentId: string; talentName: string }[];
   gamesPlayed: number;
@@ -436,11 +439,56 @@ export interface TalentAnalyzerBuild {
   wilsonLowerBound: number;
 }
 
+/**
+ * One step of the recommended build: the best talent (Wilson lower bound) at
+ * this tier among the games that took every earlier recommended talent.
+ * `games`/`winrate` are measured within that narrowed population;
+ * `conditional: false` when that population had no pick at this tier (too few
+ * games reach it) and the step fell back to every game of the population.
+ */
+export interface TalentAnalyzerRecommendedPick {
+  tier: TalentTier;
+  talentId: string;
+  talentName: string;
+  games: number;
+  winrate: number;
+  conditional: boolean;
+}
+
+/**
+ * Built tier by tier rather than read off one exact 7-talent path: exact paths
+ * split the games into hundreds of combinations, so the best-ranked one is
+ * usually a 2-game fluke. `exact` is that path played as is, when it was.
+ */
+export interface TalentAnalyzerRecommendedBuild {
+  picks: TalentAnalyzerRecommendedPick[];
+  exact: { gamesPlayed: number; winrate: number } | null;
+}
+
+/** The player's own most-picked talent at one tier (their games of this hero, same map/mode/version filters, no pins). */
+export interface TalentAnalyzerHabit {
+  tier: TalentTier;
+  talentId: string;
+  talentName: string;
+  /** Games where they took it, and its share of their games with a pick at this tier. */
+  games: number;
+  share: number;
+  winrate: number;
+}
+
 export interface TalentAnalyzerResponse {
-  /** Size of the population matching the hero/map/scope filters and every current pin. */
+  /** Size of the population matching the hero/map/scope/version filters and every current pin. */
   gamesPlayed: number;
+  /** Winrate of that population: the baseline every talent is compared with. */
+  winrate: number;
   tiers: TalentAnalyzerTier[];
+  recommendedBuild: TalentAnalyzerRecommendedBuild | null;
   topBuilds: TalentAnalyzerBuild[];
+  /** The player's habits per tier (their own games, whatever the scope), null when they have none. */
+  yourPicks: TalentAnalyzerHabit[] | null;
+  /** Freshness: newest analyzed game and its version ("2.55.15.96370"), null without games. */
+  lastPlayedAt: string | null;
+  latestGameVersion: string | null;
 }
 
 /** Default "reliable" floor for a talent option's pick count -- same role as

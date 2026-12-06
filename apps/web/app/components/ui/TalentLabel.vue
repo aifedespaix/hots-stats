@@ -16,8 +16,10 @@ const props = withDefaults(
     showAlternatives?: boolean;
     /** Disable the hover card (e.g. inside another popover). */
     noTooltip?: boolean;
+    /** Let the name wrap (up to 2 lines) instead of truncating it: for narrow columns. */
+    wrap?: boolean;
   }>(),
-  { size: 24, gameVersion: null, showAlternatives: false, noTooltip: false },
+  { size: 24, gameVersion: null, showAlternatives: false, noTooltip: false, wrap: false },
 );
 const { primary, secondary } = useTalentLanguage();
 const label = computed(() => formatTalentName(props.talentName, props.heroName, primary.value));
@@ -46,7 +48,7 @@ const icon = computed(() => talentIconUrl(props.talentName));
         :style="{ width: `${size}px`, height: `${size}px` }"
       >
       <span class="min-w-0">
-        <span class="block truncate">{{ label }}</span>
+        <span class="block" :class="wrap ? 'line-clamp-2 hyphens-auto break-words' : 'truncate'">{{ label }}</span>
         <span v-if="secondaryLabel" class="block truncate text-[0.85em] font-normal text-muted">{{ secondaryLabel }}</span>
       </span>
     </span>

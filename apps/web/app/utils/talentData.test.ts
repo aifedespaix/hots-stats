@@ -4,6 +4,7 @@ import {
   buildOfVersion,
   decodeTalentBuild,
   encodeTalentBuild,
+  heroLastTalentChange,
   normalizeHeroKey,
   patchLabel,
   talentDataNotice,
@@ -149,5 +150,24 @@ describe("talentDataNotice", () => {
     expect(talentDataNotice(99100, "2.57.1.98785")?.title).toBe(
       "Talents : données du patch 2.57.1 (build 98785), parties reçues en build 99100",
     );
+  });
+});
+
+describe("heroLastTalentChange", () => {
+  it("returns the newest change, compared by build", () => {
+    const file: HeroTalentFile = {
+      ...FILE,
+      tiers: [
+        { tier: 1, talents: [talent("A1", 1, "2.55.15.96370"), talent("A2", 2, "2.55.9.94000")] },
+        { tier: 4, talents: [talent("B1", 1, "2.53.1.83632")] },
+      ],
+    };
+    expect(heroLastTalentChange(file)).toBe("2.55.15.96370");
+    expect(heroLastTalentChange(FILE)).toBe("2.57.0.98285");
+  });
+
+  it("is null when nothing changed or without data", () => {
+    expect(heroLastTalentChange({ ...FILE, tiers: [{ tier: 1, talents: [talent("A1", 1)] }] })).toBeNull();
+    expect(heroLastTalentChange(null)).toBeNull();
   });
 });

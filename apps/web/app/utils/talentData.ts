@@ -27,6 +27,18 @@ export function buildOfVersion(version: string | null | undefined): number | nul
   return Number.isFinite(build) && build > 0 ? build : null;
 }
 
+/** Newest live build any of the hero's talents changed in ("2.55.15.96370"), null when none changed since the tracked history began. */
+export function heroLastTalentChange(file: HeroTalentFile | null | undefined): string | null {
+  let latest: { version: string; build: number } | null = null;
+  for (const tier of file?.tiers ?? []) {
+    for (const talent of tier.talents) {
+      const build = buildOfVersion(talent.changedIn);
+      if (build !== null && talent.changedIn && (!latest || build > latest.build)) latest = { version: talent.changedIn, build };
+    }
+  }
+  return latest?.version ?? null;
+}
+
 /** "2.57.1.98785" -> "2.57.1" (what players call the patch). */
 export function patchLabel(version: string): string {
   return version.replace(/_ptr$/i, "").split(".").slice(0, 3).join(".");
