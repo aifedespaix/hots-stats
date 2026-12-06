@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { useSessionRecap } from "~/composables/useSessionRecap";
 import {
   deltaTone,
@@ -57,7 +58,7 @@ const selectedStartedAt = computed(() => pickedAt.value ?? session.value?.starte
 
 const sessionItems = computed(() =>
   selectableSessions(data.value?.sessions ?? [], session.value?.startedAt ?? null, Date.now()).map(
-    (entry) => ({ value: entry.startedAt, label: formatSessionOption(entry) }),
+    (entry) => ({ value: entry.startedAt, label: formatSessionOption(entry, tr) }),
   ),
 );
 
@@ -82,8 +83,8 @@ const record = computed(() =>
 /** Shown when the session exists but has nothing before it to compare with. */
 const noBaselineMessage = computed(() =>
   baseline.value && baseline.value.gamesPlayed === 0
-    ? "Première session enregistrée : pas encore de moyenne avant elle pour comparer."
-    : "Aucune moyenne de référence pour cette session.",
+    ? tr("Première session enregistrée : pas encore de moyenne avant elle pour comparer.")
+    : tr("Aucune moyenne de référence pour cette session."),
 );
 
 /** The winrate band is the one worth spelling out in a sentence: it is the
@@ -92,11 +93,11 @@ const noiseHint = computed(() => {
   const half = noise.value?.winrate;
   if (half === null || half === undefined || half === 0) return "";
   return (
-    "Sur " +
+    tr("Sur ") +
     (stats.value?.gamesPlayed ?? 0) +
-    " partie(s), le hasard seul fait varier le winrate de ±" +
+    tr(" partie(s), le hasard seul fait varier le winrate de ±") +
     Math.round(half * 100) +
-    " points : un écart n'est coloré que s'il dépasse sa marge."
+    tr(" points : un écart n'est coloré que s'il dépasse sa marge.")
   );
 });
 </script>
@@ -104,64 +105,64 @@ const noiseHint = computed(() => {
 <template>
   <div class="flex min-w-0 flex-col gap-4">
     <div class="min-w-0">
-      <h1 class="font-heading text-2xl font-semibold">Récap de session</h1>
+      <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Récap de session`) }}</h1>
       <p class="mt-1 text-sm text-muted">
-        Le bilan d'une de tes sessions : choisis celle à analyser parmi les 30 derniers jours.
+        {{ $tr(`Le bilan d'une de tes sessions : choisis celle à analyser parmi les 30 derniers jours.`) }}
       </p>
     </div>
 
     <div v-if="sessionItems.length > 0 && !error" class="flex min-w-0 flex-col gap-1 sm:max-w-md">
-      <span class="text-xs uppercase tracking-wide text-muted">Session analysée</span>
+      <span class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Session analysée`) }}</span>
       <USelectMenu
         :model-value="selectedStartedAt"
         value-key="value"
         label-key="label"
         :items="sessionItems"
-        placeholder="Dernière session"
+        :placeholder="$tr(`Dernière session`)"
         :loading="pending"
         @update:model-value="pickSession"
       />
     </div>
 
-    <UiStateCard v-if="pending" state="loading" message="Chargement de ta session…" />
+    <UiStateCard v-if="pending" state="loading" :message="$tr(`Chargement de ta session…`)" />
     <UiStateCard
       v-else-if="error"
       state="error"
-      message="Impossible de charger le récap de session."
+      :message="$tr(`Impossible de charger le récap de session.`)"
     />
     <UiStateCard
       v-else-if="!session"
       state="empty"
-      message="Aucune session enregistrée pour l'instant."
+      :message="$tr(`Aucune session enregistrée pour l'instant.`)"
     />
 
     <template v-else-if="stats">
-      <UiPanel title="Bilan de la session" :count="stats.gamesPlayed" :scrollable="false">
+      <UiPanel :title="$tr(`Bilan de la session`)" :count="stats.gamesPlayed" :scrollable="false">
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <UiStatTile label="Record" :value="record" :tone="winrateTone(stats.winrate)" />
+          <UiStatTile :label="$tr(`Record`)" :value="record" :tone="winrateTone(stats.winrate)" />
           <UiStatTile
-            label="Winrate"
+            :label="$tr(`Winrate`)"
             :value="formatPercent(stats.winrate)"
             :tone="winrateTone(stats.winrate)"
           />
-          <UiStatTile label="KDA" :value="stats.kda === null ? '—' : stats.kda.toFixed(2)" />
-          <UiStatTile label="Morts / 10 min" :value="stats.deathsPer10Min.toFixed(1)" />
+          <UiStatTile :label="$tr(`KDA`)" :value="stats.kda === null ? '—' : stats.kda.toFixed(2)" />
+          <UiStatTile :label="$tr(`Morts / 10 min`)" :value="stats.deathsPer10Min.toFixed(1)" />
         </div>
         <p class="mt-3 text-sm text-muted">
-          Du {{ formatDate(session.startedAt) }} au {{ formatDate(session.endedAt) }}.
+          {{ $tr(`Du`) }} {{ formatDate(session.startedAt) }} {{ $tr(`au`) }} {{ formatDate(session.endedAt) }}.
         </p>
       </UiPanel>
 
-      <UiPanel title="Écart à ta moyenne" :scrollable="false">
+      <UiPanel :title="$tr(`Écart à ta moyenne`)" :scrollable="false">
         <div v-if="delta" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <UiStatTile
-            label="Winrate"
+            :label="$tr(`Winrate`)"
             :value="formatSignedPercent(delta.winrate)"
             :sublabel="formatDeltaNoise(noise?.winrate ?? null, 'winrate')"
             :tone="deltaTone(delta.winrate, 'higher', noise?.winrate ?? null)"
           />
           <UiStatTile
-            label="KDA"
+            :label="$tr(`KDA`)"
             :value="delta.kda === null ? '—' : formatSignedKda(delta.kda)"
             :sublabel="formatDeltaNoise(noise?.kda ?? null, 'kda')"
             :tone="
@@ -169,13 +170,13 @@ const noiseHint = computed(() => {
             "
           />
           <UiStatTile
-            label="Morts / 10 min"
+            :label="$tr(`Morts / 10 min`)"
             :value="formatSignedNumber(delta.deathsPer10Min)"
             :sublabel="formatDeltaNoise(noise?.deathsPer10Min ?? null, 'deathsPer10Min')"
             :tone="deltaTone(delta.deathsPer10Min, 'lower', noise?.deathsPer10Min ?? null)"
           />
           <UiStatTile
-            label="XP / min"
+            :label="$tr(`XP / min`)"
             :value="formatSignedNumber(delta.xpPerMinute)"
             :sublabel="formatDeltaNoise(noise?.xpPerMinute ?? null, 'xpPerMinute')"
             :tone="deltaTone(delta.xpPerMinute, 'higher', noise?.xpPerMinute ?? null)"
@@ -184,21 +185,21 @@ const noiseHint = computed(() => {
         <UiStateCard v-else state="empty" size="sm" :message="noBaselineMessage" />
         <p v-if="delta && noiseHint" class="mt-3 text-xs text-muted">{{ noiseHint }}</p>
         <p v-if="baseline" class="mt-3 text-xs text-muted">
-          Moyenne de référence : {{ baseline.gamesPlayed }} partie(s) avant cette session.
+          {{ $tr(`Moyenne de référence :`) }} {{ baseline.gamesPlayed }} {{ $tr(`partie(s) avant cette session.`) }}
         </p>
       </UiPanel>
 
-      <UiPanel title="Parties de la session" :count="session.matches.length" :scrollable="false">
+      <UiPanel :title="$tr(`Parties de la session`)" :count="session.matches.length" :scrollable="false">
         <div class="overflow-x-auto">
           <table class="w-full min-w-[36rem] text-left text-sm">
             <thead class="text-xs uppercase tracking-wide text-muted">
               <tr>
-                <th class="px-3 py-2">Date</th>
-                <th class="px-3 py-2">Carte</th>
-                <th class="px-3 py-2">Héros</th>
-                <th class="px-3 py-2 text-right">K / D / A</th>
-                <th class="px-3 py-2 text-right">Durée</th>
-                <th class="px-3 py-2">Résultat</th>
+                <th class="px-3 py-2">{{ $tr(`Date`) }}</th>
+                <th class="px-3 py-2">{{ $tr(`Carte`) }}</th>
+                <th class="px-3 py-2">{{ $tr(`Héros`) }}</th>
+                <th class="px-3 py-2 text-right">{{ $tr(`K / D / A`) }}</th>
+                <th class="px-3 py-2 text-right">{{ $tr(`Durée`) }}</th>
+                <th class="px-3 py-2">{{ $tr(`Résultat`) }}</th>
               </tr>
             </thead>
             <tbody>
@@ -221,7 +222,7 @@ const noiseHint = computed(() => {
                     :to="'/matches/' + game.matchId"
                     :class="game.winner ? TONE_TEXT_CLASS.success : TONE_TEXT_CLASS.danger"
                   >
-                    {{ game.winner ? "Victoire" : "Défaite" }}
+                    {{ game.winner ? $tr(`Victoire`) : $tr(`Défaite`) }}
                   </NuxtLink>
                 </td>
               </tr>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { FaceAFaceOverviewStats } from "@hots-stats/shared-types";
 
 const props = defineProps<{
@@ -35,13 +36,13 @@ const rows = computed<Row[]>(() => [
     ...winner(props.me.kda, props.friend.kda),
   },
   {
-    label: "Parties jouées",
+    label: tr("Parties jouées"),
     meValue: String(props.me.gamesPlayed),
     friendValue: String(props.friend.gamesPlayed),
     ...winner(props.me.gamesPlayed, props.friend.gamesPlayed),
   },
   {
-    label: "Temps de jeu",
+    label: tr("Temps de jeu"),
     meValue: formatTotalDuration(props.me.totalDurationSeconds),
     friendValue: formatTotalDuration(props.friend.totalDurationSeconds),
     ...winner(props.me.totalDurationSeconds, props.friend.totalDurationSeconds),

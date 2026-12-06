@@ -27,10 +27,10 @@ const hasMatchupGames = computed(() => (data.value?.matchups.gamesPlayed ?? 0) >
     :status-code="error.statusCode"
     :message="
       error.statusCode === 404
-        ? 'Aucune partie trouvée pour ce joueur.'
+        ? $tr(`Aucune partie trouvée pour ce joueur.`)
         : error.statusCode === 400
-          ? 'Impossible de te comparer à toi-même.'
-          : 'Impossible de charger le Face-à-Face.'
+          ? $tr(`Impossible de te comparer à toi-même.`)
+          : $tr(`Impossible de charger le Face-à-Face.`)
     "
     back-to="/players"
     back-label="Retour aux joueurs"
@@ -40,15 +40,15 @@ const hasMatchupGames = computed(() => (data.value?.matchups.gamesPlayed ?? 0) >
     <div>
       <UiBackLink
         :to="`/players/${encodeURIComponent(data.opponent.battletag ?? battletag)}`"
-        :label="`Retour au profil de ${data.opponent.displayName}`"
+        :label="$tr(`Retour au profil de {displayName}`, { displayName: data.opponent.displayName })"
       />
-      <h1 class="mt-2 font-heading text-2xl font-semibold">Face-à-Face</h1>
+      <h1 class="mt-2 font-heading text-2xl font-semibold">{{ $tr(`Face-à-Face`) }}</h1>
     </div>
 
     <FaceAFaceVersusHeader :me="data.me" :friend="data.opponent" />
 
     <div>
-      <h2 class="mb-3 font-heading text-lg font-medium">Tale of the Tape</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Tale of the Tape`) }}</h2>
       <FaceAFaceTaleOfTheTape
         :me="data.me.overview"
         :friend="data.opponent.overview"
@@ -59,7 +59,7 @@ const hasMatchupGames = computed(() => (data.value?.matchups.gamesPlayed ?? 0) >
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div>
-        <h2 class="mb-3 font-heading text-lg font-medium">Choc des playstyles</h2>
+        <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Choc des playstyles`) }}</h2>
         <FaceAFacePlaystyleRadar
           :me="data.me.overview"
           :friend="data.opponent.overview"
@@ -68,7 +68,7 @@ const hasMatchupGames = computed(() => (data.value?.matchups.gamesPlayed ?? 0) >
         />
       </div>
       <div>
-        <h2 class="mb-3 font-heading text-lg font-medium">Répartition des rôles</h2>
+        <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Répartition des rôles`) }}</h2>
         <FaceAFaceRoleDistributionBars
           :me="data.me.roleDistribution"
           :friend="data.opponent.roleDistribution"
@@ -79,7 +79,7 @@ const hasMatchupGames = computed(() => (data.value?.matchups.gamesPlayed ?? 0) >
     </div>
 
     <div>
-      <h2 class="mb-3 font-heading text-lg font-medium">Héros signatures</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Héros signatures`) }}</h2>
       <FaceAFaceSignatureHeroes
         :me="data.me.signatureHeroes"
         :friend="data.opponent.signatureHeroes"
@@ -89,17 +89,17 @@ const hasMatchupGames = computed(() => (data.value?.matchups.gamesPlayed ?? 0) >
     </div>
 
     <div v-if="hasSynergyGames">
-      <h2 class="mb-3 font-heading text-lg font-medium">La synergie</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`La synergie`) }}</h2>
       <FaceAFaceSynergyPanel :synergy="data.synergy" :friend-battletag="data.opponent.battletag" />
     </div>
 
     <div v-if="hasMatchupGames">
-      <h2 class="mb-3 font-heading text-lg font-medium">Face à face en tant qu'ennemis</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Face à face en tant qu'ennemis`) }}</h2>
       <FaceAFaceMatchupPanel :matchups="data.matchups" :opponent-battletag="data.opponent.battletag" />
     </div>
 
     <p v-if="!hasSynergyGames && !hasMatchupGames" class="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-      Vous n'avez encore jamais été dans la même partie -- la synergie et le face-à-face ne sont calculables qu'à partir de parties jouées ensemble.
+      {{ $tr(`Vous n'avez encore jamais été dans la même partie -- la synergie et le face-à-face ne sont calculables qu'à partir de parties jouées ensemble.`) }}
     </p>
   </div>
 </template>

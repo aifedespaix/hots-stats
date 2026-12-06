@@ -20,20 +20,20 @@ defineProps<{
             <span
               v-if="hero.smallSample"
               class="shrink-0 rounded-full bg-background px-2 py-0.5 text-[10px] text-muted"
-              title="Moins de 5 parties jouées : échantillon réduit"
+              :title="$tr(`Moins de 5 parties jouées : échantillon réduit`)"
             >
-              Peu de parties
+              {{ $tr(`Peu de parties`) }}
             </span>
           </div>
           <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-            <span :class="TONE_TEXT_CLASS[winrateTone(hero.winrate)]">{{ formatPercent(hero.winrate) }} winrate</span>
-            <span>KDA {{ formatAvg(hero.kda) }}</span>
-            <span>{{ hero.gamesPlayed }} partie{{ hero.gamesPlayed > 1 ? "s" : "" }}</span>
+            <span :class="TONE_TEXT_CLASS[winrateTone(hero.winrate)]">{{ formatPercent(hero.winrate) }} {{ $tr(`winrate`) }}</span>
+            <span>{{ $tr(`KDA`) }} {{ formatAvg(hero.kda) }}</span>
+            <span>{{ hero.gamesPlayed }} {{ $tr(`partie`) }}{{ hero.gamesPlayed > 1 ? "s" : "" }}</span>
           </div>
         </div>
       </div>
       <p v-if="me.length === 0" class="rounded-lg border border-border bg-surface p-4 text-center text-sm text-muted">
-        Pas encore de héros signature.
+        {{ $tr(`Pas encore de héros signature.`) }}
       </p>
     </UiComparisonColumn>
 
@@ -50,20 +50,20 @@ defineProps<{
             <span
               v-if="hero.smallSample"
               class="shrink-0 rounded-full bg-background px-2 py-0.5 text-[10px] text-muted"
-              title="Moins de 5 parties jouées : échantillon réduit"
+              :title="$tr(`Moins de 5 parties jouées : échantillon réduit`)"
             >
-              Peu de parties
+              {{ $tr(`Peu de parties`) }}
             </span>
           </div>
           <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-            <span :class="TONE_TEXT_CLASS[winrateTone(hero.winrate)]">{{ formatPercent(hero.winrate) }} winrate</span>
-            <span>KDA {{ formatAvg(hero.kda) }}</span>
-            <span>{{ hero.gamesPlayed }} partie{{ hero.gamesPlayed > 1 ? "s" : "" }}</span>
+            <span :class="TONE_TEXT_CLASS[winrateTone(hero.winrate)]">{{ formatPercent(hero.winrate) }} {{ $tr(`winrate`) }}</span>
+            <span>{{ $tr(`KDA`) }} {{ formatAvg(hero.kda) }}</span>
+            <span>{{ hero.gamesPlayed }} {{ $tr(`partie`) }}{{ hero.gamesPlayed > 1 ? "s" : "" }}</span>
           </div>
         </div>
       </div>
       <p v-if="friend.length === 0" class="rounded-lg border border-border bg-surface p-4 text-center text-sm text-muted">
-        Pas encore de héros signature.
+        {{ $tr(`Pas encore de héros signature.`) }}
       </p>
     </UiComparisonColumn>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { PROGRESSION_MIN_MATCHES, type PatternAggregate } from "@hots-stats/shared-types";
 
 const props = withDefaults(
@@ -22,28 +23,28 @@ const rows = computed(() => {
   const aggregate = props.aggregate;
   if (!aggregate) return [];
   return [
-    { key: "firstDeath", label: "Première mort de la partie", value: formatPercent(aggregate.firstDeathRate), base: aggregate.matches },
-    { key: "earlyDeath", label: "Morts avant 5 min", value: formatPercent(aggregate.earlyDeathRate), base: aggregate.matches },
+    { key: "firstDeath", label: tr("Première mort de la partie"), value: formatPercent(aggregate.firstDeathRate), base: aggregate.matches },
+    { key: "earlyDeath", label: tr("Morts avant 5 min"), value: formatPercent(aggregate.earlyDeathRate), base: aggregate.matches },
     {
       key: "outnumbered",
-      label: "Morts en sous-nombre",
+      label: tr("Morts en sous-nombre"),
       value: formatPercent(aggregate.outnumberedDeathRate) + " (" + aggregate.outnumberedDeaths + ")",
       base: aggregate.matches,
     },
     {
       key: "staggered",
-      label: "Morts en décalage",
+      label: tr("Morts en décalage"),
       value: formatPercent(aggregate.staggeredDeathRate) + " (" + aggregate.staggeredDeaths + ")",
       base: aggregate.matches,
     },
     {
       key: "talentDelay",
-      label: "Retard de palier",
+      label: tr("Retard de palier"),
       value: formatPercent(aggregate.talentDelayRate) + " (" + aggregate.talentDelayFights + ")",
       base: aggregate.matches,
     },
-    { key: "timeDeadShare", label: "Part du temps mort (estimation)", value: formatPercent(aggregate.timeDeadShare), base: aggregate.matches },
-    { key: "deathsPer10Min", label: "Morts / 10 min", value: aggregate.deathsPer10Min.toFixed(2), base: aggregate.matches },
+    { key: "timeDeadShare", label: tr("Part du temps mort (estimation)"), value: formatPercent(aggregate.timeDeadShare), base: aggregate.matches },
+    { key: "deathsPer10Min", label: tr("Morts / 10 min"), value: aggregate.deathsPer10Min.toFixed(2), base: aggregate.matches },
   ];
 });
 
@@ -51,22 +52,22 @@ const isEmpty = computed(() => !props.loading && !props.error && (props.aggregat
 </script>
 
 <template>
-  <UiPanel title="Tes patterns récurrents" :count="aggregate?.matches ?? 0" :scrollable="scrollable">
+  <UiPanel :title="$tr(`Tes patterns récurrents`)" :count="aggregate?.matches ?? 0" :scrollable="scrollable">
     <UiStateCard v-if="loading" state="loading" size="sm" />
-    <UiStateCard v-else-if="error" state="error" size="sm" message="Impossible de charger tes patterns." />
+    <UiStateCard v-else-if="error" state="error" size="sm" :message="$tr(`Impossible de charger tes patterns.`)" />
     <UiStateCard
       v-else-if="isEmpty"
       state="empty"
       size="sm"
-      message="Aucune partie avec journal de morts pour cette période."
+      :message="$tr(`Aucune partie avec journal de morts pour cette période.`)"
     />
     <div v-else class="space-y-3">
       <p
         v-if="aggregate?.insufficientSample"
         class="rounded-md border border-border bg-background px-3 py-2 text-xs text-muted"
       >
-        Seulement {{ aggregate.matches }} partie(s) — seuil de
-        {{ PROGRESSION_MIN_MATCHES }} pour lire ces taux comme une tendance. Les comptes restent affichés.
+        {{ $tr(`Seulement`) }} {{ aggregate.matches }} {{ $tr(`partie(s) — seuil de`) }}
+        {{ PROGRESSION_MIN_MATCHES }} {{ $tr(`pour lire ces taux comme une tendance. Les comptes restent affichés.`) }}
       </p>
 
       <UiDataTable
@@ -78,8 +79,8 @@ const isEmpty = computed(() => !props.loading && !props.error && (props.aggregat
       />
 
       <p v-if="aggregate" class="text-xs text-muted">
-        Sources exploitées : journal de morts {{ aggregate.coverage.withTimeline }}/{{ aggregate.matches }} · niveaux
-        {{ aggregate.coverage.withLevelSnapshots }}/{{ aggregate.matches }} · positions
+        {{ $tr(`Sources exploitées : journal de morts`) }} {{ aggregate.coverage.withTimeline }}/{{ aggregate.matches }} {{ $tr(`· niveaux`) }}
+        {{ aggregate.coverage.withLevelSnapshots }}/{{ aggregate.matches }} {{ $tr(`· positions`) }}
         {{ aggregate.coverage.withPositions }}/{{ aggregate.matches }}
       </p>
     </div>

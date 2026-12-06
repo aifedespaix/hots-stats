@@ -18,10 +18,10 @@ const outcome = defineModel<HistoryOutcome>("outcome", { required: true });
 <template>
   <div class="flex flex-wrap items-end gap-3">
     <div class="space-y-1">
-      <label class="text-xs text-muted">Portée</label>
+      <label class="text-xs text-muted">{{ $tr(`Portée`) }}</label>
       <div class="flex gap-1">
         <UButton size="xs" :variant="playerMode === 'global' ? 'solid' : 'soft'" color="neutral" @click="playerMode = 'global'">
-          Moyenne globale
+          {{ $tr(`Moyenne globale`) }}
         </UButton>
         <UButton
           v-if="myBattletag"
@@ -30,10 +30,10 @@ const outcome = defineModel<HistoryOutcome>("outcome", { required: true });
           color="neutral"
           @click="playerMode = 'me'"
         >
-          Moi
+          {{ $tr(`Moi`) }}
         </UButton>
         <UButton size="xs" :variant="playerMode === 'other' ? 'solid' : 'soft'" color="neutral" @click="playerMode = 'other'">
-          Un joueur…
+          {{ $tr(`Un joueur…`) }}
         </UButton>
       </div>
     </div>
@@ -41,13 +41,13 @@ const outcome = defineModel<HistoryOutcome>("outcome", { required: true });
     <UInput
       v-if="playerMode === 'other'"
       v-model="otherBattletag"
-      placeholder="Pseudo#12345"
+      :placeholder="$tr(`Pseudo#12345`)"
       size="sm"
       class="w-40 font-mono"
     />
 
     <div class="space-y-1">
-      <label class="text-xs text-muted">Héros / rôle</label>
+      <label class="text-xs text-muted">{{ $tr(`Héros / rôle`) }}</label>
       <div class="flex gap-1">
         <USelectMenu
           v-if="heroSelector === 'hero'"
@@ -64,7 +64,7 @@ const outcome = defineModel<HistoryOutcome>("outcome", { required: true });
           v-model="selectedRole"
           value-key="value"
           label-key="label"
-          :items="HISTORY_HERO_ROLES.map((role) => ({ value: role, label: HISTORY_ROLE_LABELS[role] }))"
+          :items="HISTORY_HERO_ROLES.map((role) => ({ value: role, label: $tr(HISTORY_ROLE_LABELS[role]) }))"
           size="sm"
           class="w-40"
         />
@@ -75,21 +75,21 @@ const outcome = defineModel<HistoryOutcome>("outcome", { required: true });
           :icon="heroSelector === 'hero' ? 'i-heroicons-user-group' : 'i-heroicons-user'"
           @click="heroSelector = heroSelector === 'hero' ? 'role' : 'hero'"
         >
-          {{ heroSelector === "hero" ? "Par rôle" : "Par héros" }}
+          {{ heroSelector === "hero" ? $tr(`Par rôle`) : $tr(`Par héros`) }}
         </UButton>
       </div>
     </div>
 
     <div class="space-y-1">
-      <label class="text-xs text-muted">Issue</label>
+      <label class="text-xs text-muted">{{ $tr(`Issue`) }}</label>
       <USelectMenu
         v-model="outcome"
         value-key="value"
         label-key="label"
         :items="[
-          { value: 'all', label: 'Toutes' },
+          { value: 'all', label: $tr(`Toutes`) },
           { value: 'win', label: 'Victoires' },
-          { value: 'loss', label: 'Défaites' },
+          { value: 'loss', label: $tr(`Défaites`) },
         ]"
         size="sm"
         class="w-32"

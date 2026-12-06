@@ -44,7 +44,7 @@ withDefaults(
         class="shrink-0 font-mono text-xs"
         :class="tone === 'auto' ? TONE_TEXT_CLASS[winrateTone(combo.winrate)] : TONE_TEXT_CLASS[tone]"
       >
-        {{ formatPercent(combo.winrate) }} · {{ combo.gamesPlayed }} partie{{ combo.gamesPlayed > 1 ? "s" : "" }}
+        {{ formatPercent(combo.winrate) }} · {{ combo.gamesPlayed }} {{ $tr(`partie`) }}{{ combo.gamesPlayed > 1 ? "s" : "" }}
       </span>
     </li>
   </ol>

@@ -20,7 +20,7 @@ defineEmits<{
       :disabled="filtersDefault"
       @click="$emit('reset-filters')"
     >
-      Réinitialiser les filtres
+      {{ $tr(`Réinitialiser les filtres`) }}
     </UButton>
     <UButton
       size="xs"
@@ -30,7 +30,7 @@ defineEmits<{
       :disabled="sortDefault"
       @click="$emit('reset-sort')"
     >
-      Réinitialiser le tri
+      {{ $tr(`Réinitialiser le tri`) }}
     </UButton>
   </div>
 </template>

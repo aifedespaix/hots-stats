@@ -15,12 +15,12 @@ const { cumulative, chartData, chartOptions } = useWinrateTrendChart(points);
 <template>
   <ChartsChartModal
     :model-value="open"
-    title="Évolution du winrate"
-    description="Winrate cumulé, partie après partie, pour les filtres actuellement appliqués."
+    :title="$tr(`Évolution du winrate`)"
+    :description="$tr(`Winrate cumulé, partie après partie, pour les filtres actuellement appliqués.`)"
     :pending="pending"
     :errored="errored"
     :empty="!pending && !errored && cumulative.length === 0"
-    empty-text="Aucune partie pour ces filtres."
+    :empty-text="$tr(`Aucune partie pour ces filtres.`)"
     @update:model-value="(value) => emit('update:open', value)"
   >
     <ChartsLineChart :data="chartData" :options="chartOptions" />

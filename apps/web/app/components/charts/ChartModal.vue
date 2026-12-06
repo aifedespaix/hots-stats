@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 /**
  * Generic "épurée" chart modal shell: header + fixed-height body with
  * loading/error/empty states, chart content provided via the default slot.
@@ -44,7 +45,7 @@ defineEmits<{ (e: "update:modelValue", value: boolean): void }>();
         <div v-if="pending || errored || empty" class="flex h-full items-center justify-center">
           <UiStateCard
             :state="pending ? 'loading' : errored ? 'error' : 'empty'"
-            :message="errored ? errorText : empty ? emptyText : undefined"
+            :message="errored ? $tr(errorText) : empty ? $tr(emptyText) : undefined"
             size="sm"
           />
         </div>

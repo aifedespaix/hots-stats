@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { PlayerDetailResponse } from "~/types/analytics";
 import type { MatchListResponse } from "~/types/matches";
 
@@ -66,10 +67,10 @@ watch(page, loadMatches);
 
 const columns = [
   { key: "playedAt", label: "Date" },
-  { key: "mapName", label: "Carte" },
+  { key: "mapName", label: tr("Carte") },
   { key: "gameMode", label: "Mode" },
-  { key: "heroName", label: "Ton héros" },
-  { key: "result", label: "Résultat" },
+  { key: "heroName", label: tr("Ton héros") },
+  { key: "result", label: tr("Résultat") },
 ];
 
 const topHeroes = computed(() => data.value?.heroBreakdown ?? []);
@@ -133,7 +134,7 @@ async function addFriend() {
     });
     await loadProfile();
   } catch (err) {
-    requestError.value = (err as { data?: { error?: string } })?.data?.error ?? "Erreur lors de l'envoi";
+    requestError.value = (err as { data?: { error?: string } })?.data?.error ?? tr("Erreur lors de l'envoi");
   } finally {
     sendingRequest.value = false;
   }
@@ -147,11 +148,11 @@ function goToMatch(row: Record<string, unknown>) {
 <template>
   <UiStateCard v-if="pending" state="loading" size="sm" />
 
-  <UiErrorState v-else-if="notFound" :status-code="404" message="Aucune partie en commun avec ce joueur." />
+  <UiErrorState v-else-if="notFound" :status-code="404" :message="$tr(`Aucune partie en commun avec ce joueur.`)" />
 
   <div v-else-if="errored" class="space-y-3 rounded-lg border border-border bg-surface p-8 text-center text-muted">
-    <p>Erreur lors du chargement des données de ce joueur. Réessaie dans un instant.</p>
-    <UButton size="xs" variant="soft" icon="i-heroicons-arrow-path" @click="loadProfile">Réessayer</UButton>
+    <p>{{ $tr(`Erreur lors du chargement des données de ce joueur. Réessaie dans un instant.`) }}</p>
+    <UButton size="xs" variant="soft" icon="i-heroicons-arrow-path" @click="loadProfile">{{ $tr(`Réessayer`) }}</UButton>
   </div>
 
   <div v-else-if="data" class="space-y-8">
@@ -180,69 +181,69 @@ function goToMatch(row: Record<string, unknown>) {
         :to="`/face-a-face/${encodeURIComponent(data.player.battletag)}`"
         icon="i-lucide-swords"
       >
-        Comparer nos stats
+        {{ $tr(`Comparer nos stats`) }}
       </UButton>
     </div>
 
     <div v-if="ownStats" class="space-y-3">
-      <h2 class="font-heading text-lg font-medium">Ses statistiques</h2>
+      <h2 class="font-heading text-lg font-medium">{{ $tr(`Ses statistiques`) }}</h2>
       <StatsAccountSummaryStats :summary="ownStats.summary" />
       <div v-if="ownStats.topHeroes.length > 0">
-        <h3 class="mb-2 text-sm font-medium text-muted">Ses héros les plus joués</h3>
+        <h3 class="mb-2 text-sm font-medium text-muted">{{ $tr(`Ses héros les plus joués`) }}</h3>
         <UiTopHeroesTop3
           :heroes="ownStats.topHeroes.map((h) => ({ ...h, losses: h.gamesPlayed - h.wins }))"
         />
       </div>
     </div>
     <div v-else class="rounded-lg border border-dashed border-border bg-surface p-4 text-sm text-muted">
-      Ajoute ce joueur en ami pour voir l'ensemble de ses statistiques (winrate, héros favoris, historique complet).
+      {{ $tr(`Ajoute ce joueur en ami pour voir l'ensemble de ses statistiques (winrate, héros favoris, historique complet).`) }}
     </div>
 
     <div class="space-y-3 rounded-lg border border-border bg-surface p-4 sm:p-6">
-      <h2 class="font-heading text-lg font-medium">Gestion</h2>
+      <h2 class="font-heading text-lg font-medium">{{ $tr(`Gestion`) }}</h2>
       <p class="text-xs text-muted">
-        Ton marquage et ta note sont visibles par tes amis (et inversement) sur ce joueur.
+        {{ $tr(`Ton marquage et ta note sont visibles par tes amis (et inversement) sur ce joueur.`) }}
       </p>
       <div class="flex flex-wrap gap-6">
-        <UCheckbox v-model="managementForm.isFdp" label="Marquer comme FDP" />
-        <UCheckbox v-model="managementForm.isPgm" label="Marquer comme sympa" />
+        <UCheckbox v-model="managementForm.isFdp" :label="$tr(`Marquer comme FDP`)" />
+        <UCheckbox v-model="managementForm.isPgm" :label="$tr(`Marquer comme sympa`)" />
       </div>
       <div>
-        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Évaluation (1 à 5 étoiles)</label>
+        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">{{ $tr(`Évaluation (1 à 5 étoiles)`) }}</label>
         <UiStarRating v-model="managementForm.rating" :readonly="false" size="h-5 w-5" />
       </div>
       <div>
-        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Note</label>
+        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">{{ $tr(`Note`) }}</label>
         <UTextarea
           v-model="managementForm.note"
           :rows="4"
-          placeholder="Notes libres sur ce joueur (comportement, contexte, etc.)"
+          :placeholder="$tr(`Notes libres sur ce joueur (comportement, contexte, etc.)`)"
         />
       </div>
       <div class="flex items-center gap-3">
         <UButton :disabled="!managementLoaded" :loading="savingManagement" @click="saveManagement">
-          Enregistrer
+          {{ $tr(`Enregistrer`) }}
         </UButton>
-        <span v-if="managementSaved" class="text-xs text-success">Enregistré.</span>
+        <span v-if="managementSaved" class="text-xs text-success">{{ $tr(`Enregistré.`) }}</span>
       </div>
     </div>
 
     <div>
-      <h2 class="mb-3 font-heading text-lg font-medium">Vos parties ensemble</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Vos parties ensemble`) }}</h2>
       <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <UiStatTile label="Parties ensemble" :value="String(data.player.gamesTogether)" />
+        <UiStatTile :label="$tr(`Parties ensemble`)" :value="String(data.player.gamesTogether)" />
         <UiStatTile
-          label="En tant qu'alliés"
+          :label="$tr(`En tant qu'alliés`)"
           :value="`${data.player.winsAsAlly} V / ${data.player.gamesAsAlly - data.player.winsAsAlly} D`"
-          :sublabel="`${data.player.gamesAsAlly} parties`"
+          :sublabel="$tr(`{gamesAsAlly} parties`, { gamesAsAlly: data.player.gamesAsAlly })"
         />
         <UiStatTile
-          label="En tant qu'adversaires"
+          :label="$tr(`En tant qu'adversaires`)"
           :value="`${data.player.winsAsOpponent} V / ${data.player.gamesAsOpponent - data.player.winsAsOpponent} D`"
-          :sublabel="`${data.player.gamesAsOpponent} parties`"
+          :sublabel="$tr(`{gamesAsOpponent} parties`, { gamesAsOpponent: data.player.gamesAsOpponent })"
         />
         <UiStatTile
-          label="Victoires totales"
+          :label="$tr(`Victoires totales`)"
           :value="String(data.player.winsAsAlly + data.player.winsAsOpponent)"
           tone="success"
         />
@@ -250,28 +251,28 @@ function goToMatch(row: Record<string, unknown>) {
     </div>
 
     <div v-if="!hasVsGames" class="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-      Aucune partie en tant qu'adversaire avec ce joueur — impossible de calculer une confrontation directe.
+      {{ $tr(`Aucune partie en tant qu'adversaire avec ce joueur — impossible de calculer une confrontation directe.`) }}
     </div>
 
     <template v-else>
       <div v-if="topHeroes.length > 0">
-        <h2 class="mb-3 font-heading text-lg font-medium">Tes héros face à ce joueur</h2>
+        <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Tes héros face à ce joueur`) }}</h2>
         <UiTopHeroesTop3 :heroes="topHeroes" />
       </div>
 
       <div v-if="opponentTopHeroes.length > 0">
-        <h2 class="mb-3 font-heading text-lg font-medium">Ses héros face à toi</h2>
+        <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Ses héros face à toi`) }}</h2>
         <UiTopHeroesTop3 :heroes="opponentTopHeroes" />
       </div>
 
       <div v-if="mapBreakdown.length > 0">
-        <h2 class="mb-3 font-heading text-lg font-medium">Cartes jouées contre lui</h2>
+        <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Cartes jouées contre lui`) }}</h2>
         <UiMapWinrateList :maps="mapBreakdown" />
       </div>
     </template>
 
     <div>
-      <h2 class="mb-3 font-heading text-lg font-medium">Historique des parties partagées</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Historique des parties partagées`) }}</h2>
 
       <UiDataTable
         :columns="columns"
@@ -283,7 +284,7 @@ function goToMatch(row: Record<string, unknown>) {
         @row-click="goToMatch"
       >
         <template #cell-playedAt="{ row }">{{ formatDate(row.playedAt as string) }}</template>
-        <template #cell-gameMode="{ row }">{{ formatGameMode(row.gameMode as never) }}</template>
+        <template #cell-gameMode="{ row }">{{ $tr(formatGameMode(row.gameMode as never)) }}</template>
         <template #cell-result="{ row }">
           <UiResultBadge :won="Boolean(row.winner)" />
         </template>

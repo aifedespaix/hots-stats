@@ -22,10 +22,10 @@ const comboItems = computed(() =>
 <template>
   <div class="space-y-4">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <UiStatTile label="Parties ensemble" :value="String(synergy.gamesPlayed)" />
-      <UiStatTile label="Bilan en duo" :value="`${synergy.wins}V / ${losses}D`" />
+      <UiStatTile :label="$tr(`Parties ensemble`)" :value="String(synergy.gamesPlayed)" />
+      <UiStatTile :label="$tr(`Bilan en duo`)" :value="`${synergy.wins}V / ${losses}D`" />
       <UiStatTile
-        label="Winrate duo"
+        :label="$tr(`Winrate duo`)"
         :value="synergy.gamesPlayed > 0 ? formatPercent(synergy.winrate) : '-'"
         :tone="synergy.gamesPlayed === 0 ? 'default' : winrateTone(synergy.winrate)"
       />
@@ -33,18 +33,18 @@ const comboItems = computed(() =>
 
     <div>
       <p v-if="synergy.topCombos.length > 0" class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-        Meilleurs combos
+        {{ $tr(`Meilleurs combos`) }}
       </p>
       <StatsTopComboList
         :items="comboItems"
         separator="+"
         tone="auto"
-        empty-text="Pas encore assez de parties ensemble pour dégager un combo fiable."
+        :empty-text="$tr(`Pas encore assez de parties ensemble pour dégager un combo fiable.`)"
       />
     </div>
 
     <UiArrowLink v-if="friendBattletag && synergy.gamesPlayed > 0" :to="`/matches?allyBattletag=${encodeURIComponent(friendBattletag)}`">
-      Voir nos parties ensemble
+      {{ $tr(`Voir nos parties ensemble`) }}
     </UiArrowLink>
   </div>
 </template>

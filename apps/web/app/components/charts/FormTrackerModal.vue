@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 /**
  * "Suivi de la forme" detail modal: winrate trend chart over either the last
  * N games ("Volume") or a custom date range ("Période"), scoped to whatever
@@ -21,7 +22,7 @@ type Mode = "volume" | "period";
 const mode = ref<Mode>("volume");
 const modeOptions: { value: Mode; label: string }[] = [
   { value: "volume", label: "Volume" },
-  { value: "period", label: "Période" },
+  { value: "period", label: tr("Période") },
 ];
 
 const lastNInput = ref(String(formTracker.lastN));
@@ -64,12 +65,12 @@ const losses = computed(() => gamesPlayed.value - wins.value);
 <template>
   <ChartsChartModal
     :model-value="open"
-    :title="title ?? 'Suivi de la forme'"
+    :title="title ?? $tr(`Suivi de la forme`)"
     :description="description"
     :pending="pending"
     :errored="errored"
     :empty="!pending && !errored && gamesPlayed === 0"
-    empty-text="Aucune partie pour cette fenêtre."
+    :empty-text="$tr(`Aucune partie pour cette fenêtre.`)"
     @update:model-value="(value) => emit('update:open', value)"
   >
     <template #extra>
@@ -77,7 +78,7 @@ const losses = computed(() => gamesPlayed.value - wins.value);
         <UiPillTabs v-model="mode" :options="modeOptions" />
 
         <div v-if="mode === 'volume'" class="flex items-center gap-2 text-sm">
-          <span class="text-muted">Les</span>
+          <span class="text-muted">{{ $tr(`Les`) }}</span>
           <UInput
             v-model="lastNInput"
             type="number"
@@ -87,23 +88,23 @@ const losses = computed(() => gamesPlayed.value - wins.value);
             @change="commitLastN"
             @blur="commitLastN"
           />
-          <span class="text-muted">dernières parties</span>
+          <span class="text-muted">{{ $tr(`dernières parties`) }}</span>
         </div>
         <div v-else class="flex flex-wrap items-center gap-2 text-sm">
-          <UInput v-model="dateFrom" type="date" placeholder="Du" />
-          <span class="text-muted">au</span>
-          <UInput v-model="dateTo" type="date" placeholder="Au" />
+          <UInput v-model="dateFrom" type="date" :placeholder="$tr(`Du`)" />
+          <span class="text-muted">{{ $tr(`au`) }}</span>
+          <UInput v-model="dateTo" type="date" :placeholder="$tr(`Au`)" />
         </div>
       </div>
 
       <div class="mt-4 grid grid-cols-3 gap-3">
         <UiStatTile
-          label="Winrate"
+          :label="$tr(`Winrate`)"
           :value="winrate === null ? '-' : formatPercent(winrate)"
           :tone="winrateTone(winrate)"
         />
-        <UiStatTile label="Victoires" :value="String(wins)" />
-        <UiStatTile label="Défaites" :value="String(losses)" />
+        <UiStatTile :label="$tr(`Victoires`)" :value="String(wins)" />
+        <UiStatTile :label="$tr(`Défaites`)" :value="String(losses)" />
       </div>
     </template>
 

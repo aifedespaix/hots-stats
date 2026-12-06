@@ -1,3 +1,4 @@
+import { type Tr, identityTr } from "~/utils/uiEn";
 import type {
   MapWeaknessStats,
   MatchupWeaknessStats,
@@ -35,9 +36,9 @@ export interface WeaknessTrend {
  */
 export function getTopWeaknesses(
   data: { maps: MapWeaknessStats[]; matchups: MatchupWeaknessStats[]; talents: UnderperformingTalentStats[] },
-  options: { limit?: number; trend?: WeaknessTrend } = {},
+  options: { limit?: number; trend?: WeaknessTrend; tr?: Tr } = {},
 ): WeaknessLeak[] {
-  const { limit = 3, trend } = options;
+  const { limit = 3, trend, tr = identityTr } = options;
   const leaks: WeaknessLeak[] = [];
 
   for (const map of data.maps) {
@@ -45,7 +46,7 @@ export function getTopWeaknesses(
     leaks.push({
       key: `map:${map.mapId}`,
       label: map.mapName,
-      detail: `${formatPercent(map.winrate)} de victoires sur ${map.gamesPlayed} parties classées`,
+      detail: tr("{rate} de victoires sur {n} parties classées", { rate: formatPercent(map.winrate), n: map.gamesPlayed }),
       severity: 0.5 - map.winrate,
     });
   }
@@ -54,8 +55,8 @@ export function getTopWeaknesses(
     if (matchup.gamesPlayed < DRAFT_MIN_RANKED_GAMES_FOR_RANKING || matchup.winrate >= 0.5) continue;
     leaks.push({
       key: `matchup:${matchup.heroId}`,
-      label: `Face à ${matchup.heroName}`,
-      detail: `${formatPercent(matchup.winrate)} de victoires sur ${matchup.gamesPlayed} parties classées`,
+      label: tr("Face à {hero}", { hero: matchup.heroName }),
+      detail: tr("{rate} de victoires sur {n} parties classées", { rate: formatPercent(matchup.winrate), n: matchup.gamesPlayed }),
       severity: 0.5 - matchup.winrate,
     });
   }
@@ -63,8 +64,8 @@ export function getTopWeaknesses(
   for (const talent of data.talents) {
     leaks.push({
       key: `talent:${talent.heroId}:${talent.tier}:${talent.talentId}`,
-      label: `${talent.heroName} - palier ${talent.tier}`,
-      detail: `Ton choix habituel (${formatPercent(talent.pickRate)} des picks) gagne ${formatPercent(talent.talentWinrate)}, contre ${formatPercent(talent.heroWinrate)} en moyenne sur ce héros`,
+      label: tr("{hero} - palier {tier}", { hero: talent.heroName, tier: talent.tier }),
+      detail: tr("Ton choix habituel ({pick} des picks) gagne {won}, contre {avg} en moyenne sur ce héros", { pick: formatPercent(talent.pickRate), won: formatPercent(talent.talentWinrate), avg: formatPercent(talent.heroWinrate) }),
       severity: talent.heroWinrate - talent.talentWinrate,
     });
   }
@@ -74,8 +75,8 @@ export function getTopWeaknesses(
     if (delta >= 0.1) {
       leaks.push({
         key: "trend",
-        label: "Forme récente en baisse",
-        detail: `${formatPercent(trend.recentWinrate)} sur tes ${trend.recentGames} dernières parties classées, contre ${formatPercent(trend.allTimeWinrate)} habituellement`,
+        label: tr("Forme récente en baisse"),
+        detail: tr("{recent} sur tes {n} dernières parties classées, contre {all} habituellement", { recent: formatPercent(trend.recentWinrate), n: trend.recentGames, all: formatPercent(trend.allTimeWinrate) }),
         severity: delta,
       });
     }
@@ -92,9 +93,9 @@ export function getTopWeaknesses(
  */
 export function getTopStrengths(
   data: { maps: MapWeaknessStats[]; matchups: MatchupWeaknessStats[]; talentStrengths: OverperformingTalentStats[] },
-  options: { limit?: number; trend?: WeaknessTrend } = {},
+  options: { limit?: number; trend?: WeaknessTrend; tr?: Tr } = {},
 ): WeaknessLeak[] {
-  const { limit = 3, trend } = options;
+  const { limit = 3, trend, tr = identityTr } = options;
   const strengths: WeaknessLeak[] = [];
 
   for (const map of data.maps) {
@@ -102,7 +103,7 @@ export function getTopStrengths(
     strengths.push({
       key: `map:${map.mapId}`,
       label: map.mapName,
-      detail: `${formatPercent(map.winrate)} de victoires sur ${map.gamesPlayed} parties classées`,
+      detail: tr("{rate} de victoires sur {n} parties classées", { rate: formatPercent(map.winrate), n: map.gamesPlayed }),
       severity: map.winrate - 0.5,
     });
   }
@@ -111,8 +112,8 @@ export function getTopStrengths(
     if (matchup.gamesPlayed < DRAFT_MIN_RANKED_GAMES_FOR_RANKING || matchup.winrate <= 0.5) continue;
     strengths.push({
       key: `matchup:${matchup.heroId}`,
-      label: `Face à ${matchup.heroName}`,
-      detail: `${formatPercent(matchup.winrate)} de victoires sur ${matchup.gamesPlayed} parties classées`,
+      label: tr("Face à {hero}", { hero: matchup.heroName }),
+      detail: tr("{rate} de victoires sur {n} parties classées", { rate: formatPercent(matchup.winrate), n: matchup.gamesPlayed }),
       severity: matchup.winrate - 0.5,
     });
   }
@@ -120,8 +121,8 @@ export function getTopStrengths(
   for (const talent of data.talentStrengths) {
     strengths.push({
       key: `talent:${talent.heroId}:${talent.tier}:${talent.talentId}`,
-      label: `${talent.heroName} - palier ${talent.tier}`,
-      detail: `Ton choix habituel (${formatPercent(talent.pickRate)} des picks) gagne ${formatPercent(talent.talentWinrate)}, contre ${formatPercent(talent.heroWinrate)} en moyenne sur ce héros`,
+      label: tr("{hero} - palier {tier}", { hero: talent.heroName, tier: talent.tier }),
+      detail: tr("Ton choix habituel ({pick} des picks) gagne {won}, contre {avg} en moyenne sur ce héros", { pick: formatPercent(talent.pickRate), won: formatPercent(talent.talentWinrate), avg: formatPercent(talent.heroWinrate) }),
       severity: talent.talentWinrate - talent.heroWinrate,
     });
   }
@@ -131,8 +132,8 @@ export function getTopStrengths(
     if (delta >= 0.1) {
       strengths.push({
         key: "trend",
-        label: "Forme récente en hausse",
-        detail: `${formatPercent(trend.recentWinrate)} sur tes ${trend.recentGames} dernières parties classées, contre ${formatPercent(trend.allTimeWinrate)} habituellement`,
+        label: tr("Forme récente en hausse"),
+        detail: tr("{recent} sur tes {n} dernières parties classées, contre {all} habituellement", { recent: formatPercent(trend.recentWinrate), n: trend.recentGames, all: formatPercent(trend.allTimeWinrate) }),
         severity: delta,
       });
     }

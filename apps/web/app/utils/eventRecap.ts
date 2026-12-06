@@ -1,3 +1,4 @@
+import type { Tr } from "~/utils/uiEn";
 import {
   FIGHT_CLUSTER_GAP_SECONDS,
   RESPAWN_PRESENCE_WINDOW_SECONDS,
@@ -425,6 +426,7 @@ function structureContextFor(
  * chronological.
  */
 export function buildEventRecaps(opts: {
+  tr?: Tr;
   deaths: readonly MatchTimelineDeath[];
   events: readonly MatchTimelineDeath[];
   playerLabels?: HeatmapPlayerLabels;
@@ -457,7 +459,7 @@ export function buildEventRecaps(opts: {
     const victimTeam = teamOf(death.team);
     const killers = (death.killers ?? []).map((killer) => ({
       battletag: killer,
-      label: actorLabel(killer, opts.playerLabels),
+      label: actorLabel(killer, opts.playerLabels, opts.tr),
       team: killerTeamFor(killer, teamByBattletag, opts.playerLabels, reference, victimTeam === 0 ? 1 : 0),
     }));
 
@@ -468,7 +470,7 @@ export function buildEventRecaps(opts: {
       kind: victimTeam === reference ? "death" : "kill",
       victimBattletag: death.battletag,
       victimTeam,
-      victimLabel: actorLabel(death.battletag, opts.playerLabels),
+      victimLabel: actorLabel(death.battletag, opts.playerLabels, opts.tr),
       killers,
       killType: death.killType ?? null,
       isFirstDeath: firstDeathAt !== null && death.atSeconds === firstDeathAt,

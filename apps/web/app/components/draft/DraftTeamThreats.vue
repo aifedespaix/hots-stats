@@ -36,15 +36,15 @@ const hasPersonalWeakness = computed(() => threats.value.some((threat) => threat
   <div v-if="battletags.length > 0" class="rounded-lg border border-border bg-surface p-3">
     <div class="mb-2 flex items-center gap-2">
       <UIcon name="i-heroicons-shield-exclamation" class="h-4 w-4 text-muted" />
-      <h2 class="text-xs font-medium uppercase tracking-wide text-muted">Menaces adverses</h2>
+      <h2 class="text-xs font-medium uppercase tracking-wide text-muted">{{ $tr(`Menaces adverses`) }}</h2>
     </div>
 
     <!-- Only the very first load (no data yet) shows the spinner -- a
          background refresh keeps whatever's already on screen so the panel
          doesn't flash empty/spinner on every SSE push. -->
     <UiStateCard v-if="pending && !threatsData" state="loading" size="sm" />
-    <p v-else-if="errored" class="py-1 text-xs text-danger">Impossible de charger les menaces adverses.</p>
-    <p v-else-if="threats.length === 0" class="py-1 text-xs text-muted">Pas assez de données sur cette équipe.</p>
+    <p v-else-if="errored" class="py-1 text-xs text-danger">{{ $tr(`Impossible de charger les menaces adverses.`) }}</p>
+    <p v-else-if="threats.length === 0" class="py-1 text-xs text-muted">{{ $tr(`Pas assez de données sur cette équipe.`) }}</p>
 
     <div v-else class="flex flex-wrap gap-2">
       <button
@@ -70,16 +70,16 @@ const hasPersonalWeakness = computed(() => threats.value.some((threat) => threat
             {{ formatPercent(threat.winrate) }}
           </p>
           <p class="text-[10px] text-muted">
-            {{ threat.gamesPlayed }} partie{{ threat.gamesPlayed > 1 ? "s" : "" }}
+            {{ threat.gamesPlayed }} {{ $tr(`partie`) }}{{ threat.gamesPlayed > 1 ? "s" : "" }}
           </p>
-          <p v-if="threat.smallSample" class="text-[10px] text-muted">échantillon faible</p>
+          <p v-if="threat.smallSample" class="text-[10px] text-muted">{{ $tr(`échantillon faible`) }}</p>
         </div>
       </button>
     </div>
 
     <p v-if="hasPersonalWeakness" class="mt-2 text-[10px] text-muted">
       <UIcon name="i-heroicons-exclamation-triangle" class="mr-1 inline h-3 w-3 text-danger" />
-      Aussi un de tes <NuxtLink to="/analysis" class="text-brand hover:underline">matchups perdants</NuxtLink>.
+      {{ $tr(`Aussi un de tes`) }} <NuxtLink to="/analysis" class="text-brand hover:underline">{{ $tr(`matchups perdants`) }}</NuxtLink>.
     </p>
   </div>
 </template>

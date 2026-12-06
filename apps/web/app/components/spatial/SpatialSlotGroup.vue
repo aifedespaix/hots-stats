@@ -229,7 +229,7 @@ function exportView(heatmapViewRef: { mapContainerEl: HTMLElement | null } | nul
 <template>
   <div class="space-y-4">
     <div v-if="availableLayers.length > 1" class="flex items-center gap-1.5 text-xs">
-      <span class="text-muted">Niveau :</span>
+      <span class="text-muted">{{ $tr(`Niveau :`) }}</span>
       <UButton
         v-for="l in availableLayers"
         :key="l ?? '__default__'"
@@ -257,21 +257,21 @@ function exportView(heatmapViewRef: { mapContainerEl: HTMLElement | null } | nul
       />
 
       <div class="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted">
-        <label class="flex items-center gap-1.5"><input v-model="showKills" type="checkbox" /> Kills</label>
-        <label class="flex items-center gap-1.5"><input v-model="showDeaths" type="checkbox" /> Morts</label>
+        <label class="flex items-center gap-1.5"><input v-model="showKills" type="checkbox" /> {{ $tr(`Kills`) }}</label>
+        <label class="flex items-center gap-1.5"><input v-model="showDeaths" type="checkbox" /> {{ $tr(`Morts`) }}</label>
         <label class="flex items-center gap-2">
-          Opacité présence
+          {{ $tr(`Opacité présence`) }}
           <input v-model.number="presenceOpacity" type="range" min="0.1" max="1" step="0.05" />
         </label>
         <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="exportView(heatmapRef, 'slot')">
-          Exporter en image
+          {{ $tr(`Exporter en image`) }}
         </UButton>
       </div>
 
       <p v-if="historySlotA?.loadError.value" class="mt-2 text-sm text-danger">{{ historySlotA.loadError.value }}</p>
-      <p v-else-if="historySlotA?.loading.value" class="mt-2 text-sm text-muted">Chargement…</p>
+      <p v-else-if="historySlotA?.loading.value" class="mt-2 text-sm text-muted">{{ $tr(`Chargement…`) }}</p>
       <p v-else-if="historySlotA && historySlotA.data.value?.matchCount === 0" class="mt-2 text-sm text-muted">
-        Aucune partie enregistrée pour cette sélection.
+        {{ $tr(`Aucune partie enregistrée pour cette sélection.`) }}
       </p>
 
       <SpatialHeatmapView
@@ -298,14 +298,14 @@ function exportView(heatmapViewRef: { mapContainerEl: HTMLElement | null } | nul
       />
 
       <UButton class="mt-4" size="xs" variant="soft" color="neutral" icon="i-heroicons-plus" @click="comparisonEnabled = true">
-        Comparer avec un 2e Slot
+        {{ $tr(`Comparer avec un 2e Slot`) }}
       </UButton>
     </div>
 
     <div v-else class="space-y-4">
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div class="space-y-2 rounded-lg border border-border p-3">
-          <p class="text-xs font-medium" :style="{ color: `rgb(${SLOT_A_RGB.join(',')})` }">Slot A</p>
+          <p class="text-xs font-medium" :style="{ color: `rgb(${SLOT_A_RGB.join(',')})` }">{{ $tr(`Slot A`) }}</p>
           <SpatialMatchSlotFields v-if="matchSlotA" :heroes="matchHeroes" :slot="matchSlotA" compact />
           <SpatialHistorySlotConfig
             v-else-if="historySlotA"
@@ -322,10 +322,10 @@ function exportView(heatmapViewRef: { mapContainerEl: HTMLElement | null } | nul
 
         <div class="space-y-2 rounded-lg border border-border p-3">
           <div class="flex items-center justify-between">
-            <p class="text-xs font-medium" :style="{ color: `rgb(${SLOT_B_RGB.join(',')})` }">Slot B</p>
+            <p class="text-xs font-medium" :style="{ color: `rgb(${SLOT_B_RGB.join(',')})` }">{{ $tr(`Slot B`) }}</p>
             <div v-if="allowMatchScope" class="flex gap-1">
-              <UButton size="xs" :variant="slotBScope === 'match' ? 'solid' : 'soft'" color="neutral" @click="slotBScope = 'match'">Cette partie</UButton>
-              <UButton size="xs" :variant="slotBScope === 'history' ? 'solid' : 'soft'" color="neutral" @click="slotBScope = 'history'">Historique</UButton>
+              <UButton size="xs" :variant="slotBScope === 'match' ? 'solid' : 'soft'" color="neutral" @click="slotBScope = 'match'">{{ $tr(`Cette partie`) }}</UButton>
+              <UButton size="xs" :variant="slotBScope === 'history' ? 'solid' : 'soft'" color="neutral" @click="slotBScope = 'history'">{{ $tr(`Historique`) }}</UButton>
             </div>
           </div>
           <SpatialMatchSlotFields v-if="slotBScope === 'match' && matchSlotB" :heroes="matchHeroes" :slot="matchSlotB" compact />
@@ -345,23 +345,23 @@ function exportView(heatmapViewRef: { mapContainerEl: HTMLElement | null } | nul
 
       <div class="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface p-3 text-xs">
         <div class="flex items-center gap-1.5">
-          <span class="text-muted">Rendu :</span>
-          <UButton size="xs" :variant="renderMode === 'overlay' ? 'solid' : 'soft'" color="neutral" @click="renderMode = 'overlay'">Superposition</UButton>
-          <UButton size="xs" :variant="renderMode === 'sideBySide' ? 'solid' : 'soft'" color="neutral" @click="renderMode = 'sideBySide'">Côte à côte</UButton>
+          <span class="text-muted">{{ $tr(`Rendu :`) }}</span>
+          <UButton size="xs" :variant="renderMode === 'overlay' ? 'solid' : 'soft'" color="neutral" @click="renderMode = 'overlay'">{{ $tr(`Superposition`) }}</UButton>
+          <UButton size="xs" :variant="renderMode === 'sideBySide' ? 'solid' : 'soft'" color="neutral" @click="renderMode = 'sideBySide'">{{ $tr(`Côte à côte`) }}</UButton>
         </div>
-        <label class="flex items-center gap-1.5 text-muted"><input v-model="showKills" type="checkbox" /> Kills</label>
-        <label class="flex items-center gap-1.5 text-muted"><input v-model="showDeaths" type="checkbox" /> Morts</label>
+        <label class="flex items-center gap-1.5 text-muted"><input v-model="showKills" type="checkbox" /> {{ $tr(`Kills`) }}</label>
+        <label class="flex items-center gap-1.5 text-muted"><input v-model="showDeaths" type="checkbox" /> {{ $tr(`Morts`) }}</label>
         <label class="flex items-center gap-2 text-muted">
-          Opacité
+          {{ $tr(`Opacité`) }}
           <input v-model.number="presenceOpacity" type="range" min="0.1" max="1" step="0.05" />
         </label>
-        <UButton size="xs" variant="ghost" color="neutral" @click="comparisonEnabled = false">Fermer la comparaison</UButton>
+        <UButton size="xs" variant="ghost" color="neutral" @click="comparisonEnabled = false">{{ $tr(`Fermer la comparaison`) }}</UButton>
       </div>
 
       <template v-if="renderMode === 'overlay'">
         <div class="flex justify-end">
           <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="exportView(heatmapRef, 'compare')">
-            Exporter en image
+            {{ $tr(`Exporter en image`) }}
           </UButton>
         </div>
         <SpatialHeatmapView
@@ -388,7 +388,7 @@ function exportView(heatmapViewRef: { mapContainerEl: HTMLElement | null } | nul
       <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div>
           <div class="mb-1 flex justify-end">
-            <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="exportView(heatmapRefA, 'A')">Exporter</UButton>
+            <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="exportView(heatmapRefA, 'A')">{{ $tr(`Exporter`) }}</UButton>
           </div>
           <SpatialHeatmapView
             ref="heatmapRefA"
@@ -413,7 +413,7 @@ function exportView(heatmapViewRef: { mapContainerEl: HTMLElement | null } | nul
         </div>
         <div>
           <div class="mb-1 flex justify-end">
-            <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="exportView(heatmapRefB, 'B')">Exporter</UButton>
+            <UButton size="xs" variant="ghost" color="neutral" icon="i-heroicons-arrow-down-tray" @click="exportView(heatmapRefB, 'B')">{{ $tr(`Exporter`) }}</UButton>
           </div>
           <SpatialHeatmapView
             ref="heatmapRefB"

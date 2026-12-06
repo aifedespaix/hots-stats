@@ -10,6 +10,6 @@ defineProps<{ won: boolean }>();
 <template>
   <span class="inline-flex items-center gap-1" :class="TONE_TEXT_CLASS[won ? 'success' : 'danger']">
     <span aria-hidden="true">{{ outcomeGlyph(won) }}</span>
-    <span>{{ won ? "Victoire" : "Défaite" }}</span>
+    <span>{{ won ? $tr(`Victoire`) : $tr(`Défaite`) }}</span>
   </span>
 </template>

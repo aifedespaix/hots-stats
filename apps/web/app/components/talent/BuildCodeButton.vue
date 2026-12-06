@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 /**
  * Copies a build as the game's talent build code (`[T1321231,Stitches]`):
  * pasted in the in-game chat, it becomes a link that pre-selects the talents.
@@ -27,10 +28,10 @@ const changedSinceGame = computed(() => {
   });
 });
 const title = computed(() => {
-  if (!build.value) return "Code de build indisponible pour ce héros";
-  const base = `Copier ${build.value.code} -- à coller dans le chat du jeu`;
-  if (!build.value.complete) return `${base}. Attention : un talent n'existe plus, son palier est laissé vide.`;
-  if (changedSinceGame.value) return `${base}. Attention : des talents ont changé depuis cette partie.`;
+  if (!build.value) return tr("Code de build indisponible pour ce héros");
+  const base = tr("Copier {code} -- à coller dans le chat du jeu", { code: build.value.code });
+  if (!build.value.complete) return `${base}${tr(". Attention : un talent n'existe plus, son palier est laissé vide.")}`;
+  if (changedSinceGame.value) return `${base}${tr(". Attention : des talents ont changé depuis cette partie.")}`;
   return base;
 });
 
@@ -39,18 +40,18 @@ async function copy() {
   try {
     await navigator.clipboard.writeText(build.value.code);
     const warning = !build.value.complete
-      ? " Un talent retiré a été laissé vide."
+      ? tr(" Un talent retiré a été laissé vide.")
       : changedSinceGame.value
-        ? " Des talents ont changé depuis cette partie : le code suit leurs positions actuelles."
+        ? tr(" Des talents ont changé depuis cette partie : le code suit leurs positions actuelles.")
         : "";
     toast.add({
-      title: "Build copié",
-      description: `${build.value.code} -- colle-le dans le chat de Heroes et clique dessus pour le charger.${warning}`,
+      title: tr("Build copié"),
+      description: `${tr("{code} -- colle-le dans le chat de Heroes et clique dessus pour le charger.", { code: build.value.code })}${warning}`,
       color: warning ? "warning" : "success",
       icon: "i-heroicons-clipboard-document-check",
     });
   } catch {
-    toast.add({ title: "Copie impossible", description: build.value.code, color: "error" });
+    toast.add({ title: tr("Copie impossible"), description: build.value.code, color: "error" });
   }
 }
 </script>

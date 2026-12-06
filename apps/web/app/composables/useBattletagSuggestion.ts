@@ -8,6 +8,7 @@
  * plugins/battletag-suggestion.client.ts).
  */
 export function useBattletagSuggestion() {
+  const tr = useT();
   const config = useRuntimeConfig();
   const toast = useToast();
   const router = useRouter();
@@ -37,29 +38,29 @@ export function useBattletagSuggestion() {
     const displayName = authData.value?.user?.displayName ?? "";
 
     toast.add({
-      title: "Créer ton profil public ?",
-      description: "Une page consultable sans connexion, simple à partager sur Discord — juste ton pseudo, pas ton BattleTag.",
+      title: tr("Créer ton profil public ?"),
+      description: tr("Une page consultable sans connexion, simple à partager sur Discord — juste ton pseudo, pas ton BattleTag."),
       icon: "i-heroicons-identification",
       duration: 12000,
       actions: [
         {
-          label: "Créer mon profil",
+          label: tr("Créer mon profil"),
           onClick: async () => {
             const handle = await createHandleWithRetry(displayName);
             await refreshAuth();
             if (handle) {
               toast.add({
-                title: "Profil public créé !",
-                description: `Consultable sur /u/${handle}`,
+                title: tr("Profil public créé !"),
+                description: tr("Consultable sur /u/{handle}", { handle }),
                 icon: "i-heroicons-check-circle",
                 color: "success",
               });
             } else {
               toast.add({
-                title: "Impossible de choisir un nom automatiquement",
-                description: "Choisis un profil public depuis les Paramètres.",
+                title: tr("Impossible de choisir un nom automatiquement"),
+                description: tr("Choisis un profil public depuis les Paramètres."),
                 icon: "i-heroicons-exclamation-triangle",
-                actions: [{ label: "Aller aux Paramètres", onClick: () => router.push("/settings") }],
+                actions: [{ label: tr("Aller aux Paramètres"), onClick: () => router.push("/settings") }],
               });
             }
           },
@@ -77,8 +78,8 @@ export function useBattletagSuggestion() {
     });
     await refreshAuth();
     toast.add({
-      title: "BattleTag enregistré !",
-      description: `${battletag} est maintenant lié à ton compte, avec tout ton historique déjà uploadé.`,
+      title: tr("BattleTag enregistré !"),
+      description: tr("{battletag} est maintenant lié à ton compte, avec tout ton historique déjà uploadé.", { battletag }),
       icon: "i-heroicons-check-circle",
       color: "success",
     });
@@ -104,10 +105,10 @@ export function useBattletagSuggestion() {
       const battletag = res.suggestion;
       toast.add({
         title: `On dirait que c'est toi : ${battletag}`,
-        description: "Détecté depuis les parties que tu as uploadées. L'enregistrer sur ton compte ?",
+        description: tr("Détecté depuis les parties que tu as uploadées. L'enregistrer sur ton compte ?"),
         icon: "i-heroicons-sparkles",
         duration: 20000,
-        actions: [{ label: "Enregistrer", onClick: () => saveSuggestedBattletag(battletag) }],
+        actions: [{ label: tr("Enregistrer"), onClick: () => saveSuggestedBattletag(battletag) }],
       });
     } catch {
       // Best-effort nudge the user never asked for -- a failed check must stay silent, not surface an error toast.

@@ -231,7 +231,10 @@ async function handleLogout() {
       chart canvas), so it refuses to shrink and the right-hand side of the page
       is silently clipped by `html { overflow-x: hidden }` instead. -->
       <main class="min-w-0 flex-1 p-4 pb-24 sm:p-6 md:pb-6 lg:p-8">
-        <slot />
+        <!-- Keyed on the language: pages build part of their copy in setup (column labels, option lists), so a switch re-runs it. -->
+        <div :key="locale" class="contents">
+          <slot />
+        </div>
       </main>
     </div>
 
@@ -298,6 +301,6 @@ async function handleLogout() {
       </div>
     </nav>
 
-    <UiCommandPalette :pages="navItems" />
+    <UiCommandPalette :pages="navItems.map((item) => ({ ...item, label: navLabel(item) }))" />
   </div>
 </template>

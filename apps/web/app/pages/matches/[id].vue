@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { MatchDetailResponse } from "~/types/matches";
 import type { ScoreboardRow } from "~/types/coach";
 import type { MatchSlotHero } from "~/types/spatial";
@@ -34,7 +35,7 @@ const matchTitle = computed(() => data.value?.match.mapName ?? "Game Coach");
 const matchSeoDescription = computed(() =>
   data.value
     ? `Scoreboard enrichi et analyse Coach de la partie sur ${data.value.match.mapName} : KDA, participation aux kills, talents et diagnostics de combat.`
-    : "Scoreboard enrichi et analyse Coach d'une partie Heroes of the Storm.",
+    : tr("Scoreboard enrichi et analyse Coach d'une partie Heroes of the Storm."),
 );
 
 // Scoped to this page only (unhead tears it down on unmount): lets the
@@ -269,6 +270,7 @@ const coachInsights = computed(() => {
     myTeam: subjectTeamRows.value,
     enemyTeam: subjectEnemyRows.value,
     timeline: data.value?.timeline ?? null,
+    tr,
   });
 });
 
@@ -282,11 +284,11 @@ const displayedInsights = computed(() =>
 </script>
 
 <template>
-  <UiErrorState v-if="error" :status-code="404" message="Partie introuvable." back-to="/matches" back-label="Retour à l'historique" />
+  <UiErrorState v-if="error" :status-code="404" :message="$tr(`Partie introuvable.`)" back-to="/matches" back-label="Retour à l'historique" />
 
   <div v-else-if="data" class="space-y-6">
     <div>
-      <UiBackLink to="/matches" label="Retour à l'historique" />
+      <UiBackLink to="/matches" :label="$tr(`Retour à l'historique`)" />
       <div class="mt-2 flex flex-wrap items-center gap-3">
         <h1 class="font-heading text-2xl font-semibold">{{ data.match.mapName }}</h1>
         <span
@@ -295,12 +297,12 @@ const displayedInsights = computed(() =>
           :class="viewerWon ? 'border-success/30 bg-success/10 text-success' : 'border-danger/30 bg-danger/10 text-danger'"
         >
           <span aria-hidden="true">{{ outcomeGlyph(viewerWon) }}</span>
-          {{ viewerWon ? "Victoire" : "Défaite" }}
+          {{ viewerWon ? $tr(`Victoire`) : $tr(`Défaite`) }}
         </span>
       </div>
       <p class="mt-1 text-sm text-muted">
-        {{ formatGameMode(data.match.gameMode) }} · {{ formatDate(data.match.playedAt) }} ·
-        {{ formatDuration(data.match.durationSeconds) }}<template v-if="formatRegion(data.match.region)"> · {{ formatRegion(data.match.region) }}</template>
+        {{ $tr(formatGameMode(data.match.gameMode)) }} · {{ formatDate(data.match.playedAt) }} ·
+        {{ formatDuration(data.match.durationSeconds) }}<template v-if="formatRegion(data.match.region)"> · {{ $tr(formatRegion(data.match.region)) }}</template>
       </p>
     </div>
 
@@ -309,8 +311,8 @@ const displayedInsights = computed(() =>
       color="warning"
       variant="subtle"
       icon="i-heroicons-exclamation-triangle"
-      title="Statistiques potentiellement incorrectes"
-      description="Cette partie a été analysée par une ancienne version du parseur, qui pouvait mal attribuer certaines stats de combat (dégâts, soins, XP figés à 0 ou dupliqués entre joueurs). Elle sera corrigée automatiquement à la prochaine synchronisation du daemon du joueur qui l'a envoyée, si le fichier de replay est encore présent sur son disque."
+      :title="$tr(`Statistiques potentiellement incorrectes`)"
+      :description="$tr(`Cette partie a été analysée par une ancienne version du parseur, qui pouvait mal attribuer certaines stats de combat (dégâts, soins, XP figés à 0 ou dupliqués entre joueurs). Elle sera corrigée automatiquement à la prochaine synchronisation du daemon du joueur qui l'a envoyée, si le fichier de replay est encore présent sur son disque.`)"
     />
 
     <UTabs :items="tabItems" variant="pill" class="w-full" @update:model-value="onTabChange">

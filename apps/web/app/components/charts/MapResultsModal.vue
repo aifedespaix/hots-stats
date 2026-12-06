@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { DashboardMapStats } from "~/types/matches";
 
 const props = withDefaults(
@@ -28,7 +29,7 @@ const chartData = computed(() => ({
       borderRadius: 4,
     },
     {
-      label: "Défaites",
+      label: tr("Défaites"),
       data: topMaps.value.map((map) => map.gamesPlayed - map.wins),
       backgroundColor: themeColor("--raw-danger", 0.75),
       borderRadius: 4,
@@ -73,8 +74,8 @@ const chartOptions = computed(() => ({
 <template>
   <ChartsChartModal
     :model-value="open"
-    title="Victoires / défaites par carte"
-    description="Répartition des résultats sur tes cartes les plus jouées, pour les filtres actuellement appliqués."
+    :title="$tr(`Victoires / défaites par carte`)"
+    :description="$tr(`Répartition des résultats sur tes cartes les plus jouées, pour les filtres actuellement appliqués.`)"
     :empty="topMaps.length === 0"
     @update:model-value="(value) => emit('update:open', value)"
   >

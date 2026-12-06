@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import {
   COMEBACK_LEVEL_GAP,
   LATE_GAME_SECONDS,
@@ -27,8 +28,8 @@ const props = withDefaults(
 
 const LEVEL_LABELS: Record<LevelLeadBucket, string> = {
   ahead: "Devant",
-  even: "À égalité",
-  behind: "Derrière",
+  even: tr("À égalité"),
+  behind: tr("Derrière"),
 };
 const LEVEL_ORDER: LevelLeadBucket[] = ["ahead", "even", "behind"];
 
@@ -37,7 +38,7 @@ function rate(sample: WinSample): number | null {
 }
 
 function games(n: number): string {
-  return `${n} partie${n > 1 ? "s" : ""}`;
+  return n > 1 ? tr("{n} parties", { n }) : tr("{n} partie", { n });
 }
 
 function minutes(seconds: number): number {
@@ -52,8 +53,8 @@ function durationLabel(min: number, max: number | null): string {
 
 function deathRows(metric: DeathTimingMetric) {
   return [
-    { label: "En victoire", value: metric.perGameInWins, sample: metric.winsSample },
-    { label: "En défaite", value: metric.perGameInLosses, sample: metric.lossesSample },
+    { label: tr("En victoire"), value: metric.perGameInWins, sample: metric.winsSample },
+    { label: tr("En défaite"), value: metric.perGameInLosses, sample: metric.lossesSample },
   ];
 }
 
@@ -61,23 +62,22 @@ const isEmpty = computed(() => (props.flow?.matches ?? 0) === 0);
 </script>
 
 <template>
-  <UiPanel title="Le déroulé de tes parties" :count="flow?.matches" :scrollable="scrollable">
+  <UiPanel :title="$tr(`Le déroulé de tes parties`)" :count="flow?.matches" :scrollable="scrollable">
     <UiStateCard v-if="loading && !flow" state="loading" size="sm" />
-    <UiStateCard v-else-if="error" state="error" size="sm" message="Impossible de charger le déroulé de tes parties." />
-    <UiStateCard v-else-if="!flow || isEmpty" state="empty" size="sm" message="Aucune partie analysée pour cette période." />
+    <UiStateCard v-else-if="error" state="error" size="sm" :message="$tr(`Impossible de charger le déroulé de tes parties.`)" />
+    <UiStateCard v-else-if="!flow || isEmpty" state="empty" size="sm" :message="$tr(`Aucune partie analysée pour cette période.`)" />
 
     <div v-else class="space-y-6">
       <p class="text-sm text-muted">
-        Ce qui se passe dans tes parties et ce que ça change à ton taux de victoire. Les winrates restent en gris tant
-        qu'ils reposent sur moins de 5 parties.
+        {{ $tr(`Ce qui se passe dans tes parties et ce que ça change à ton taux de victoire. Les winrates restent en gris tant qu'ils reposent sur moins de 5 parties.`) }}
       </p>
 
       <!-- Level lead -->
       <section>
-        <h3 class="mb-2 text-sm font-medium">Écart de niveau d'équipe</h3>
+        <h3 class="mb-2 text-sm font-medium">{{ $tr(`Écart de niveau d'équipe`) }}</h3>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div v-for="checkpoint in flow.levelLead.checkpoints" :key="checkpoint.atSeconds" class="rounded-lg border border-border p-3">
-            <p class="text-xs uppercase tracking-wide text-muted">À {{ minutes(checkpoint.atSeconds) }} min</p>
+            <p class="text-xs uppercase tracking-wide text-muted">À {{ minutes(checkpoint.atSeconds) }} {{ $tr(`min`) }}</p>
             <dl class="mt-2 grid grid-cols-3 gap-2">
               <div v-for="bucket in LEVEL_ORDER" :key="bucket">
                 <dt class="text-xs text-muted">{{ LEVEL_LABELS[bucket] }}</dt>
@@ -94,13 +94,13 @@ const isEmpty = computed(() => (props.flow?.matches ?? 0) === 0);
         </div>
         <dl class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="rounded-lg border border-border p-3">
-            <dt class="text-xs text-muted">Comebacks après {{ COMEBACK_LEVEL_GAP }} niveaux de retard</dt>
+            <dt class="text-xs text-muted">{{ $tr(`Comebacks après`) }} {{ COMEBACK_LEVEL_GAP }} {{ $tr(`niveaux de retard`) }}</dt>
             <dd class="mt-1 font-mono text-xl tabular-nums">
               {{ flow.levelLead.comebacks.wins }}<span class="text-sm text-muted"> / {{ flow.levelLead.comebacks.games }}</span>
             </dd>
           </div>
           <div class="rounded-lg border border-border p-3">
-            <dt class="text-xs text-muted">Avances de {{ COMEBACK_LEVEL_GAP }} niveaux converties en victoire</dt>
+            <dt class="text-xs text-muted">{{ $tr(`Avances de`) }} {{ COMEBACK_LEVEL_GAP }} {{ $tr(`niveaux converties en victoire`) }}</dt>
             <dd class="mt-1 font-mono text-xl tabular-nums">
               {{ flow.levelLead.leads.wins }}<span class="text-sm text-muted"> / {{ flow.levelLead.leads.games }}</span>
             </dd>
@@ -133,7 +133,7 @@ const isEmpty = computed(() => (props.flow?.matches ?? 0) === 0);
 
       <!-- Duration -->
       <section>
-        <h3 class="mb-2 text-sm font-medium">Winrate selon la durée de la partie</h3>
+        <h3 class="mb-2 text-sm font-medium">{{ $tr(`Winrate selon la durée de la partie`) }}</h3>
         <ul class="space-y-2">
           <li v-for="bucket in flow.duration" :key="bucket.minSeconds" class="grid grid-cols-[6rem_1fr_4rem_5.5rem] items-center gap-3 text-sm">
             <span class="text-muted">{{ durationLabel(bucket.minSeconds, bucket.maxSeconds) }}</span>
@@ -166,7 +166,7 @@ const isEmpty = computed(() => (props.flow?.matches ?? 0) === 0);
             <div v-for="row in deathRows(block.metric)" :key="row.label">
               <dt class="text-xs text-muted">{{ row.label }}</dt>
               <dd class="font-mono text-xl tabular-nums">{{ row.sample > 0 ? row.value.toFixed(2) : "—" }}</dd>
-              <dd class="text-xs text-muted">par partie · {{ games(row.sample) }}</dd>
+              <dd class="text-xs text-muted">{{ $tr(`par partie ·`) }} {{ games(row.sample) }}</dd>
             </div>
           </dl>
         </div>

@@ -14,7 +14,7 @@ const props = defineProps<{
 <template>
   <div class="space-y-2">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="mr-1 text-xs font-medium text-muted">Héros :</span>
+      <span class="mr-1 text-xs font-medium text-muted">{{ $tr(`Héros :`) }}</span>
       <button
         v-for="hero in heroes"
         :key="hero.matchPlayerId"
@@ -33,15 +33,15 @@ const props = defineProps<{
         {{ hero.heroName }}
       </button>
       <span class="mx-1 h-4 w-px bg-border" />
-      <UButton size="xs" variant="soft" color="neutral" @click="slot.selectAllies">Mon équipe</UButton>
-      <UButton size="xs" variant="soft" color="neutral" @click="slot.selectEnemies">Adversaires</UButton>
-      <UButton size="xs" variant="soft" color="neutral" @click="slot.selectAll">Tout</UButton>
+      <UButton size="xs" variant="soft" color="neutral" @click="slot.selectAllies">{{ $tr(`Mon équipe`) }}</UButton>
+      <UButton size="xs" variant="soft" color="neutral" @click="slot.selectEnemies">{{ $tr(`Adversaires`) }}</UButton>
+      <UButton size="xs" variant="soft" color="neutral" @click="slot.selectAll">{{ $tr(`Tout`) }}</UButton>
     </div>
 
     <div v-if="!compact" class="flex items-center gap-1.5 text-xs text-muted">
-      <span>Vue :</span>
-      <UButton size="xs" :variant="slot.viewMode.value === 'hero' ? 'solid' : 'soft'" color="neutral" @click="slot.viewMode.value = 'hero'">Par héros</UButton>
-      <UButton size="xs" :variant="slot.viewMode.value === 'team' ? 'solid' : 'soft'" color="neutral" @click="slot.viewMode.value = 'team'">Par équipe</UButton>
+      <span>{{ $tr(`Vue :`) }}</span>
+      <UButton size="xs" :variant="slot.viewMode.value === 'hero' ? 'solid' : 'soft'" color="neutral" @click="slot.viewMode.value = 'hero'">{{ $tr(`Par héros`) }}</UButton>
+      <UButton size="xs" :variant="slot.viewMode.value === 'team' ? 'solid' : 'soft'" color="neutral" @click="slot.viewMode.value = 'team'">{{ $tr(`Par équipe`) }}</UButton>
     </div>
   </div>
 </template>

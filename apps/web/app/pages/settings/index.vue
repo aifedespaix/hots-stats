@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { SharedPlayerAnnotation } from "@hots-stats/shared-types";
 
 definePageMeta({ middleware: "auth" });
@@ -90,12 +91,12 @@ async function addAccount() {
     });
     if (await checkOverlap(tag)) {
       overlapWarning.value =
-        "Ce compte a joué des parties avec un de tes comptes : ces parties compteront deux fois dans les vues fusionnées.";
+        tr("Ce compte a joué des parties avec un de tes comptes : ces parties compteront deux fois dans les vues fusionnées.");
     }
     newBattletag.value = "";
     await refreshAuth();
   } catch (err) {
-    accountsError.value = (err as { data?: { error?: string } })?.data?.error ?? "Liaison impossible";
+    accountsError.value = (err as { data?: { error?: string } })?.data?.error ?? tr("Liaison impossible");
   } finally {
     addingAccount.value = false;
   }
@@ -114,7 +115,7 @@ async function makePrimary(tag: string) {
     await refreshAuth();
     accountsStore.reset();
   } catch (err) {
-    accountsError.value = (err as { data?: { error?: string } })?.data?.error ?? "Changement impossible";
+    accountsError.value = (err as { data?: { error?: string } })?.data?.error ?? tr("Changement impossible");
   } finally {
     accountBusy.value = null;
   }
@@ -137,7 +138,7 @@ async function unlinkAccount(tag: string) {
     await refreshAuth();
     accountsStore.reset();
   } catch (err) {
-    accountsError.value = (err as { data?: { error?: string } })?.data?.error ?? "Suppression impossible";
+    accountsError.value = (err as { data?: { error?: string } })?.data?.error ?? tr("Suppression impossible");
   } finally {
     accountBusy.value = null;
   }
@@ -245,7 +246,7 @@ async function confirmReset() {
     resetModalOpen.value = false;
   } catch (err) {
     resetError.value =
-      (err as { data?: { error?: string } })?.data?.error ?? "Erreur lors de la réinitialisation";
+      (err as { data?: { error?: string } })?.data?.error ?? tr("Erreur lors de la réinitialisation");
   } finally {
     resetting.value = false;
   }
@@ -254,34 +255,32 @@ async function confirmReset() {
 
 <template>
   <div class="mx-auto max-w-2xl space-y-6 sm:space-y-8">
-    <h1 class="font-heading text-2xl font-semibold">Paramètres</h1>
+    <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Paramètres`) }}</h1>
 
     <section class="space-y-4 rounded-lg border border-border p-4 sm:p-6">
-      <h2 class="font-heading text-lg">Apparence</h2>
-      <p class="text-sm text-muted">Choisis le thème de l'interface.</p>
+      <h2 class="font-heading text-lg">{{ $tr(`Apparence`) }}</h2>
+      <p class="text-sm text-muted">{{ $tr(`Choisis le thème de l'interface.`) }}</p>
       <UiThemeSwitcher />
     </section>
 
     <section class="space-y-4 rounded-lg border border-border p-4 sm:p-6">
-      <h2 class="font-heading text-lg">Pseudo</h2>
+      <h2 class="font-heading text-lg">{{ $tr(`Pseudo`) }}</h2>
       <p class="text-sm text-muted">
-        Le nom affiché sur le site. Choisis ce que tu veux, indépendamment de ton compte de connexion.
+        {{ $tr(`Le nom affiché sur le site. Choisis ce que tu veux, indépendamment de ton compte de connexion.`) }}
       </p>
       <div class="flex flex-col gap-2 sm:flex-row">
-        <UInput v-model="pseudo" placeholder="Mon pseudo" class="flex-1" />
+        <UInput v-model="pseudo" :placeholder="$tr(`Mon pseudo`)" class="flex-1" />
         <UButton :loading="savingPseudo" icon="i-heroicons-check" block class="sm:w-auto" @click="savePseudo">
-          Enregistrer
+          {{ $tr(`Enregistrer`) }}
         </UButton>
       </div>
       <p v-if="pseudoError" class="text-sm text-danger">{{ pseudoError }}</p>
     </section>
 
     <section class="space-y-4 rounded-lg border border-border p-4 sm:p-6">
-      <h2 class="font-heading text-lg">Comptes liés</h2>
+      <h2 class="font-heading text-lg">{{ $tr(`Comptes liés`) }}</h2>
       <p class="text-sm text-muted">
-        Tous les BattleTags dont les parties t'appartiennent (compte principal et smurfs).
-        Coche-les dans l'en-tête du site pour choisir ce que le tableau de bord affiche — tu peux
-        en fusionner plusieurs.
+        {{ $tr(`Tous les BattleTags dont les parties t'appartiennent (compte principal et smurfs). Coche-les dans l'en-tête du site pour choisir ce que le tableau de bord affiche — tu peux en fusionner plusieurs.`) }}
       </p>
 
       <ul class="space-y-2">
@@ -294,7 +293,7 @@ async function confirmReset() {
             <p class="truncate font-mono text-sm">{{ account.battletag }}</p>
             <p class="text-xs text-muted">
               {{ account.isPrimary ? "Compte principal" : "Compte secondaire" }} ·
-              {{ account.source === "daemon" ? "vérifié par le démon" : "non vérifié" }}
+              {{ account.source === "daemon" ? $tr(`vérifié par le démon`) : $tr(`non vérifié`) }}
             </p>
           </div>
           <div class="flex items-center gap-2">
@@ -306,7 +305,7 @@ async function confirmReset() {
               :loading="accountBusy === account.battletag"
               @click="makePrimary(account.battletag)"
             >
-              Définir principal
+              {{ $tr(`Définir principal`) }}
             </UButton>
             <UButton
               size="xs"
@@ -315,39 +314,38 @@ async function confirmReset() {
               :loading="accountBusy === account.battletag"
               @click="unlinkAccount(account.battletag)"
             >
-              Délier
+              {{ $tr(`Délier`) }}
             </UButton>
           </div>
         </li>
       </ul>
 
       <div class="flex flex-col gap-2 sm:flex-row">
-        <UInput v-model="newBattletag" placeholder="Autre compte : Pseudo#12345" class="flex-1 font-mono" />
+        <UInput v-model="newBattletag" :placeholder="$tr(`Autre compte : Pseudo#12345`)" class="flex-1 font-mono" />
         <UButton :loading="addingAccount" icon="i-heroicons-plus" block class="sm:w-auto" @click="addAccount">
-          Lier
+          {{ $tr(`Lier`) }}
         </UButton>
       </div>
       <p v-if="accountsError" class="text-sm text-danger">{{ accountsError }}</p>
       <p v-if="overlapWarning" class="text-sm text-warning">{{ overlapWarning }}</p>
       <p v-if="suggestion" class="text-sm text-muted">
-        Compte détecté dans tes parties : <span class="font-mono">{{ suggestion }}</span>
-        <UButton size="xs" variant="link" @click="linkSuggestion">Lier</UButton>
+        {{ $tr(`Compte détecté dans tes parties :`) }} <span class="font-mono">{{ suggestion }}</span>
+        <UButton size="xs" variant="link" @click="linkSuggestion">{{ $tr(`Lier`) }}</UButton>
       </p>
       <p class="text-xs text-muted">
-        Le champ « BattleTag » ci-dessus définit le compte <strong>principal</strong>, celui qui
-        t'identifie sur le site (profil public, amis).
+        {{ $tr(`Le champ « BattleTag » ci-dessus définit le compte`) }} <strong>{{ $tr(`principal`) }}</strong>{{ $tr(`, celui qui t'identifie sur le site (profil public, amis).`) }}
       </p>
     </section>
 
     <section class="space-y-4 rounded-lg border border-border p-4 sm:p-6">
-      <h2 class="font-heading text-lg">Profil public</h2>
+      <h2 class="font-heading text-lg">{{ $tr(`Profil public`) }}</h2>
       <p class="text-sm text-muted">
-        Défini, ton profil devient consultable sans connexion sur
+        {{ $tr(`Défini, ton profil devient consultable sans connexion sur`) }}
         <code class="break-all font-mono text-xs">/u/{{ publicHandle || "..." }}</code>
-        - pratique pour le partager sur Discord. Généré depuis ton pseudo, modifiable si besoin.
+        {{ $tr(`- pratique pour le partager sur Discord. Généré depuis ton pseudo, modifiable si besoin.`) }}
       </p>
       <div class="flex flex-col gap-2 sm:flex-row">
-        <UInput v-model="publicHandle" placeholder="mon-pseudo" class="flex-1 font-mono" />
+        <UInput v-model="publicHandle" :placeholder="$tr(`mon-pseudo`)" class="flex-1 font-mono" />
         <UButton
           :loading="savingPublicHandle"
           icon="i-heroicons-check"
@@ -355,30 +353,29 @@ async function confirmReset() {
           class="sm:w-auto"
           @click="savePublicHandle"
         >
-          Enregistrer
+          {{ $tr(`Enregistrer`) }}
         </UButton>
       </div>
       <p v-if="publicHandleError" class="text-sm text-danger">{{ publicHandleError }}</p>
       <UiArrowLink v-if="authData?.user?.publicHandle" :to="`/u/${authData.user.publicHandle}`" target="_blank">
-        Voir mon profil public
+        {{ $tr(`Voir mon profil public`) }}
       </UiArrowLink>
     </section>
 
     <section class="space-y-4 rounded-lg border border-border p-4 sm:p-6">
-      <h2 class="font-heading text-lg">Ce que tes amis pensent de toi</h2>
+      <h2 class="font-heading text-lg">{{ $tr(`Ce que tes amis pensent de toi`) }}</h2>
       <p class="text-sm text-muted">
-        Le marquage FDP/sympa, la note et les commentaires que tes amis laissent sur ton BattleTag --
-        seuls tes amis y contribuent, et toi seul peux voir le détail ici.
+        {{ $tr(`Le marquage FDP/sympa, la note et les commentaires que tes amis laissent sur ton BattleTag -- seuls tes amis y contribuent, et toi seul peux voir le détail ici.`) }}
       </p>
 
       <div v-if="!authData?.user?.battletag" class="text-sm text-muted">
-        Renseigne ton BattleTag ci-dessus pour que tes amis puissent te noter.
+        {{ $tr(`Renseigne ton BattleTag ci-dessus pour que tes amis puissent te noter.`) }}
       </div>
       <div
         v-else-if="!myAnnotation || (myAnnotation.fdpCount === 0 && myAnnotation.pgmCount === 0 && myAnnotation.ratingCount === 0)"
         class="text-sm text-muted"
       >
-        Aucun ami ne t'a encore marqué ou noté.
+        {{ $tr(`Aucun ami ne t'a encore marqué ou noté.`) }}
       </div>
       <template v-else>
         <div class="flex flex-wrap items-center gap-4">
@@ -386,8 +383,8 @@ async function confirmReset() {
             <UiStarRating :model-value="Math.round(myAnnotation.ratingAverage ?? 0)" size="h-5 w-5" />
             <span class="text-sm text-muted">{{ myAnnotation.ratingAverage }} / 5 ({{ myAnnotation.ratingCount }})</span>
           </div>
-          <span v-if="myAnnotation.fdpCount > 0" class="text-sm text-danger">FDP · {{ myAnnotation.fdpCount }}</span>
-          <span v-if="myAnnotation.pgmCount > 0" class="text-sm text-accent">Sympa · {{ myAnnotation.pgmCount }}</span>
+          <span v-if="myAnnotation.fdpCount > 0" class="text-sm text-danger">{{ $tr(`FDP ·`) }} {{ myAnnotation.fdpCount }}</span>
+          <span v-if="myAnnotation.pgmCount > 0" class="text-sm text-accent">{{ $tr(`Sympa ·`) }} {{ myAnnotation.pgmCount }}</span>
         </div>
 
         <ul v-if="myNotes.length > 0" class="space-y-3">
@@ -403,23 +400,16 @@ async function confirmReset() {
     </section>
 
     <UiTeaserLink to="/upload" icon="i-heroicons-key" eyebrow="Tokens d'accès &amp; daemon">
-      Gère tes tokens et connecte le daemon depuis la page Upload
+      {{ $tr(`Gère tes tokens et connecte le daemon depuis la page Upload`) }}
     </UiTeaserLink>
 
     <section class="space-y-4 rounded-lg border border-danger p-4 sm:p-6">
-      <h2 class="font-heading text-lg text-danger">Zone dangereuse</h2>
+      <h2 class="font-heading text-lg text-danger">{{ $tr(`Zone dangereuse`) }}</h2>
       <p class="text-sm text-muted">
-        Des parties mal enregistrées (mauvais héros, mode de jeu incorrect...) ? En général c'est un bug
-        du parser déjà corrigé côté démon - il suffit de le relancer pour qu'il resynchronise tout. Si
-        certaines parties restent incohérentes, tu peux repartir de zéro : ça supprime toutes les parties
-        que <strong>tu as uploadées</strong> (pas celles de tes amis) et demande à ton démon de tout
-        renvoyer depuis les fichiers <code class="font-mono text-xs">.StormReplay</code> encore présents
-        sur ton disque.
+        {{ $tr(`Des parties mal enregistrées (mauvais héros, mode de jeu incorrect...) ? En général c'est un bug du parser déjà corrigé côté démon - il suffit de le relancer pour qu'il resynchronise tout. Si certaines parties restent incohérentes, tu peux repartir de zéro : ça supprime toutes les parties que`) }} <strong>{{ $tr(`tu as uploadées`) }}</strong> {{ $tr(`(pas celles de tes amis) et demande à ton démon de tout renvoyer depuis les fichiers`) }} <code class="font-mono text-xs">.StormReplay</code> {{ $tr(`encore présents sur ton disque.`) }}
       </p>
       <p class="text-sm text-muted">
-        <strong>Important :</strong> seules les parties dont le fichier replay existe encore localement
-        peuvent être recréées. Le démon ne resynchronise qu'à son prochain démarrage - quitte-le puis
-        relance-le après confirmation.
+        <strong>{{ $tr(`Important :`) }}</strong> {{ $tr(`seules les parties dont le fichier replay existe encore localement peuvent être recréées. Le démon ne resynchronise qu'à son prochain démarrage - quitte-le puis relance-le après confirmation.`) }}
       </p>
 
       <div v-if="resetResult" class="rounded-md border border-border bg-surface p-4 text-sm">
@@ -429,28 +419,26 @@ async function confirmReset() {
       <p v-if="resetError" class="text-sm text-danger">{{ resetError }}</p>
 
       <UButton color="error" variant="outline" icon="i-heroicons-arrow-path" @click="openResetModal">
-        Réinitialiser mes données
+        {{ $tr(`Réinitialiser mes données`) }}
       </UButton>
     </section>
 
     <UiConfirmModal
       v-model:open="resetModalOpen"
-      title="Réinitialiser mes données"
-      confirm-label="Confirmer la suppression"
+      :title="$tr(`Réinitialiser mes données`)"
+      :confirm-label="$tr(`Confirmer la suppression`)"
       confirm-icon="i-heroicons-trash"
       :disabled="!canConfirmReset"
       :loading="resetting"
       @confirm="confirmReset"
     >
       <p class="text-sm text-muted">
-        Cette action supprime définitivement toutes les parties que tu as uploadées. Les parties dont le
-        fichier <code class="font-mono text-xs">.StormReplay</code> n'existe plus sur ton disque seront
-        perdues pour de bon.
+        {{ $tr(`Cette action supprime définitivement toutes les parties que tu as uploadées. Les parties dont le fichier`) }} <code class="font-mono text-xs">.StormReplay</code> {{ $tr(`n'existe plus sur ton disque seront perdues pour de bon.`) }}
       </p>
       <p class="mt-4 text-sm">
-        Tape <strong>{{ RESET_CONFIRM_WORD }}</strong> pour confirmer :
+        {{ $tr(`Tape`) }} <strong>{{ RESET_CONFIRM_WORD }}</strong> {{ $tr(`pour confirmer :`) }}
       </p>
-      <UInput v-model="resetConfirmText" class="mt-2" placeholder="SUPPRIMER" />
+      <UInput v-model="resetConfirmText" class="mt-2" :placeholder="$tr(`SUPPRIMER`)" />
     </UiConfirmModal>
   </div>
 </template>

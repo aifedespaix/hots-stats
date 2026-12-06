@@ -11,7 +11,7 @@ defineEmits<{ (e: "update:modelValue", battletag: string): void }>();
 
 <template>
   <div class="flex flex-wrap items-center gap-2">
-    <span class="mr-1 text-xs font-medium text-muted">Analyser :</span>
+    <span class="mr-1 text-xs font-medium text-muted">{{ $tr(`Analyser :`) }}</span>
     <button
       v-for="player in players"
       :key="player.id"
@@ -34,7 +34,7 @@ defineEmits<{ (e: "update:modelValue", battletag: string): void }>();
         {{ initials(player.battletag) }}
       </span>
       <span class="max-w-[6rem] truncate">{{ player.heroName }}</span>
-      <span v-if="player.isMe" class="text-[10px] font-semibold text-brand">(toi)</span>
+      <span v-if="player.isMe" class="text-[10px] font-semibold text-brand">{{ $tr(`(toi)`) }}</span>
     </button>
   </div>
 </template>

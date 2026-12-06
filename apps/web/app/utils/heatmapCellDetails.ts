@@ -1,3 +1,4 @@
+import { type Tr, identityTr } from "~/utils/uiEn";
 import type { Grid } from "@hots-stats/shared-types";
 import { cellIndexForPosition } from "@hots-stats/shared-types";
 import type { MatchTimelineDeath } from "~/types/coach";
@@ -194,20 +195,20 @@ export function playerInfoFor(battletag: string, labels?: HeatmapPlayerLabels): 
 /** "Toi (Jaina)" / "Raynor (allié)" / "Kael'thas (ennemi)" / plain name for an
  * unlabelled battletag. Always names the hero, so "Toi" alone is never
  * ambiguous about which hero is being read. */
-export function actorLabel(battletag: string, labels?: HeatmapPlayerLabels): string {
+export function actorLabel(battletag: string, labels?: HeatmapPlayerLabels, tr: Tr = identityTr): string {
   const info = playerInfoFor(battletag, labels);
-  if (info.side === "me") return `Toi (${info.name})`;
-  if (info.side === "ally") return `${info.name} (allié)`;
-  if (info.side === "enemy") return `${info.name} (ennemi)`;
+  if (info.side === "me") return tr("Toi ({name})", { name: info.name });
+  if (info.side === "ally") return tr("{name} (allié)", { name: info.name });
+  if (info.side === "enemy") return tr("{name} (ennemi)", { name: info.name });
   return info.name;
 }
 
 /** Same decorating rules as `actorLabel`, for a presence layer's own label. */
-export function presenceLabelFor(label: string | undefined, side?: PlayerSide): string {
-  const base = label ?? "Présence";
-  if (side === "me") return `Toi (${base})`;
-  if (side === "ally") return `${base} (allié)`;
-  if (side === "enemy") return `${base} (ennemi)`;
+export function presenceLabelFor(label: string | undefined, side?: PlayerSide, tr: Tr = identityTr): string {
+  const base = label ?? tr("Présence");
+  if (side === "me") return tr("Toi ({name})", { name: base });
+  if (side === "ally") return tr("{base} (allié)", { base });
+  if (side === "enemy") return tr("{name} (ennemi)", { name: base });
   return base;
 }
 
@@ -224,12 +225,12 @@ export function formatCellSeconds(seconds: number): string {
   return `${(Math.round(seconds * 10) / 10).toFixed(1).replace(".", ",")} s`;
 }
 
-function eventText(death: MatchTimelineDeath, labels?: HeatmapPlayerLabels): string {
-  const victim = actorLabel(death.battletag, labels);
-  const killers = (death.killers ?? []).map((killer) => actorLabel(killer, labels));
-  if (killers.length === 0) return death.killType === "other" ? `${victim} est mort (cause non-héroïque)` : `${victim} est mort`;
-  if (killers.length === 1) return `${killers[0]} a tué ${victim}`;
-  return `${killers.join(" + ")} ont tué ${victim}`;
+function eventText(death: MatchTimelineDeath, labels: HeatmapPlayerLabels | undefined, tr: Tr): string {
+  const victim = actorLabel(death.battletag, labels, tr);
+  const killers = (death.killers ?? []).map((killer) => actorLabel(killer, labels, tr));
+  if (killers.length === 0) return death.killType === "other" ? tr("{victim} est mort (cause non-héroïque)", { victim }) : tr("{victim} est mort", { victim });
+  if (killers.length === 1) return tr("{killers} a tué {victim}", { killers: killers[0] ?? "", victim });
+  return tr("{v} ont tué {victim}", { v: killers.join(" + "), victim });
 }
 
 /** Builds everything the hover panel shows for one cell. `cellDeaths` must
@@ -245,7 +246,9 @@ export function buildCellDetail(opts: {
   activeBattletags?: ReadonlySet<string>;
   maxPresenceLines?: number;
   maxEventLines?: number;
+  tr?: Tr;
 }): HeatmapCellDetail {
+  const tr = opts.tr ?? identityTr;
   const { cellIndex, layers, totals } = opts;
 
   const allPresence: CellPresenceLine[] = [];
@@ -254,7 +257,7 @@ export function buildCellDetail(opts: {
     if (seconds <= 0) return;
     const total = totals.layers[i] ?? 0;
     allPresence.push({
-      label: presenceLabelFor(layer.label, layer.side),
+      label: presenceLabelFor(layer.label, layer.side, tr),
       colorRgb: layer.colorRgb,
       seconds,
       share: total > 0 ? seconds / total : 0,
@@ -283,7 +286,7 @@ export function buildCellDetail(opts: {
     allEvents = opts.cellDeaths
       .map((death) => ({
         atSeconds: death.atSeconds,
-        text: eventText(death, opts.playerLabels),
+        text: eventText(death, opts.playerLabels, tr),
         isMe:
           playerInfoFor(death.battletag, opts.playerLabels).side === "me" ||
           (death.killers ?? []).some((killer) => playerInfoFor(killer, opts.playerLabels).side === "me"),

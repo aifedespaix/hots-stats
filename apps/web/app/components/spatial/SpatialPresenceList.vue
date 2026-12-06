@@ -23,7 +23,7 @@ function rgbCss(rgb: [number, number, number]): string {
 
 <template>
   <div class="space-y-0.5">
-    <p class="font-medium text-foreground">Présence ici · {{ formatCellSeconds(totalSeconds) }}</p>
+    <p class="font-medium text-foreground">{{ $tr(`Présence ici ·`) }} {{ formatCellSeconds(totalSeconds) }}</p>
     <ul>
       <li v-for="line in presence" :key="line.label" class="flex items-center gap-1.5">
         <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: rgbCss(line.colorRgb) }" />
@@ -33,7 +33,7 @@ function rgbCss(rgb: [number, number, number]): string {
         </span>
       </li>
       <li v-if="hidden > 0" class="text-muted">
-        +{{ hidden }} autre{{ hidden > 1 ? "s" : "" }}
+        +{{ hidden }} {{ $tr(`autre`) }}{{ hidden > 1 ? "s" : "" }}
       </li>
     </ul>
   </div>

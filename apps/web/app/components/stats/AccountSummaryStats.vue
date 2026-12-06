@@ -22,12 +22,12 @@ const props = withDefaults(
     </template>
     <template v-else>
       <UiStatTile
-        label="Winrate"
+        :label="$tr(`Winrate`)"
         :value="summary ? formatPercent(summary.winrate ?? 0) : '-'"
         :tone="sampledWinrateTone(summary?.winrate, summary?.gamesPlayed)"
       />
-      <UiStatTile label="Parties jouées" :value="summary ? String(summary.gamesPlayed) : '-'" />
-      <UiStatTile label="Victoires" :value="summary ? String(summary.wins) : '-'" />
+      <UiStatTile :label="$tr(`Parties jouées`)" :value="summary ? String(summary.gamesPlayed) : '-'" />
+      <UiStatTile :label="$tr(`Victoires`)" :value="summary ? String(summary.wins) : '-'" />
       <!-- The Dashboard fills this 4th cell (sparkline tile) so the 4-column
       grid keeps its shape without the removed duration tile. Callers without
       slot content simply render three tiles. -->

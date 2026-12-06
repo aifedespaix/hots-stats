@@ -56,46 +56,46 @@ function maskedPreview(value: string): string {
     <div class="min-w-0 flex-1">
       <p class="truncate text-sm font-medium text-foreground">{{ token.name }}</p>
       <p class="mt-0.5 truncate font-mono text-xs" :class="revealedValue ? 'text-foreground' : 'text-muted'">
-        {{ revealedValue ? maskedPreview(revealedValue) : "Clé secrète (déjà copiée)" }}
+        {{ revealedValue ? maskedPreview(revealedValue) : $tr(`Clé secrète (déjà copiée)`) }}
       </p>
       <p class="mt-0.5 text-xs text-muted">
-        Créé le {{ formatDate(token.createdAt) }}
-        <template v-if="token.lastUsedAt"> · dernière utilisation {{ formatDate(token.lastUsedAt) }}</template>
-        <template v-else> · jamais utilisé</template>
+        {{ $tr(`Créé le`) }} {{ formatDate(token.createdAt) }}
+        <template v-if="token.lastUsedAt"> {{ $tr(`· dernière utilisation`) }} {{ formatDate(token.lastUsedAt) }}</template>
+        <template v-else> {{ $tr(`· jamais utilisé`) }}</template>
       </p>
     </div>
 
     <div class="flex shrink-0 items-center gap-1">
-      <UTooltip :text="revealedValue ? (copied ? 'Copié !' : 'Copier') : 'Renouvelle pour obtenir une clé copiable'">
+      <UTooltip :text="revealedValue ? (copied ? $tr(`Copié !`) : 'Copier') : $tr(`Renouvelle pour obtenir une clé copiable`)">
         <UButton
           :icon="copied ? 'i-heroicons-check' : 'i-heroicons-clipboard-document'"
           :color="copied ? 'success' : 'neutral'"
           variant="ghost"
           size="sm"
           :disabled="!revealedValue"
-          aria-label="Copier le token"
+          :aria-label="$tr(`Copier le token`)"
           @click="copy()"
         />
       </UTooltip>
-      <UTooltip text="Renouveler (régénère la clé)">
+      <UTooltip :text="$tr(`Renouveler (régénère la clé)`)">
         <UButton
           icon="i-heroicons-arrow-path"
           variant="ghost"
           color="neutral"
           size="sm"
           :loading="renewing"
-          aria-label="Renouveler le token"
+          :aria-label="$tr(`Renouveler le token`)"
           @click="emit('renew')"
         />
       </UTooltip>
-      <UTooltip :text="confirmingDelete ? 'Cliquer à nouveau pour confirmer' : 'Supprimer définitivement'">
+      <UTooltip :text="confirmingDelete ? $tr(`Cliquer à nouveau pour confirmer`) : $tr(`Supprimer définitivement`)">
         <UButton
           :icon="confirmingDelete ? 'i-heroicons-exclamation-triangle' : 'i-heroicons-trash'"
           variant="ghost"
           :color="confirmingDelete ? 'error' : 'neutral'"
           size="sm"
           :loading="deleting"
-          aria-label="Supprimer le token"
+          :aria-label="$tr(`Supprimer le token`)"
           @click="onDeleteClick"
         />
       </UTooltip>

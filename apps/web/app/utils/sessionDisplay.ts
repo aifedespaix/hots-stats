@@ -1,3 +1,4 @@
+import { type Tr, identityTr } from "~/utils/uiEn";
 import type { SessionSummary } from "@hots-stats/shared-types";
 import { formatDate } from "~/composables/useFormat";
 import type { Tone } from "./tone";
@@ -56,8 +57,8 @@ export const SESSION_PICKER_WINDOW_DAYS = 30;
 /** One entry of the session picker: "12/09/2026 20:15 · 5 parties · 3V-2D".
  * The record is shown because two sessions on the same evening are otherwise
  * indistinguishable once the time is truncated to the minute. */
-export function formatSessionOption(session: SessionSummary): string {
-  const games = session.gamesPlayed === 1 ? "1 partie" : `${session.gamesPlayed} parties`;
+export function formatSessionOption(session: SessionSummary, tr: Tr = identityTr): string {
+  const games = session.gamesPlayed === 1 ? tr("1 partie") : tr("{gamesPlayed} parties", { gamesPlayed: session.gamesPlayed });
   return `${formatDate(session.startedAt)} · ${games} · ${session.wins}V-${session.losses}D`;
 }
 

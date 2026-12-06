@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { PlayerFriendshipStatus } from "@hots-stats/shared-types";
 
 type BadgeStatus = "friends" | "pending_outgoing" | "pending_incoming";
@@ -74,7 +75,7 @@ const showFriendsIcon = computed(() => props.variant !== "search");
   </span>
 
   <span v-else-if="status === 'pending_outgoing'" :class="badgeClass[variant].pending_outgoing">
-    {{ pendingOutgoingLabel }}
+    {{ $tr(pendingOutgoingLabel) }}
   </span>
 
   <NuxtLink
@@ -83,10 +84,10 @@ const showFriendsIcon = computed(() => props.variant !== "search");
     :class="badgeClass[variant].pending_incoming"
     @click.stop
   >
-    {{ pendingIncomingLabel }}
+    {{ $tr(pendingIncomingLabel) }}
   </NuxtLink>
   <span v-else-if="status === 'pending_incoming'" :class="badgeClass[variant].pending_incoming">
-    {{ pendingIncomingLabel }}
+    {{ $tr(pendingIncomingLabel) }}
   </span>
 
   <UButton

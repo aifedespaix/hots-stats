@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const props = defineProps<{
   statusCode?: number;
   message?: string;
@@ -8,8 +9,8 @@ const props = defineProps<{
 
 const defaultMessage = computed(() => {
   if (props.statusCode === 404) return "Introuvable";
-  if (props.statusCode === 403) return "Accès refusé";
-  return "Une erreur est survenue";
+  if (props.statusCode === 403) return tr("Accès refusé");
+  return tr("Une erreur est survenue");
 });
 
 /** Icon/tone vary by status: 404/403 are expected navigation dead-ends (neutral),

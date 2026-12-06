@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const heroRoleName = useHeroRoleName();
 import type { MatchesDashboardResponse } from "~/types/matches";
 
@@ -34,7 +35,7 @@ function rankMaps(maps: MatchesDashboardResponse["maps"]) {
 const rankedMaps = computed(() => rankMaps(data.value?.maps ?? []));
 
 function gamesLabel(count: number): string {
-  return `${count} partie${count > 1 ? "s" : ""}`;
+  return count > 1 ? tr("{n} parties", { n: count }) : tr("{n} partie", { n: count });
 }
 
 const roleItems = computed(() =>
@@ -83,7 +84,7 @@ const kdaTone = computed(() => {
   <section class="space-y-4">
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <StatsStatCard
-        title="Vue d'ensemble"
+        :title="$tr(`Vue d'ensemble`)"
         icon="i-heroicons-squares-2x2"
         tone="primary"
         :loading="pending && !data"
@@ -93,42 +94,42 @@ const kdaTone = computed(() => {
         <div class="space-y-1.5">
           <StatsMiniStat
             icon="i-heroicons-trophy"
-            label="Winrate"
+            :label="$tr(`Winrate`)"
             :value="data ? formatPercent(data.overview.winrate) : '-'"
             :tone="winrateTone"
           />
           <StatsMiniStat
             icon="i-heroicons-bolt"
-            label="Ratio KDA"
+            :label="$tr(`Ratio KDA`)"
             :value="data ? formatKda(data.overview.kda) : '-'"
             :tone="kdaTone"
           />
         </div>
       </StatsStatCard>
 
-      <StatsStatCard title="Rôles favoris" icon="i-heroicons-user-group" tone="accent" :loading="pending && !data">
-        <StatsRankBadgeList :items="roleItems" empty-text="Aucun rôle sur ces filtres." />
+      <StatsStatCard :title="$tr(`Rôles favoris`)" icon="i-heroicons-user-group" tone="accent" :loading="pending && !data">
+        <StatsRankBadgeList :items="roleItems" :empty-text="$tr(`Aucun rôle sur ces filtres.`)" />
       </StatsStatCard>
 
-      <StatsStatCard title="Héros favoris" icon="i-heroicons-fire" tone="success" :loading="pending && !data">
-        <StatsRankBadgeList :items="heroItems" empty-text="Aucun héros sur ces filtres." />
+      <StatsStatCard :title="$tr(`Héros favoris`)" icon="i-heroicons-fire" tone="success" :loading="pending && !data">
+        <StatsRankBadgeList :items="heroItems" :empty-text="$tr(`Aucun héros sur ces filtres.`)" />
       </StatsStatCard>
 
-      <StatsStatCard title="Analyse des cartes" icon="i-heroicons-map" tone="danger" :loading="pending && !data">
+      <StatsStatCard :title="$tr(`Analyse des cartes`)" icon="i-heroicons-map" tone="danger" :loading="pending && !data">
         <div class="space-y-3">
           <div>
             <p class="mb-1 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-success">
               <UIcon name="i-heroicons-arrow-trending-up" class="h-3.5 w-3.5" />
-              Meilleures cartes
+              {{ $tr(`Meilleures cartes`) }}
             </p>
-            <StatsRankBadgeList :items="bestMapItems" tone="success" dense empty-text="Pas assez de données." />
+            <StatsRankBadgeList :items="bestMapItems" tone="success" dense :empty-text="$tr(`Pas assez de données.`)" />
           </div>
           <div>
             <p class="mb-1 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-danger">
               <UIcon name="i-heroicons-arrow-trending-down" class="h-3.5 w-3.5" />
-              Cartes à travailler
+              {{ $tr(`Cartes à travailler`) }}
             </p>
-            <StatsRankBadgeList :items="worstMapItems" tone="danger" dense empty-text="Pas assez de données." />
+            <StatsRankBadgeList :items="worstMapItems" tone="danger" dense :empty-text="$tr(`Pas assez de données.`)" />
           </div>
         </div>
       </StatsStatCard>

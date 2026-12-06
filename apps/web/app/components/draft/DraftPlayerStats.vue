@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { DraftHeroStat, DraftPlayerStats } from "@hots-stats/shared-types";
 import { DRAFT_MIN_RANKED_GAMES_FOR_RANKING } from "@hots-stats/shared-types";
 
@@ -47,27 +48,27 @@ const sections = computed<Section[]>(() => {
   return [
     {
       key: "played",
-      title: "Top 3 joués (classé)",
+      title: tr("Top 3 joués (classé)"),
       icon: "i-heroicons-fire",
       heroes: stats.value.topPlayed,
-      metricLabel: (hero) => `${hero.gamesPlayed} partie${hero.gamesPlayed > 1 ? "s" : ""}`,
-      note: "Calculé sur toutes les parties classées enregistrées, pas seulement les tiennes.",
+      metricLabel: (hero) => hero.gamesPlayed > 1 ? tr("{n} parties", { n: hero.gamesPlayed }) : tr("{n} partie", { n: hero.gamesPlayed }),
+      note: tr("Calculé sur toutes les parties classées enregistrées, pas seulement les tiennes."),
     },
     {
       key: "winrate",
-      title: "Top 3 winrate (classé)",
+      title: tr("Top 3 winrate (classé)"),
       icon: "i-heroicons-trophy",
       heroes: stats.value.topWinrate,
       metricLabel: (hero) => `${Math.round(hero.winrate * 100)}%`,
-      note: `Calculé sur stats globales, ${DRAFT_MIN_RANKED_GAMES_FOR_RANKING}+ parties classées requises.`,
+      note: tr("Calculé sur stats globales, {n}+ parties classées requises.", { n: DRAFT_MIN_RANKED_GAMES_FOR_RANKING }),
     },
     {
       key: "kda",
-      title: "Top 2 KDA moyen (classé)",
+      title: tr("Top 2 KDA moyen (classé)"),
       icon: "i-heroicons-chart-bar",
       heroes: stats.value.topKda.slice(0, 2),
       metricLabel: (hero) => hero.kda.toFixed(2),
-      note: `Calculé sur stats globales, ${DRAFT_MIN_RANKED_GAMES_FOR_RANKING}+ parties classées requises.`,
+      note: tr("Calculé sur stats globales, {n}+ parties classées requises.", { n: DRAFT_MIN_RANKED_GAMES_FOR_RANKING }),
     },
   ];
 });
@@ -77,13 +78,13 @@ const sections = computed<Section[]>(() => {
 <template>
   <div class="flex h-full flex-col rounded-lg border border-border bg-surface">
     <h2 class="shrink-0 border-b border-border px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted">
-      Statistiques
+      {{ $tr(`Statistiques`) }}
     </h2>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-4">
       <div v-if="!battletag" class="flex h-full flex-col items-center justify-center gap-2 text-center text-muted">
         <UIcon name="i-heroicons-cursor-arrow-rays" class="h-8 w-8" />
-        <p class="text-sm">Sélectionne un joueur dans une des deux équipes pour voir ses statistiques.</p>
+        <p class="text-sm">{{ $tr(`Sélectionne un joueur dans une des deux équipes pour voir ses statistiques.`) }}</p>
       </div>
 
       <!-- Only the very first load (no stats yet) shows the spinner -- a
@@ -95,7 +96,7 @@ const sections = computed<Section[]>(() => {
 
       <div v-else-if="errored" class="flex h-full flex-col items-center justify-center gap-2 text-center text-danger">
         <UIcon name="i-heroicons-exclamation-triangle" class="h-6 w-6" />
-        <p class="text-sm">Impossible de charger les statistiques de ce joueur.</p>
+        <p class="text-sm">{{ $tr(`Impossible de charger les statistiques de ce joueur.`) }}</p>
       </div>
 
       <div v-else-if="stats" class="space-y-5">
@@ -105,19 +106,19 @@ const sections = computed<Section[]>(() => {
             <PlayersAnnotationBadges :battletag="stats.battletag" />
           </div>
           <UButton size="xs" variant="soft" icon="i-heroicons-user-circle" @click="showProfileModal = true">
-            Profil complet
+            {{ $tr(`Profil complet`) }}
           </UButton>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
-          <UiStatTile label="Rencontres avec toi" :value="String(stats.encounters)" />
-          <UiStatTile label="Parties classées" :value="String(stats.rankedGamesTotal)" />
+          <UiStatTile :label="$tr(`Rencontres avec toi`)" :value="String(stats.encounters)" />
+          <UiStatTile :label="$tr(`Parties classées`)" :value="String(stats.rankedGamesTotal)" />
         </div>
 
         <div class="rounded-lg border border-border p-3">
           <div class="mb-2 flex items-center gap-2">
             <UIcon name="i-heroicons-clock" class="h-4 w-4 text-muted" />
-            <h3 class="text-xs font-medium uppercase tracking-wide text-muted">5 dernières parties</h3>
+            <h3 class="text-xs font-medium uppercase tracking-wide text-muted">{{ $tr(`5 dernières parties`) }}</h3>
           </div>
 
           <template v-if="stats.recentGames.length > 0">
@@ -139,19 +140,19 @@ const sections = computed<Section[]>(() => {
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-sm">{{ game.heroName }}</p>
                   <p class="text-[11px] text-muted">
-                    {{ formatGameMode(game.gameMode) }} · {{ formatDate(game.playedAt) }}
+                    {{ $tr(formatGameMode(game.gameMode)) }} · {{ formatDate(game.playedAt) }}
                   </p>
                 </div>
                 <span
                   class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
                   :class="game.winner ? 'bg-success/20 text-success' : 'bg-danger/20 text-danger'"
                 >
-                  {{ game.winner ? "Victoire" : "Défaite" }}
+                  {{ game.winner ? $tr(`Victoire`) : $tr(`Défaite`) }}
                 </span>
               </li>
             </ul>
           </template>
-          <p v-else class="py-1 text-xs text-muted">Pas assez de données.</p>
+          <p v-else class="py-1 text-xs text-muted">{{ $tr(`Pas assez de données.`) }}</p>
         </div>
 
         <div v-for="section in sections" :key="section.key" class="rounded-lg border border-border p-3">
@@ -171,7 +172,7 @@ const sections = computed<Section[]>(() => {
               <span class="shrink-0 font-mono text-xs text-muted">{{ section.metricLabel(hero) }}</span>
             </li>
           </ol>
-          <p v-else class="py-1 text-xs text-muted">Pas assez de données.</p>
+          <p v-else class="py-1 text-xs text-muted">{{ $tr(`Pas assez de données.`) }}</p>
 
           <p class="mt-2 text-[10px] italic text-muted">{{ section.note }}</p>
         </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { ContextBreakdown, ContextBucket } from "@hots-stats/shared-types";
 
 const props = withDefaults(
@@ -13,7 +14,7 @@ const props = withDefaults(
 
 const columns = computed(() => [
   { key: "label", label: "Composition" },
-  { key: "gamesPlayed", label: props.unitLabel, numeric: true },
+  { key: "gamesPlayed", label: tr(props.unitLabel), numeric: true },
   { key: "winrate", label: "Winrate", numeric: true },
 ]);
 

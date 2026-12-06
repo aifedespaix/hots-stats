@@ -22,7 +22,7 @@ const modalOpen = ref(false);
     @click.stop.prevent="modalOpen = true"
   >
     <UIcon name="i-heroicons-document-text" class="h-3.5 w-3.5" />
-    {{ entries.length }} note{{ entries.length > 1 ? "s" : "" }}
+    {{ entries.length }} {{ $tr(`note`) }}{{ entries.length > 1 ? "s" : "" }}
   </button>
 
   <PlayersNoteModal v-model:open="modalOpen" :battletag="battletag" :entries="entries" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { ScoreboardRow } from "~/types/coach";
 
 const props = defineProps<{
@@ -14,9 +15,9 @@ interface TotalsRow {
 }
 
 const TOTALS_ROWS: TotalsRow[] = [
-  { key: "kills", label: "Kills" },
-  { key: "heroDamage", label: "Dégâts héros" },
-  { key: "siegeDamage", label: "Dégâts de siège" },
+  { key: "kills", label: tr("Kills") },
+  { key: "heroDamage", label: tr("Dégâts héros") },
+  { key: "siegeDamage", label: tr("Dégâts de siège") },
   { key: "healing", label: "Soin" },
   { key: "experienceContribution", label: "Contribution XP" },
 ];
@@ -38,9 +39,9 @@ const totals = computed(() =>
 <template>
   <div class="rounded-lg border border-border bg-surface p-4">
     <div class="mb-3 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide">
-      <span class="text-info">Ton équipe</span>
-      <span class="text-muted">Comparatif d'équipe</span>
-      <span class="text-danger">Équipe adverse</span>
+      <span class="text-info">{{ $tr(`Ton équipe`) }}</span>
+      <span class="text-muted">{{ $tr(`Comparatif d'équipe`) }}</span>
+      <span class="text-danger">{{ $tr(`Équipe adverse`) }}</span>
     </div>
     <div class="space-y-2.5">
       <div v-for="row in totals" :key="row.key">

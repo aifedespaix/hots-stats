@@ -89,8 +89,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onWindowKeydown));
 <template>
   <UModal
     :open="isOpen"
-    title="Palette de commandes"
-    description="Recherche une page, un héros, une carte ou un ami."
+    :title="$tr(`Palette de commandes`)"
+    :description="$tr(`Recherche une page, un héros, une carte ou un ami.`)"
     :ui="{ content: 'sm:max-w-xl', body: 'p-4' }"
     @update:open="(value: boolean) => (value ? open() : close())"
   >
@@ -101,11 +101,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onWindowKeydown));
           v-model="query"
           type="text"
           role="combobox"
-          aria-label="Rechercher"
+          :aria-label="$tr(`Rechercher`)"
           aria-controls="command-palette-listbox"
           aria-expanded="true"
           :aria-activedescendant="activeEntry ? entryDomId(activeEntry) : undefined"
-          placeholder="Rechercher…"
+          :placeholder="$tr(`Rechercher…`)"
           autocomplete="off"
           class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-brand"
           @keydown.down.prevent="move(1)"
@@ -117,7 +117,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onWindowKeydown));
           id="command-palette-listbox"
           ref="listRef"
           role="listbox"
-          aria-label="Résultats"
+          :aria-label="$tr(`Résultats`)"
           class="max-h-80 overflow-y-auto"
         >
           <template v-if="flatEntries.length > 0">
@@ -125,10 +125,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onWindowKeydown));
               v-for="group in groups"
               :key="group.id"
               role="group"
-              :aria-label="group.label"
+              :aria-label="$tr(group.label)"
             >
               <p class="px-1 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-muted">
-                {{ group.label }}
+                {{ $tr(group.label) }}
               </p>
               <ul>
                 <li
@@ -143,7 +143,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onWindowKeydown));
                   @click="select(entry)"
                 >
                   <UIcon :name="entry.icon ?? 'i-heroicons-arrow-right'" class="h-4 w-4 shrink-0" />
-                  <span class="min-w-0 flex-1 truncate">{{ entry.label }}</span>
+                  <span class="min-w-0 flex-1 truncate">{{ entry.group === "pages" || entry.group === "context" ? $tr(entry.label) : entry.label }}</span>
                   <span v-if="entry.description" class="shrink-0 truncate text-xs text-muted">
                     {{ entry.description }}
                   </span>
@@ -156,18 +156,18 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onWindowKeydown));
             <UiStateCard state="loading" size="sm" />
           </div>
           <div v-else class="py-6">
-            <UiStateCard state="empty" size="sm" :message="`Aucun résultat pour « ${query} ».`" />
+            <UiStateCard state="empty" size="sm" :message="$tr(`Aucun résultat pour « {query} ».`, { query })" />
           </div>
         </div>
 
         <p v-if="errored" class="text-xs text-danger">
-          Certaines suggestions n'ont pas pu être chargées.
+          {{ $tr(`Certaines suggestions n'ont pas pu être chargées.`) }}
         </p>
 
         <p class="flex gap-3 border-t border-border pt-2 text-xs text-muted">
-          <span><kbd>↑</kbd> <kbd>↓</kbd> naviguer</span>
-          <span><kbd>Entrée</kbd> ouvrir</span>
-          <span><kbd>Échap</kbd> fermer</span>
+          <span><kbd>↑</kbd> <kbd>↓</kbd> {{ $tr(`naviguer`) }}</span>
+          <span><kbd>{{ $tr(`Entrée`) }}</kbd> {{ $tr(`ouvrir`) }}</span>
+          <span><kbd>{{ $tr(`Échap`) }}</kbd> {{ $tr(`fermer`) }}</span>
         </p>
       </div>
     </template>

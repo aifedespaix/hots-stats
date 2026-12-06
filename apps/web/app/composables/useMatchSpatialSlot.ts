@@ -39,6 +39,7 @@ export function useMatchSpatialSlot(
   // side only.
   myBattletags: ComputedRef<Set<string>> | Ref<Set<string>> = computed(() => new Set<string>()),
 ) {
+  const tr = useT();
   // Everyone selected by default -- "superposition de tous les héros d'une
   // partie" per the Slot model, decocher individually from there.
   const selected = ref(new Set(heroes.map((h) => h.matchPlayerId)));
@@ -103,13 +104,13 @@ export function useMatchSpatialSlot(
         layers.push({
           grid: sumGrids(allies.map((h) => gridFromWireArrays(gridsFor(h)?.presence.cellIndex ?? [], gridsFor(h)?.presence.values ?? []))),
           colorRgb: ALLY_TEAM_RGB,
-          label: "Mon équipe",
+          label: tr("Mon équipe"),
         });
       if (enemies.length > 0)
         layers.push({
           grid: sumGrids(enemies.map((h) => gridFromWireArrays(gridsFor(h)?.presence.cellIndex ?? [], gridsFor(h)?.presence.values ?? []))),
           colorRgb: ENEMY_TEAM_RGB,
-          label: "Adversaires",
+          label: tr("Adversaires"),
         });
       return layers;
     }

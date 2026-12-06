@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const heroRoleName = useHeroRoleName();
 import type { HeroListResponse, HeroStats } from "~/types/analytics";
 import { HEROES_SORTABLE_COLUMNS } from "~/stores/useHeroesFiltersStore";
@@ -88,9 +89,9 @@ watch([() => gameModeStore.activeTags, search], () => {
 });
 
 const columns = [
-  { key: "heroName", label: "Héros", sortable: true },
-  { key: "heroRole", label: "Rôle", sortable: true },
-  { key: "gamesPlayed", label: "Parties", numeric: true, sortable: true },
+  { key: "heroName", label: tr("Héros"), sortable: true },
+  { key: "heroRole", label: tr("Rôle"), sortable: true },
+  { key: "gamesPlayed", label: tr("Parties"), numeric: true, sortable: true },
   { key: "winrate", label: "Winrate", numeric: true, sortable: true },
   { key: "kda", label: "KDA", numeric: true },
   { key: "avgKillParticipation", label: "Participation", numeric: true, sortable: true },
@@ -103,7 +104,7 @@ function goToHero(row: Record<string, unknown>) {
 
 <template>
   <div class="space-y-6">
-    <h1 class="font-heading text-2xl font-semibold">Héros</h1>
+    <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Héros`) }}</h1>
 
     <UiStatsScopeToggle
       :model-value="scope"
@@ -112,7 +113,7 @@ function goToHero(row: Record<string, unknown>) {
       @update:model-value="setScope"
     />
 
-    <UiSearchInput v-model="search" placeholder="Rechercher un héros" />
+    <UiSearchInput v-model="search" :placeholder="$tr(`Rechercher un héros`)" />
 
     <UiFilterResetActions
       :filters-default="filtersStore.isFiltersDefault"
@@ -121,7 +122,7 @@ function goToHero(row: Record<string, unknown>) {
       @reset-sort="filtersStore.resetSort()"
     />
 
-    <UiGlobalScopeBadge :scope="scope" label="Toute la communauté">
+    <UiGlobalScopeBadge :scope="scope" :label="$tr(`Toute la communauté`)">
       <UiTableScrollPanel>
       <UiDataTable
         :columns="columns"

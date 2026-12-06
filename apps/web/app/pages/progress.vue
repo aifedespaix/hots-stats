@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { PROGRESSION_MIN_MATCHES, type GameFlowResponse, type HeroStatsScope } from "@hots-stats/shared-types";
 import type { PillTabOption } from "~/components/ui/PillTabs.vue";
 import { useProgression } from "~/composables/useProgression";
@@ -28,7 +29,7 @@ const isGlobal = computed(() => scope.value === "global");
 type Period = "all" | "30" | "90";
 const period = ref<Period>("all");
 const periodOptions: PillTabOption<Period>[] = [
-  { value: "all", label: "Tout" },
+  { value: "all", label: tr("Tout") },
   { value: "30", label: "30 jours" },
   { value: "90", label: "90 jours" },
 ];
@@ -71,9 +72,9 @@ const gameFlow = useApiFetch<GameFlowResponse>("/stats/game-flow", { query: game
   <div class="flex min-w-0 flex-col gap-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
       <div class="min-w-0">
-        <h1 class="font-heading text-2xl font-semibold">Progression</h1>
+        <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Progression`) }}</h1>
         <p class="mt-1 text-sm text-muted">
-          Où tu en es et sur quoi travailler : tendance, axes de travail, patterns récurrents et contexte.
+          {{ $tr(`Où tu en es et sur quoi travailler : tendance, axes de travail, patterns récurrents et contexte.`) }}
         </p>
       </div>
 
@@ -92,14 +93,14 @@ const gameFlow = useApiFetch<GameFlowResponse>("/stats/game-flow", { query: game
 
       <UiStateCard
         state="empty"
-        message="Le reste de l'analyse de progression est personnel : bascule sur « Mes parties » pour voir ta tendance, tes axes de travail, tes patterns et ton contexte."
+        :message="$tr(`Le reste de l'analyse de progression est personnel : bascule sur « Mes parties » pour voir ta tendance, tes axes de travail, tes patterns et ton contexte.`)"
       />
     </template>
 
     <template v-else>
       <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <p class="min-w-0 text-sm text-muted">
-          Comparer deux périodes (la courbe reste sur la période choisie ci-dessus).
+          {{ $tr(`Comparer deux périodes (la courbe reste sur la période choisie ci-dessus).`) }}
         </p>
         <UInput v-model="compareTo" type="date" size="sm" class="w-full shrink-0 sm:w-44" />
       </div>
@@ -145,8 +146,8 @@ const gameFlow = useApiFetch<GameFlowResponse>("/stats/game-flow", { query: game
       />
 
       <div class="flex flex-wrap gap-3">
-        <UiArrowLink to="/analysis">Approfondir dans le Diagnostic</UiArrowLink>
-        <UiArrowLink to="/matches">Voir l'historique filtré</UiArrowLink>
+        <UiArrowLink to="/analysis">{{ $tr(`Approfondir dans le Diagnostic`) }}</UiArrowLink>
+        <UiArrowLink to="/matches">{{ $tr(`Voir l'historique filtré`) }}</UiArrowLink>
       </div>
     </template>
   </div>

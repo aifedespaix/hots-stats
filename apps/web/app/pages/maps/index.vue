@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { GAME_MODE_TAGS } from "~/utils/gameModeTags";
 import type { MapHubResponse } from "~/types/maps";
 
@@ -35,7 +36,7 @@ type SortMode = "performance" | "name" | "games";
 const sortMode = ref<SortMode>("performance");
 const sortOptions: { value: SortMode; label: string }[] = [
   { value: "performance", label: "Ma performance (pire d'abord)" },
-  { value: "games", label: "Parties jouées" },
+  { value: "games", label: tr("Parties jouées") },
   { value: "name", label: "Nom" },
 ];
 
@@ -64,28 +65,27 @@ function formLabel(recentForm: boolean[]): string {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="font-heading text-2xl font-semibold">Cartes</h1>
+      <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Cartes`) }}</h1>
       <p class="mt-1 text-sm text-muted">
-        Ton winrate par carte, sur tes parties {{ activeModeLabel }}. Choisis une carte pour la méta, ton historique
-        et ton impact d'équipe dessus.
+        {{ $tr(`Ton winrate par carte, sur tes parties`) }} {{ activeModeLabel }}{{ $tr(`. Choisis une carte pour la méta, ton historique et ton impact d'équipe dessus.`) }}
       </p>
     </div>
 
     <div class="space-y-3">
-      <UiSearchInput v-model="search" placeholder="Rechercher une carte" size="lg" full-width />
+      <UiSearchInput v-model="search" :placeholder="$tr(`Rechercher une carte`)" size="lg" full-width />
       <USelectMenu
         v-model="sortMode"
         :items="sortOptions"
         value-key="value"
         label-key="label"
-        placeholder="Trier par"
+        :placeholder="$tr(`Trier par`)"
         size="xl"
         class="w-full"
         :ui="{ base: 'h-14 w-full rounded-full px-5 text-base', trailingIcon: 'size-5' }"
       />
     </div>
 
-    <UiStateCard v-if="filteredMaps.length === 0" state="empty" message="Aucune carte ne correspond à ta recherche." />
+    <UiStateCard v-if="filteredMaps.length === 0" state="empty" :message="$tr(`Aucune carte ne correspond à ta recherche.`)" />
 
     <div v-else class="grid grid-cols-[repeat(auto-fit,minmax(16.25rem,1fr))] gap-4">
       <NuxtLink
@@ -118,7 +118,7 @@ function formLabel(recentForm: boolean[]): string {
 
         <div class="p-4">
           <p class="text-xs text-muted">
-            {{ map.gamesPlayed }} partie{{ map.gamesPlayed > 1 ? "s" : "" }} ({{ activeModeLabel }})
+            {{ map.gamesPlayed }} {{ $tr(`partie`) }}{{ map.gamesPlayed > 1 ? "s" : "" }} ({{ activeModeLabel }})
           </p>
 
           <div v-if="map.gamesPlayed > 0" class="mt-3">
@@ -130,19 +130,19 @@ function formLabel(recentForm: boolean[]): string {
             </div>
 
             <div v-if="map.recentForm.length > 0" class="mt-2.5 flex items-center gap-1.5">
-              <span class="text-[10px] uppercase tracking-wide text-muted">Forme</span>
+              <span class="text-[10px] uppercase tracking-wide text-muted">{{ $tr(`Forme`) }}</span>
               <div class="flex items-center gap-[3px]" :aria-label="formLabel(map.recentForm)">
                 <span
                   v-for="(win, index) in map.recentForm"
                   :key="index"
                   class="h-2 w-2 rounded-[2px]"
                   :class="win ? 'bg-success' : 'bg-danger'"
-                  :title="win ? 'Victoire' : 'Défaite'"
+                  :title="win ? $tr(`Victoire`) : $tr(`Défaite`)"
                 />
               </div>
             </div>
           </div>
-          <p v-else class="mt-3 text-sm text-muted">Pas encore de partie</p>
+          <p v-else class="mt-3 text-sm text-muted">{{ $tr(`Pas encore de partie`) }}</p>
         </div>
       </NuxtLink>
     </div>

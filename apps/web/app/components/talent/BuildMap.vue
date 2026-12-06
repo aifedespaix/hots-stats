@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { TalentAnalyzerBuild, TalentAnalyzerHabit, TalentAnalyzerRecommendedBuild } from "@hots-stats/shared-types";
 import type { BuildPick } from "~/utils/buildVariants";
 import type { Tone } from "~/utils/tone";
@@ -62,7 +63,7 @@ function deltaTone(delta: number, games: number): Tone {
 }
 
 function plural(n: number, word: string) {
-  return `${n} ${word}${n > 1 ? "s" : ""}`;
+  return `${n} ${tr(word)}${n > 1 ? "s" : ""}`;
 }
 </script>
 
@@ -73,27 +74,27 @@ function plural(n: number, word: string) {
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 space-y-1">
           <h3 id="build-map-best" class="inline-block rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-background">
-            Build recommandé
+            {{ $tr(`Build recommandé`) }}
           </h3>
           <p class="text-xs text-muted">
-            À chaque palier, le talent qui gagne le plus parmi les parties qui ont pris les talents précédents.
+            {{ $tr(`À chaque palier, le talent qui gagne le plus parmi les parties qui ont pris les talents précédents.`) }}
             <template v-if="recommended.exact">
-              Joué tel quel :
-              <span class="font-mono text-foreground">{{ plural(recommended.exact.gamesPlayed, "partie") }}</span>,
+              {{ $tr(`Joué tel quel :`) }}
+              <span class="font-mono text-foreground">{{ plural(recommended.exact.gamesPlayed, $tr(`partie`)) }}</span>,
               <span class="font-mono" :class="TONE_TEXT_CLASS[sampledWinrateTone(recommended.exact.winrate, recommended.exact.gamesPlayed, baseline)]">
                 {{ formatPercent(recommended.exact.winrate) }}</span>.
             </template>
-            <template v-else>Jamais joué exactement tel quel dans ces parties.</template>
+            <template v-else>{{ $tr(`Jamais joué exactement tel quel dans ces parties.`) }}</template>
           </p>
           <p v-if="habitTiers > 0" class="text-xs">
-            <span class="text-muted">Tes habitudes :</span>
-            <span class="font-medium">{{ habitMatches }} palier{{ habitMatches > 1 ? "s" : "" }} sur {{ habitTiers }}</span>
-            <span class="text-muted"> comme ce build.</span>
+            <span class="text-muted">{{ $tr(`Tes habitudes :`) }}</span>
+            <span class="font-medium">{{ habitMatches }} {{ $tr(`palier`) }}{{ habitMatches > 1 ? "s" : "" }} {{ $tr(`sur`) }} {{ habitTiers }}</span>
+            <span class="text-muted"> {{ $tr(`comme ce build.`) }}</span>
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <TalentBuildCodeButton :hero-name="heroName" :picks="picksOf(recommended.picks)" label="Copier le code" size="sm" />
-          <UButton size="sm" icon="i-heroicons-lock-closed" @click="emit('apply', { picks: recommended.picks })">Appliquer</UButton>
+          <TalentBuildCodeButton :hero-name="heroName" :picks="picksOf(recommended.picks)" :label="$tr(`Copier le code`)" size="sm" />
+          <UButton size="sm" icon="i-heroicons-lock-closed" @click="emit('apply', { picks: recommended.picks })">{{ $tr(`Appliquer`) }}</UButton>
         </div>
       </div>
       <ol class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -102,15 +103,15 @@ function plural(n: number, word: string) {
           :key="view.tiers[index]"
           class="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-2.5"
         >
-          <span class="font-mono text-[11px] uppercase tracking-wider text-muted">Palier {{ view.tiers[index] }}</span>
+          <span class="font-mono text-[11px] uppercase tracking-wider text-muted">{{ $tr(`Palier`) }} {{ view.tiers[index] }}</span>
           <template v-if="pick">
             <UiTalentLabel class="text-sm font-medium leading-tight" wrap :talent-name="pick.talentId" :hero-name="heroName" :size="32" />
             <span
               v-if="steps[index]"
               class="mt-auto font-mono text-[11px] text-muted"
               :title="steps[index]!.conditional
-                ? 'Winrate et parties parmi celles qui ont pris les talents précédents du build'
-                : 'Trop peu de parties atteignent ce palier avec les talents précédents : chiffres sur toutes les parties'"
+                ? $tr(`Winrate et parties parmi celles qui ont pris les talents précédents du build`)
+                : $tr(`Trop peu de parties atteignent ce palier avec les talents précédents : chiffres sur toutes les parties`)"
             >
               <span :class="TONE_TEXT_CLASS[sampledWinrateTone(steps[index]!.winrate, steps[index]!.games, baseline)]">
                 {{ formatPercent(steps[index]!.winrate) }}</span>
@@ -122,18 +123,18 @@ function plural(n: number, word: string) {
             <span
               v-if="habitSteps[index]!.talentId === pick?.talentId"
               class="flex items-center gap-1 text-[11px] text-success"
-              :title="`Tu le prends dans ${formatPercent(habitSteps[index]!.share)} de tes parties`"
+              :title="$tr(`Tu le prends dans {v} de tes parties`, { v: formatPercent(habitSteps[index]!.share) })"
             >
-              <UIcon name="i-heroicons-check" class="h-3 w-3" />ton choix ({{ formatPercent(habitSteps[index]!.share) }})
+              <UIcon name="i-heroicons-check" class="h-3 w-3" />{{ $tr(`ton choix (`) }}{{ formatPercent(habitSteps[index]!.share) }})
             </span>
             <span
               v-else
               class="flex flex-col gap-0.5 border-t border-border pt-1.5 text-[11px] text-muted"
-              :title="`Ton choix le plus fréquent : ${formatPercent(habitSteps[index]!.share)} de tes parties, ${formatPercent(habitSteps[index]!.winrate)} de victoires`"
+              :title="$tr(`Ton choix le plus fréquent : {v} de tes parties, {v2} de victoires`, { v: formatPercent(habitSteps[index]!.share), v2: formatPercent(habitSteps[index]!.winrate) })"
             >
-              <span>Toi, le plus souvent :</span>
+              <span>{{ $tr(`Toi, le plus souvent :`) }}</span>
               <UiTalentLabel class="font-medium text-foreground" wrap no-tooltip :talent-name="habitSteps[index]!.talentId" :hero-name="heroName" :size="16" />
-              <span class="font-mono">{{ formatPercent(habitSteps[index]!.share) }} de tes parties</span>
+              <span class="font-mono">{{ formatPercent(habitSteps[index]!.share) }} {{ $tr(`de tes parties`) }}</span>
             </span>
           </template>
         </li>
@@ -143,21 +144,21 @@ function plural(n: number, word: string) {
     <!-- Variantes -->
     <section v-if="view.variants.length > 0" aria-labelledby="build-map-variants">
       <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="build-map-variants" class="font-heading text-sm font-medium">Builds complets les mieux classés</h3>
+        <h3 id="build-map-variants" class="font-heading text-sm font-medium">{{ $tr(`Builds complets les mieux classés`) }}</h3>
         <p class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          <span><span class="font-bold text-foreground/40">·</span> même talent que le build recommandé</span>
-          <span>écart avec la moyenne du héros ({{ formatPercent(baseline) }})</span>
+          <span><span class="font-bold text-foreground/40">·</span> {{ $tr(`même talent que le build recommandé`) }}</span>
+          <span>{{ $tr(`écart avec la moyenne du héros (`) }}{{ formatPercent(baseline) }})</span>
         </p>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full min-w-[820px] border-collapse text-sm">
           <thead>
             <tr class="text-[11px] uppercase tracking-wide text-muted">
-              <th scope="col" class="px-2 py-2 text-left font-medium">Build</th>
+              <th scope="col" class="px-2 py-2 text-left font-medium">{{ $tr(`Build`) }}</th>
               <th v-for="tier in view.tiers" :key="tier" scope="col" class="px-1 py-2 text-center font-mono font-medium">P{{ tier }}</th>
-              <th scope="col" class="px-2 py-2 text-right font-medium">Victoires</th>
-              <th scope="col" class="px-2 py-2 text-left font-medium">Parties</th>
-              <th scope="col" class="px-2 py-2"><span class="sr-only">Actions</span></th>
+              <th scope="col" class="px-2 py-2 text-right font-medium">{{ $tr(`Victoires`) }}</th>
+              <th scope="col" class="px-2 py-2 text-left font-medium">{{ $tr(`Parties`) }}</th>
+              <th scope="col" class="px-2 py-2"><span class="sr-only">{{ $tr(`Actions`) }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -169,15 +170,15 @@ function plural(n: number, word: string) {
             >
               <th scope="row" class="px-2 py-2 text-left font-mono font-medium text-muted">#{{ variant.rank }}</th>
               <td v-for="cell in variant.cells" :key="cell.tier" class="px-1 py-2 text-center align-middle">
-                <span v-if="cell.kind === 'same'" class="text-lg font-bold text-foreground/30" title="Même talent que le build recommandé">·<span class="sr-only">identique</span></span>
-                <span v-else-if="cell.kind === 'missing'" class="text-xs text-muted" title="Aucun talent à ce palier">--</span>
+                <span v-if="cell.kind === 'same'" class="text-lg font-bold text-foreground/30" :title="$tr(`Même talent que le build recommandé`)">·<span class="sr-only">{{ $tr(`identique`) }}</span></span>
+                <span v-else-if="cell.kind === 'missing'" class="text-xs text-muted" :title="$tr(`Aucun talent à ce palier`)">--</span>
                 <span v-else class="inline-flex max-w-32 rounded-md border border-border bg-surface px-1.5 py-1 text-left">
                   <UiTalentLabel class="text-xs font-medium leading-tight" wrap :talent-name="cell.pick.talentId" :hero-name="heroName" :size="22" />
                 </span>
               </td>
               <td class="whitespace-nowrap px-2 py-2 text-right">
                 <span class="block font-mono">{{ formatPercent(variant.build.winrate) }}</span>
-                <span v-if="variant.build.gamesPlayed < MIN_GAMES_FOR_WINRATE_TONE" class="block text-[11px] text-accent">peu de parties</span>
+                <span v-if="variant.build.gamesPlayed < MIN_GAMES_FOR_WINRATE_TONE" class="block text-[11px] text-accent">{{ $tr(`peu de parties`) }}</span>
                 <span v-else class="block font-mono text-xs" :class="TONE_TEXT_CLASS[deltaTone(variant.winrateDelta, variant.build.gamesPlayed)]">
                   {{ deltaTone(variant.winrateDelta, variant.build.gamesPlayed) === "success" ? "▲" : deltaTone(variant.winrateDelta, variant.build.gamesPlayed) === "danger" ? "▼" : "" }}
                   {{ formatWinrateDelta(variant.winrateDelta) }}
@@ -198,8 +199,8 @@ function plural(n: number, word: string) {
                   color="neutral"
                   variant="ghost"
                   icon="i-heroicons-lock-closed"
-                  :aria-label="`Appliquer le build #${variant.rank}`"
-                  :title="`Épingler tout le build #${variant.rank}`"
+                  :aria-label="$tr(`Appliquer le build #{rank}`, { rank: variant.rank })"
+                  :title="$tr(`Épingler tout le build #{rank}`, { rank: variant.rank })"
                   @click="emit('apply', variant.build)"
                 />
               </td>
@@ -216,11 +217,11 @@ function plural(n: number, word: string) {
         :icon="showAll ? 'i-heroicons-chevron-up' : 'i-heroicons-chevron-down'"
         @click="showAll = !showAll"
       >
-        {{ showAll ? "Masquer" : hiddenCount > 1 ? `Voir les ${hiddenCount} autres builds` : "Voir l'autre build" }}
+        {{ showAll ? "Masquer" : hiddenCount > 1 ? $tr(`Voir les {hiddenCount} autres builds`, { hiddenCount }) : $tr(`Voir l'autre build`) }}
       </UButton>
     </section>
     <p v-else-if="builds.length === 0" class="text-xs text-muted">
-      Aucun build complet (7 talents) joué au moins 2 fois avec ces filtres.
+      {{ $tr(`Aucun build complet (7 talents) joué au moins 2 fois avec ces filtres.`) }}
     </p>
   </div>
 </template>

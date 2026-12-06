@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { PlayerAnnotationEntry, PlayerFriendshipStatus } from "@hots-stats/shared-types";
 import type { PlayerListResponse } from "~/types/analytics";
 import { PLAYERS_SORTABLE_COLUMNS, type PlayersSortableColumn } from "~/stores/usePlayersFiltersStore";
@@ -181,11 +182,11 @@ function rowClass(row: Record<string, unknown>): string {
 const columns = [
   { key: "battletag", label: "Joueur", sortable: true },
   { key: "gamesTogether", label: "Rencontres", numeric: true, sortable: true },
-  { key: "gamesAsAlly", label: "Allié", numeric: true, sortable: true },
+  { key: "gamesAsAlly", label: tr("Allié"), numeric: true, sortable: true },
   { key: "gamesAsOpponent", label: "Adversaire", numeric: true, sortable: true },
   { key: "wins", label: "Victoires", numeric: true, sortable: true },
-  { key: "losses", label: "Défaites", numeric: true, sortable: true },
-  { key: "winRatioAsAlly", label: "% victoires alliés", numeric: true, sortable: true },
+  { key: "losses", label: tr("Défaites"), numeric: true, sortable: true },
+  { key: "winRatioAsAlly", label: tr("% victoires alliés"), numeric: true, sortable: true },
   { key: "winRatioAsOpponent", label: "% victoires adversaire", numeric: true, sortable: true },
   { key: "ratingAverage", label: "Note", numeric: true, sortable: true },
   { key: "notesCount", label: "Commentaires", numeric: true, sortable: true },
@@ -202,10 +203,10 @@ function goToPlayer(row: Record<string, unknown>) {
 
 <template>
   <div class="space-y-6">
-    <h1 class="font-heading text-2xl font-semibold">Radar des joueurs</h1>
-    <p class="text-sm text-muted">Tous les joueurs croisés (alliés ou adversaires) dans tes parties.</p>
+    <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Radar des joueurs`) }}</h1>
+    <p class="text-sm text-muted">{{ $tr(`Tous les joueurs croisés (alliés ou adversaires) dans tes parties.`) }}</p>
 
-    <UiSearchInput v-model="search" placeholder="Rechercher un joueur (Pseudo#12345)" />
+    <UiSearchInput v-model="search" :placeholder="$tr(`Rechercher un joueur (Pseudo#12345)`)" />
 
     <UiFilterResetActions
       :filters-default="filtersStore.isFiltersDefault"
@@ -264,7 +265,7 @@ function goToPlayer(row: Record<string, unknown>) {
       <template #cell-winRatioAsAlly="{ row }">
         <span
           v-if="row.winRatioAsAlly !== null"
-          :title="`Victoires dans les parties où ce joueur était dans ton équipe (${row.gamesAsAlly} parties)`"
+          :title="$tr(`Victoires dans les parties où ce joueur était dans ton équipe ({gamesAsAlly} parties)`, { gamesAsAlly: String(row.gamesAsAlly) })"
         >
           {{ Math.round((row.winRatioAsAlly as number) * 100) }}%
         </span>
@@ -273,7 +274,7 @@ function goToPlayer(row: Record<string, unknown>) {
       <template #cell-winRatioAsOpponent="{ row }">
         <span
           v-if="row.winRatioAsOpponent !== null"
-          :title="`Victoires dans les parties où ce joueur était dans l'équipe adverse (${row.gamesAsOpponent} parties)`"
+          :title="$tr(`Victoires dans les parties où ce joueur était dans l'équipe adverse ({gamesAsOpponent} parties)`, { gamesAsOpponent: String(row.gamesAsOpponent) })"
         >
           {{ Math.round((row.winRatioAsOpponent as number) * 100) }}%
         </span>

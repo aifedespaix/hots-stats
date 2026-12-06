@@ -81,6 +81,7 @@ interface CumulativePoint {
  * modal, form tracker modal) so they stay visually identical.
  */
 export function useWinrateTrendChart(points: Ref<WinrateTrendPoint[]>) {
+  const tr = useT();
   const cumulative = computed<CumulativePoint[]>(() => {
     let wins = 0;
     return points.value.map((p, i) => {
@@ -95,7 +96,7 @@ export function useWinrateTrendChart(points: Ref<WinrateTrendPoint[]>) {
     labels: cumulative.value.map((p) => formatDate(p.playedAt)),
     datasets: [
       {
-        label: "Winrate cumulé",
+        label: tr("Winrate cumulé"),
         data: cumulative.value.map((p) => p.winrate),
         borderColor: themeColor("--raw-primary"),
         backgroundColor: themeColor("--raw-primary"),
@@ -144,7 +145,7 @@ export function useWinrateTrendChart(points: Ref<WinrateTrendPoint[]>) {
           label: (ctx: { dataIndex: number }) => {
             const point = cumulative.value[ctx.dataIndex];
             if (!point) return "";
-            return `Partie ${point.gameNumber} · ${point.winrate.toFixed(1)}% de victoires cumulées`;
+            return tr("Partie {gameNumber} · {v}% de victoires cumulées", { gameNumber: point.gameNumber, v: point.winrate.toFixed(1) });
           },
         },
       },

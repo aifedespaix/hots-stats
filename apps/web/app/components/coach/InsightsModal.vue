@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { CoachInsightResult, ScoreboardRow } from "~/types/coach";
 
 const props = defineProps<{
@@ -14,7 +15,7 @@ defineEmits<{
 }>();
 
 const selectedPlayer = computed(() => props.players.find((p) => p.battletag === props.selectedBattletag) ?? null);
-const title = computed(() => (selectedPlayer.value ? `Le Coach -- ${selectedPlayer.value.heroName}` : "Le Coach"));
+const title = computed(() => (selectedPlayer.value ? tr("Le Coach -- {hero}", { hero: selectedPlayer.value.heroName }) : tr("Le Coach")));
 </script>
 
 <template>

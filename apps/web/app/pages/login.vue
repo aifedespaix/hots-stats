@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 definePageMeta({ layout: "blank" });
 
 const { data } = await useAuthUser();
@@ -12,7 +13,7 @@ const { data: providers } = await useAuthProviders();
 // that should rank for the site's name and "stats HotS".
 useSiteSeo({
   title: "Connexion",
-  description: "Connecte-toi pour accéder à tes statistiques Heroes of the Storm sur HotS Analytics.",
+  description: tr("Connecte-toi pour accéder à tes statistiques Heroes of the Storm sur HotS Analytics."),
   path: "/login",
   image: "/og/login.png",
   index: false,
@@ -24,9 +25,9 @@ useSiteSeo({
     <UCard class="w-full max-w-sm">
       <div class="mb-1 flex items-center gap-2.5">
         <img src="/favicon.svg" alt="" width="32" height="32" class="h-8 w-8">
-        <h1 class="font-heading text-2xl">HotS Analytics</h1>
+        <h1 class="font-heading text-2xl">{{ $tr(`HotS Analytics`) }}</h1>
       </div>
-      <p class="text-muted text-sm mb-6">Connecte-toi pour accéder à tes statistiques.</p>
+      <p class="text-muted text-sm mb-6">{{ $tr(`Connecte-toi pour accéder à tes statistiques.`) }}</p>
       <div class="flex flex-col gap-3">
         <UButton
           :to="googleLoginUrl()"
@@ -36,7 +37,7 @@ useSiteSeo({
           size="lg"
           icon="i-simple-icons-google"
         >
-          Se connecter avec Google
+          {{ $tr(`Se connecter avec Google`) }}
         </UButton>
         <UButton
           v-if="providers?.battlenet"
@@ -47,12 +48,12 @@ useSiteSeo({
           size="lg"
           icon="i-simple-icons-battledotnet"
         >
-          Se connecter avec Battle.net
+          {{ $tr(`Se connecter avec Battle.net`) }}
         </UButton>
       </div>
       <p class="mt-6 text-center text-xs text-muted">
-        Pas encore prêt ?
-        <NuxtLink to="/meta" class="text-brand hover:underline">Découvre les stats de la communauté</NuxtLink>
+        {{ $tr(`Pas encore prêt ?`) }}
+        <NuxtLink to="/meta" class="text-brand hover:underline">{{ $tr(`Découvre les stats de la communauté`) }}</NuxtLink>
       </p>
     </UCard>
   </main>

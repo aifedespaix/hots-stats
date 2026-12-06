@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { MatchObjectiveEvent } from "@hots-stats/shared-types";
 import { timelineTeamLabels } from "~/composables/useMatchTimelineSeries";
 import { formatClock } from "~/utils/heatmapCellDetails";
@@ -18,7 +19,7 @@ const props = withDefaults(
 const WIDTH = 800;
 const HEIGHT = 36;
 
-const labels = computed(() => timelineTeamLabels(props.allyTeam));
+const labels = computed(() => timelineTeamLabels(props.allyTeam, tr));
 
 const teamColors = computed<[string, string]>(() => {
   const ally = "rgb(" + ALLY_TEAM_RGB.join(", ") + ")";
@@ -40,13 +41,13 @@ function markerColor(team: 0 | 1 | null): string {
 
 <template>
   <section class="rounded-lg border border-border bg-surface p-4">
-    <h3 class="text-sm font-semibold text-foreground">Objectifs et camps</h3>
+    <h3 class="text-sm font-semibold text-foreground">{{ $tr(`Objectifs et camps`) }}</h3>
 
     <UiStateCard
       v-if="objectives.length === 0"
       state="empty"
       size="sm"
-      message="Aucun objectif ni camp enregistré pour cette partie."
+      :message="$tr(`Aucun objectif ni camp enregistré pour cette partie.`)"
     />
 
     <template v-else>
@@ -54,7 +55,7 @@ function markerColor(team: 0 | 1 | null): string {
         class="mt-3 w-full"
         :viewBox="'0 0 ' + WIDTH + ' ' + HEIGHT"
         role="img"
-        aria-label="Chronologie des objectifs et camps de la partie"
+        :aria-label="$tr(`Chronologie des objectifs et camps de la partie`)"
       >
         <line :x1="0" :y1="HEIGHT / 2" :x2="WIDTH" :y2="HEIGHT / 2" stroke="rgb(148, 163, 184)" stroke-width="2" />
         <circle
@@ -75,8 +76,8 @@ function markerColor(team: 0 | 1 | null): string {
             :style="{ backgroundColor: markerColor(objective.team) }"
             aria-hidden="true"
           />
-          <span class="text-foreground">{{ objectiveEventLabel(objective) }}</span>
-          <span class="text-muted">— {{ objectiveSideLabel(objective.team, labels) }}</span>
+          <span class="text-foreground">{{ objectiveEventLabel(objective, tr) }}</span>
+          <span class="text-muted">— {{ objectiveSideLabel(objective.team, labels, tr) }}</span>
         </li>
       </ul>
     </template>

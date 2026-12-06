@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 // Header control for the multi-account selection: which linked BattleTag(s)
 // the dashboard is computed from. See useAccountsStore and useApiFetch, which
 // turns this into the `accounts` query parameter on every stats call.
@@ -12,8 +13,8 @@ const primary = computed(
 const effective = computed(() => accountsStore.effectiveAccounts(available.value, primary.value));
 
 const label = computed(() => {
-  if (effective.value.length === 0) return "Aucun compte";
-  if (effective.value.length === available.value.length) return "Tous les comptes";
+  if (effective.value.length === 0) return tr("Aucun compte");
+  if (effective.value.length === available.value.length) return tr("Tous les comptes");
   if (effective.value.length === 1) return effective.value[0]!;
   return effective.value[0] + " +" + (effective.value.length - 1);
 });
@@ -21,7 +22,7 @@ const label = computed(() => {
 const items = computed(() => [
   [
     {
-      label: "Tous les comptes",
+      label: tr("Tous les comptes"),
       type: "checkbox" as const,
       checked: effective.value.length === available.value.length,
       onSelect: () => accountsStore.setSelection(available.value),

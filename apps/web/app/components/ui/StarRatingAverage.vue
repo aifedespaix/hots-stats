@@ -36,6 +36,6 @@ function starFill(star: number): "full" | "half" | "empty" {
     <span v-if="average !== null" class="whitespace-nowrap text-xs text-muted">
       {{ average.toFixed(1) }} ({{ count }})
     </span>
-    <span v-else class="text-xs text-muted">Pas encore noté</span>
+    <span v-else class="text-xs text-muted">{{ $tr(`Pas encore noté`) }}</span>
   </span>
 </template>

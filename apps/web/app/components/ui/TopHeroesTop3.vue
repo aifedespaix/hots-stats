@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 export interface TopHeroEntry {
   heroId: string;
   heroName: string;
@@ -21,15 +22,15 @@ interface Category {
 const categories: Category[] = [
   {
     key: "played",
-    title: "Top joués",
+    title: tr("Top joués"),
     icon: "i-heroicons-fire",
     tone: "default",
     metric: (h) => h.gamesPlayed,
-    metricLabel: (h) => `${h.gamesPlayed} partie${h.gamesPlayed > 1 ? "s" : ""}`,
+    metricLabel: (h) => h.gamesPlayed > 1 ? tr("{n} parties", { n: h.gamesPlayed }) : tr("{n} partie", { n: h.gamesPlayed }),
   },
   {
     key: "won",
-    title: "Top victoires",
+    title: tr("Top victoires"),
     icon: "i-heroicons-trophy",
     tone: "success",
     metric: (h) => h.wins,
@@ -37,11 +38,11 @@ const categories: Category[] = [
   },
   {
     key: "lost",
-    title: "Top défaites",
+    title: tr("Top défaites"),
     icon: "i-heroicons-face-frown",
     tone: "danger",
     metric: (h) => h.losses,
-    metricLabel: (h) => `${h.losses} défaite${h.losses > 1 ? "s" : ""}`,
+    metricLabel: (h) => h.losses > 1 ? tr("{n} défaites", { n: h.losses }) : tr("{n} défaite", { n: h.losses }),
   },
 ];
 

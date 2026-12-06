@@ -83,8 +83,8 @@ function onWheel(event: WheelEvent) {
 <template>
   <div class="space-y-2">
     <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted">
-      <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-[#0891b2]" /> A seulement</span>
-      <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-[#d97706]" /> B seulement</span>
+      <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-[#0891b2]" /> {{ $tr(`A seulement`) }}</span>
+      <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-[#d97706]" /> {{ $tr(`B seulement`) }}</span>
     </div>
     <div
       class="relative w-full touch-none select-none overflow-hidden rounded-lg border border-border bg-background"

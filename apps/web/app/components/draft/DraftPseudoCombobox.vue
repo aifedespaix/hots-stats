@@ -69,7 +69,7 @@ watch(model, (value) => {
     @click.stop
   >
     <template #empty>
-      {{ searchTerm.trim().length < 2 ? "Tape au moins 2 caractères" : "Aucun battletag trouvé" }}
+      {{ searchTerm.trim().length < 2 ? $tr(`Tape au moins 2 caractères`) : $tr(`Aucun battletag trouvé`) }}
     </template>
   </UInputMenu>
 </template>

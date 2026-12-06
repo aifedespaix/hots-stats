@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { HeroStatsScope } from "@hots-stats/shared-types";
 
 const props = withDefaults(
@@ -28,16 +29,16 @@ function select(value: HeroStatsScope) {
 <template>
   <div class="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-3 sm:flex-row sm:items-center">
     <div class="min-w-0 flex-1">
-      <p class="text-sm font-medium">Portée des statistiques</p>
+      <p class="text-sm font-medium">{{ $tr(`Portée des statistiques`) }}</p>
       <p class="text-xs text-muted">
-        {{ isGlobal ? "Toutes les parties enregistrées par l'application" : personalDescription }}
+        {{ isGlobal ? $tr(`Toutes les parties enregistrées par l'application`) : $tr(personalDescription) }}
       </p>
     </div>
 
     <div
       class="flex shrink-0 flex-wrap items-center gap-1 rounded-full border border-border bg-elevated p-1"
       role="group"
-      aria-label="Portée des statistiques"
+      :aria-label="$tr(`Portée des statistiques`)"
     >
       <button
         type="button"
@@ -48,7 +49,7 @@ function select(value: HeroStatsScope) {
         @click="select('personal')"
       >
         <UIcon name="i-heroicons-user" class="h-3.5 w-3.5" />
-        {{ personalLabel }}
+        {{ $tr(personalLabel) }}
       </button>
       <button
         type="button"
@@ -59,7 +60,7 @@ function select(value: HeroStatsScope) {
         @click="select('global')"
       >
         <UIcon name="i-heroicons-globe-alt" class="h-3.5 w-3.5" />
-        Toute l'app
+        {{ $tr(`Toute l'app`) }}
       </button>
       <UIcon v-if="loading" name="i-heroicons-arrow-path" class="ml-1 h-3.5 w-3.5 shrink-0 animate-spin text-muted" />
     </div>

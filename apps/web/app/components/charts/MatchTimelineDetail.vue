@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { formatTimelineLevel, timelineEventLabel, timelineLeadLabel, timelineTeamLabels } from "~/composables/useMatchTimelineSeries";
 import type { MatchTimelineSurroundings } from "~/composables/useMatchTimelineSeries";
 import type { MatchTimelineFocus, MatchTimelineSeries, MatchTimelineStateAt } from "~/types/coach";
@@ -22,7 +23,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ seek: [seconds: number] }>();
 
-const labels = computed(() => timelineTeamLabels(props.allyTeam));
+const labels = computed(() => timelineTeamLabels(props.allyTeam, tr));
 
 const teamColors = computed<[string, string]>(() => {
   const ally = "rgb(" + ALLY_TEAM_RGB.join(", ") + ")";
@@ -43,7 +44,7 @@ const levelsLabel = computed(() => {
   );
 });
 
-const leadLabel = computed(() => timelineLeadLabel(props.state.lead, labels.value));
+const leadLabel = computed(() => timelineLeadLabel(props.state.lead, labels.value, tr));
 
 const victimLane = computed(() =>
   props.focus ? (props.series.lanes.find((lane) => lane.battletag === props.focus!.victim.battletag) ?? null) : null,
@@ -71,15 +72,15 @@ const killersLabel = computed(() => {
   const victim = props.focus?.victim;
   if (!victim) return null;
   if (victim.killerNames.length > 0) return victim.killerNames.join(" + ");
-  if (victim.killType === "other") return "hors combat (créatures, tour, cœur…)";
-  return "tueurs non enregistrés";
+  if (victim.killType === "other") return tr("hors combat (créatures, tour, cœur…)");
+  return tr("tueurs non enregistrés");
 });
 
 const killTypeLabel = computed(() => {
   const victim = props.focus?.victim;
   if (!victim) return null;
-  if (victim.killType === "hero") return "Mort au combat";
-  if (victim.killType === "other") return "Mort hors combat";
+  if (victim.killType === "hero") return tr("Mort au combat");
+  if (victim.killType === "other") return tr("Mort hors combat");
   return null;
 });
 
@@ -100,9 +101,9 @@ const hasRail = computed(() => props.around.previous !== null || props.around.up
         </span>
       </div>
       <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-        <dt class="text-muted">Niveaux</dt>
-        <dd class="text-foreground">{{ levelsLabel ?? "inconnus à cet instant" }}</dd>
-        <dt class="text-muted">Avance</dt>
+        <dt class="text-muted">{{ $tr(`Niveaux`) }}</dt>
+        <dd class="text-foreground">{{ levelsLabel ?? $tr(`inconnus à cet instant`) }}</dd>
+        <dt class="text-muted">{{ $tr(`Avance`) }}</dt>
         <dd :class="leadLabel ? 'text-foreground' : 'text-muted'">{{ leadLabel ?? "—" }}</dd>
       </dl>
     </header>
@@ -113,17 +114,17 @@ const hasRail = computed(() => props.around.previous !== null || props.around.up
           <span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: teamColors[focus.victim.team] }" />
           <span class="font-medium text-foreground">{{ focus.victim.heroName ?? focus.victim.battletag }}</span>
           <span class="text-xs text-muted">
-            {{ teamLabel(focus.victim.team) }}<template v-if="victimLane?.isMe"> · moi</template>
+            {{ teamLabel(focus.victim.team) }}<template v-if="victimLane?.isMe"> {{ $tr(`· moi`) }}</template>
           </span>
         </div>
 
         <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-          <dt class="text-muted">Cause</dt>
+          <dt class="text-muted">{{ $tr(`Cause`) }}</dt>
           <dd :class="focus.victim.killerNames.length > 0 ? 'text-foreground' : 'text-muted'">{{ killersLabel }}</dd>
-          <dt class="text-muted">Escarmouche</dt>
+          <dt class="text-muted">{{ $tr(`Escarmouche`) }}</dt>
           <dd class="text-muted">
-            <template v-if="fightSpanSeconds !== null">{{ focus.fight.length }} morts en {{ fightSpanSeconds }} s</template>
-            <template v-else>mort isolée</template>
+            <template v-if="fightSpanSeconds !== null">{{ focus.fight.length }} {{ $tr(`morts en`) }} {{ fightSpanSeconds }} s</template>
+            <template v-else>{{ $tr(`mort isolée`) }}</template>
           </dd>
         </dl>
 
@@ -137,11 +138,11 @@ const hasRail = computed(() => props.around.previous !== null || props.around.up
       </section>
 
       <p v-else class="text-xs text-muted">
-        Survolez le graphe pour lire l'instant, et une mort pour sa fiche complète.
+        {{ $tr(`Survolez le graphe pour lire l'instant, et une mort pour sa fiche complète.`) }}
       </p>
 
       <section v-if="hasRail">
-        <p class="mb-1 text-[10px] uppercase tracking-wide text-muted">Autour de cet instant</p>
+        <p class="mb-1 text-[10px] uppercase tracking-wide text-muted">{{ $tr(`Autour de cet instant`) }}</p>
         <ul class="space-y-0.5">
           <li v-if="around.previous">
             <button
@@ -151,7 +152,7 @@ const hasRail = computed(() => props.around.previous !== null || props.around.up
             >
               <UIcon name="i-heroicons-arrow-left" class="h-3 w-3 shrink-0" />
               <span class="shrink-0 tabular-nums">{{ formatDuration(around.previous.atSeconds) }}</span>
-              <span class="truncate">{{ timelineEventLabel(around.previous) }}</span>
+              <span class="truncate">{{ timelineEventLabel(around.previous, tr) }}</span>
             </button>
           </li>
           <li v-for="event in around.upcoming" :key="event.kind + '-' + event.atSeconds">
@@ -162,7 +163,7 @@ const hasRail = computed(() => props.around.previous !== null || props.around.up
             >
               <UIcon name="i-heroicons-arrow-right" class="h-3 w-3 shrink-0" />
               <span class="shrink-0 tabular-nums">{{ formatDuration(event.atSeconds) }}</span>
-              <span class="truncate">{{ timelineEventLabel(event) }}</span>
+              <span class="truncate">{{ timelineEventLabel(event, tr) }}</span>
             </button>
           </li>
         </ul>

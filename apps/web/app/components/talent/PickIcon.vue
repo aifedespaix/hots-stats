@@ -34,7 +34,7 @@ const outdated = computed(() => {
     <span
       v-if="outdated"
       class="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-background"
-      aria-label="Talent modifié depuis cette partie"
+      :aria-label="$tr(`Talent modifié depuis cette partie`)"
     >!</span>
   </span>
 </template>

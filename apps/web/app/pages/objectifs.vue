@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import {
   GOAL_SUGGESTION_WINDOW_DAYS,
   PROGRESSION_MIN_MATCHES,
@@ -70,8 +71,8 @@ const suggestionWindowDays = computed(
 const SUGGESTION_GROUP_ORDER: GoalSuggestionGroup[] = ["global", "topHero", "secondHero"];
 
 function suggestionGroupLabel(group: GoalSuggestionGroup, heroName: string | null): string {
-  if (group === "global") return "Tous tes héros";
-  const base = group === "topHero" ? "Perso le plus joué" : "2ᵉ perso le plus joué";
+  if (group === "global") return tr("Tous tes héros");
+  const base = group === "topHero" ? tr("Perso le plus joué") : tr("2ᵉ perso le plus joué");
   return heroName ? `${base} : ${heroName}` : base;
 }
 
@@ -118,7 +119,7 @@ async function submit() {
   formError.value = null;
   const target = parseGoalTarget(targetValue.value);
   if (target === null) {
-    formError.value = "Cible invalide : entre un nombre.";
+    formError.value = tr("Cible invalide : entre un nombre.");
     return;
   }
   const input: GoalInput = {
@@ -138,7 +139,7 @@ async function submit() {
     dueAt.value = "";
     await refresh();
   } catch {
-    formError.value = "Impossible d'enregistrer l'objectif.";
+    formError.value = tr("Impossible d'enregistrer l'objectif.");
   } finally {
     submitting.value = false;
   }
@@ -186,7 +187,7 @@ async function createFromSuggestion(suggestion: GoalSuggestion) {
     });
     await refresh();
   } catch {
-    suggestionError.value = "Impossible d'enregistrer l'objectif.";
+    suggestionError.value = tr("Impossible d'enregistrer l'objectif.");
   } finally {
     creatingKey.value = null;
   }
@@ -213,26 +214,24 @@ function metricLabel(goal: PlayerGoal): string {
 <template>
   <div class="flex min-w-0 flex-col gap-4">
     <div class="min-w-0">
-      <h1 class="font-heading text-2xl font-semibold">Objectifs</h1>
+      <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Objectifs`) }}</h1>
       <p class="mt-1 text-sm text-muted">
-        Fixe-toi une cible sur une statistique de jeu et suis ta progression partie après partie.
+        {{ $tr(`Fixe-toi une cible sur une statistique de jeu et suis ta progression partie après partie.`) }}
       </p>
     </div>
 
-    <UiPanel title="Objectifs suggérés" :count="suggestions.length" :scrollable="false">
+    <UiPanel :title="$tr(`Objectifs suggérés`)" :count="suggestions.length" :scrollable="false">
       <p class="text-sm text-muted">
-        Jusqu'à 6 objectifs pré-configurés à partir de tes parties des
-        {{ suggestionWindowDays }} derniers jours : 2 sur l'ensemble de tes héros, 2 sur ton héros le
-        plus joué, puis 2 sur le deuxième. Clique sur « Créer » pour l'ajouter directement, ou « Ajuster » pour pré-remplir le formulaire.
+        {{ $tr(`Jusqu'à 6 objectifs pré-configurés à partir de tes parties des`) }}
+        {{ suggestionWindowDays }} {{ $tr(`derniers jours : 2 sur l'ensemble de tes héros, 2 sur ton héros le plus joué, puis 2 sur le deuxième. Clique sur « Créer » pour l'ajouter directement, ou « Ajuster » pour pré-remplir le formulaire.`) }}
       </p>
 
       <p v-if="suggestionError" class="mt-2 text-sm text-danger">{{ suggestionError }}</p>
 
       <div class="mt-3">
-        <UiStateCard v-if="suggestionsPending" state="loading" message="Calcul de tes axes de travail…" />
+        <UiStateCard v-if="suggestionsPending" state="loading" :message="$tr(`Calcul de tes axes de travail…`)" />
         <p v-else-if="suggestions.length === 0" class="text-sm text-muted">
-          Pas encore assez de parties sur les {{ suggestionWindowDays }} derniers jours pour proposer des
-          objectifs adaptés.
+          {{ $tr(`Pas encore assez de parties sur les`) }} {{ suggestionWindowDays }} {{ $tr(`derniers jours pour proposer des objectifs adaptés.`) }}
         </p>
 
         <div v-else class="flex flex-col gap-4">
@@ -254,18 +253,18 @@ function metricLabel(goal: PlayerGoal): string {
                     v-if="!suggestion.reliable"
                     class="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[11px] text-muted"
                   >
-                    Indicatif
+                    {{ $tr(`Indicatif`) }}
                   </span>
                 </div>
                 <p class="text-xs text-muted">{{ suggestion.rationale }}</p>
                 <p class="text-xs text-muted">
-                  Moyenne actuelle :
+                  {{ $tr(`Moyenne actuelle :`) }}
                   {{
                     suggestion.baselineValue === null
                       ? "—"
                       : formatDriverMetric(suggestion.metricKey, suggestion.baselineValue)
                   }}
-                  · {{ suggestion.sampleSize }} partie(s) mesurée(s)
+                  · {{ suggestion.sampleSize }} {{ $tr(`partie(s) mesurée(s)`) }}
                 </p>
                 <div class="flex flex-wrap items-center gap-2">
                   <UButton
@@ -274,7 +273,7 @@ function metricLabel(goal: PlayerGoal): string {
                     :loading="creatingKey === suggestionKey(suggestion)"
                     @click="createFromSuggestion(suggestion)"
                   >
-                    Créer
+                    {{ $tr(`Créer`) }}
                   </UButton>
                   <UButton
                     size="xs"
@@ -282,7 +281,7 @@ function metricLabel(goal: PlayerGoal): string {
                     variant="soft"
                     @click="applySuggestion(suggestion)"
                   >
-                    Ajuster
+                    {{ $tr(`Ajuster`) }}
                   </UButton>
                 </div>
               </article>
@@ -292,19 +291,19 @@ function metricLabel(goal: PlayerGoal): string {
       </div>
     </UiPanel>
 
-    <UiPanel id="nouvel-objectif" title="Nouvel objectif" :scrollable="false">
+    <UiPanel id="nouvel-objectif" :title="$tr(`Nouvel objectif`)" :scrollable="false">
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div class="flex flex-col gap-1">
-          <label class="text-xs uppercase tracking-wide text-muted">Statistique</label>
+          <label class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Statistique`) }}</label>
           <USelectMenu
             v-model="metricKey"
             value-key="value"
             :items="metricItems"
-            placeholder="Choisir une statistique…"
+            :placeholder="$tr(`Choisir une statistique…`)"
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs uppercase tracking-wide text-muted">Objectif</label>
+          <label class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Objectif`) }}</label>
           <USelectMenu
             v-model="direction"
             value-key="value"
@@ -315,51 +314,51 @@ function metricLabel(goal: PlayerGoal): string {
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs uppercase tracking-wide text-muted">Cible</label>
-          <UInput v-model="targetValue" type="number" step="any" placeholder="Ex. 450" />
+          <label class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Cible`) }}</label>
+          <UInput v-model="targetValue" type="number" step="any" :placeholder="$tr(`Ex. 450`)" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs uppercase tracking-wide text-muted">Héros (optionnel)</label>
+          <label class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Héros (optionnel)`) }}</label>
           <USelectMenu
             v-model="scopeHeroId"
             value-key="value"
             :items="heroItems"
             :filter-fields="['label', 'aliases']"
-            placeholder="Tous mes héros"
+            :placeholder="$tr(`Tous mes héros`)"
             clear
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs uppercase tracking-wide text-muted">Carte (optionnel)</label>
+          <label class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Carte (optionnel)`) }}</label>
           <USelectMenu
             v-model="scopeMapId"
             value-key="value"
             :items="mapItems"
             :filter-fields="['label', 'aliases']"
-            placeholder="Toutes les cartes"
+            :placeholder="$tr(`Toutes les cartes`)"
             clear
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs uppercase tracking-wide text-muted">Échéance (optionnel)</label>
+          <label class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Échéance (optionnel)`) }}</label>
           <UInput v-model="dueAt" type="datetime-local" />
         </div>
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-3">
-        <UButton :disabled="!canSubmit" :loading="submitting" @click="submit">Créer l'objectif</UButton>
+        <UButton :disabled="!canSubmit" :loading="submitting" @click="submit">{{ $tr(`Créer l'objectif`) }}</UButton>
         <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
       </div>
     </UiPanel>
 
-    <UiStateCard v-if="pending" state="loading" message="Chargement de tes objectifs…" />
-    <UiStateCard v-else-if="error" state="error" message="Impossible de charger tes objectifs." />
+    <UiStateCard v-if="pending" state="loading" :message="$tr(`Chargement de tes objectifs…`)" />
+    <UiStateCard v-else-if="error" state="error" :message="$tr(`Impossible de charger tes objectifs.`)" />
     <UiStateCard
       v-else-if="goals.length === 0"
       state="empty"
-      message="Aucun objectif pour l'instant. Crée ton premier objectif ci-dessus."
+      :message="$tr(`Aucun objectif pour l'instant. Crée ton premier objectif ci-dessus.`)"
     />
 
-    <UiPanel v-else title="Mes objectifs" :count="goals.length" :scrollable="false">
+    <UiPanel v-else :title="$tr(`Mes objectifs`)" :count="goals.length" :scrollable="false">
       <ul class="flex flex-col divide-y divide-border">
         <li v-for="goal in goals" :key="goal.id" class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
           <div class="flex flex-wrap items-start justify-between gap-2">
@@ -370,9 +369,8 @@ function metricLabel(goal: PlayerGoal): string {
                 {{ formatGoalTarget(goal) }}
               </p>
               <p class="mt-0.5 text-xs text-muted">
-                {{ formatGoalValue(goal) }} sur {{ goal.progress.sampleSize }} partie(s) mesurée(s)
-                depuis le {{ formatDate(goal.createdAt) }}
-                <template v-if="goal.dueAt"> · échéance le {{ formatDate(goal.dueAt) }}</template>
+                {{ formatGoalValue(goal) }} {{ $tr(`sur`) }} {{ goal.progress.sampleSize }} {{ $tr(`partie(s) mesurée(s) depuis le`) }} {{ formatDate(goal.createdAt) }}
+                <template v-if="goal.dueAt"> {{ $tr(`· échéance le`) }} {{ formatDate(goal.dueAt) }}</template>
               </p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
@@ -380,7 +378,7 @@ function metricLabel(goal: PlayerGoal): string {
                 v-if="goal.progress.achieved"
                 class="rounded-full bg-success/10 px-2 py-0.5 text-xs text-success"
               >
-                Atteint{{ goal.achievedAt ? " le " + formatDate(goal.achievedAt) : "" }}
+                {{ $tr(`Atteint`) }}{{ goal.achievedAt ? " le " + formatDate(goal.achievedAt) : "" }}
               </span>
               <UButton
                 color="error"
@@ -389,7 +387,7 @@ function metricLabel(goal: PlayerGoal): string {
                 :loading="deletingId === goal.id"
                 @click="remove(goal)"
               >
-                Supprimer
+                {{ $tr(`Supprimer`) }}
               </UButton>
             </div>
           </div>
@@ -403,11 +401,10 @@ function metricLabel(goal: PlayerGoal): string {
             />
           </div>
           <p v-if="!goal.progress.reliable" class="text-xs text-muted">
-            Échantillon en dessous de {{ PROGRESSION_MIN_MATCHES }} parties : la valeur est
-            indicative, seul le compte fait foi.
+            {{ $tr(`Échantillon en dessous de`) }} {{ PROGRESSION_MIN_MATCHES }} {{ $tr(`parties : la valeur est indicative, seul le compte fait foi.`) }}
           </p>
           <p v-if="goal.progress.currentValue === null" class="text-xs text-muted">
-            Aucune partie mesurable depuis la création de cet objectif.
+            {{ $tr(`Aucune partie mesurable depuis la création de cet objectif.`) }}
           </p>
         </li>
       </ul>

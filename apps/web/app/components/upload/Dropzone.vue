@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { UploadItemStatus } from "~/composables/useReplayUpload";
 
 const { queue, uploading, dragActive, addFiles, removeItem, clearFinished } = useReplayUpload();
@@ -33,15 +34,15 @@ function handleNewFiles(files: File[]) {
   const { added, ignored } = addFiles(files);
   if (added === 0) {
     toast.add({
-      title: "Aucun replay trouvé",
-      description: "Seuls les fichiers .StormReplay sont acceptés.",
+      title: tr("Aucun replay trouvé"),
+      description: tr("Seuls les fichiers .StormReplay sont acceptés."),
       icon: "i-heroicons-exclamation-triangle",
       color: "warning",
     });
   } else if (ignored > 0) {
     toast.add({
-      title: `${added} replay${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""}`,
-      description: `${ignored} autre${ignored > 1 ? "s" : ""} fichier${ignored > 1 ? "s" : ""} ignoré${ignored > 1 ? "s" : ""} (pas un .StormReplay).`,
+      title: added > 1 ? tr("{n} replays ajoutés", { n: added }) : tr("{n} replay ajouté", { n: added }),
+      description: ignored > 1 ? tr("{n} autres fichiers ignorés (pas un .StormReplay).", { n: ignored }) : tr("{n} autre fichier ignoré (pas un .StormReplay).", { n: ignored }),
       icon: "i-heroicons-information-circle",
       color: "info",
     });
@@ -70,12 +71,12 @@ const stats = computed(() => ({
 }));
 
 const STATUS_META: Record<UploadItemStatus, { icon: string; class: string; iconClass?: string; label: string }> = {
-  queued: { icon: "i-heroicons-clock", class: "text-muted", label: "En attente" },
+  queued: { icon: "i-heroicons-clock", class: "text-muted", label: tr("En attente") },
   uploading: { icon: "i-heroicons-arrow-path", class: "text-brand", iconClass: "animate-spin", label: "Envoi" },
-  uploaded: { icon: "i-heroicons-check-circle", class: "text-success", label: "Envoyée" },
-  skipped: { icon: "i-heroicons-check-circle", class: "text-muted", label: "Déjà envoyée" },
-  quarantined: { icon: "i-heroicons-shield-exclamation", class: "text-accent", label: "En attente (format de replay à vérifier)" },
-  error: { icon: "i-heroicons-x-circle", class: "text-danger", label: "Échec" },
+  uploaded: { icon: "i-heroicons-check-circle", class: "text-success", label: tr("Envoyée") },
+  skipped: { icon: "i-heroicons-check-circle", class: "text-muted", label: tr("Déjà envoyée") },
+  quarantined: { icon: "i-heroicons-shield-exclamation", class: "text-accent", label: tr("En attente (format de replay à vérifier)") },
+  error: { icon: "i-heroicons-x-circle", class: "text-danger", label: tr("Échec") },
 };
 </script>
 
@@ -85,11 +86,11 @@ const STATUS_META: Record<UploadItemStatus, { icon: string; class: string; iconC
       <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand/15 text-xs font-bold text-brand">
         1
       </span>
-      <h2 class="font-heading text-lg font-medium">Upload manuel</h2>
+      <h2 class="font-heading text-lg font-medium">{{ $tr(`Upload manuel`) }}</h2>
     </div>
     <p class="text-sm text-muted">
-      Glisse tes fichiers <code class="rounded bg-background px-1 py-0.5 font-mono text-xs">.StormReplay</code>
-      ici, ou un dossier entier. Aucune configuration.
+      {{ $tr(`Glisse tes fichiers`) }} <code class="rounded bg-background px-1 py-0.5 font-mono text-xs">.StormReplay</code>
+      {{ $tr(`ici, ou un dossier entier. Aucune configuration.`) }}
     </p>
 
     <div
@@ -109,17 +110,17 @@ const STATUS_META: Record<UploadItemStatus, { icon: string; class: string; iconC
 
       <div>
         <p class="font-heading text-base font-medium">
-          {{ dragActive ? "Lâche pour envoyer" : "Glisse-dépose tes replays" }}
+          {{ dragActive ? $tr(`Lâche pour envoyer`) : $tr(`Glisse-dépose tes replays`) }}
         </p>
-        <p class="mt-1 text-xs text-muted">Fichiers .StormReplay ou dossier complet</p>
+        <p class="mt-1 text-xs text-muted">{{ $tr(`Fichiers .StormReplay ou dossier complet`) }}</p>
       </div>
 
       <div class="flex flex-wrap items-center justify-center gap-2">
         <UButton size="sm" variant="soft" icon="i-heroicons-document-plus" @click="fileInput?.click()">
-          Sélectionner des fichiers
+          {{ $tr(`Sélectionner des fichiers`) }}
         </UButton>
         <UButton size="sm" variant="soft" icon="i-heroicons-folder-open" @click="folderInput?.click()">
-          Sélectionner un dossier
+          {{ $tr(`Sélectionner un dossier`) }}
         </UButton>
       </div>
 
@@ -130,13 +131,13 @@ const STATUS_META: Record<UploadItemStatus, { icon: string; class: string; iconC
     <div v-if="queue.length > 0" class="space-y-2 rounded-lg border border-border bg-surface p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-xs font-medium uppercase tracking-wide text-muted">
-          {{ stats.total }} fichier{{ stats.total > 1 ? "s" : "" }}
-          <span v-if="uploading || stats.pending > 0" class="text-brand">· envoi en cours</span>
-          <span v-if="stats.uploaded > 0" class="text-success">· {{ stats.uploaded }} envoyée{{ stats.uploaded > 1 ? "s" : "" }}</span>
-          <span v-if="stats.errors > 0" class="text-danger">· {{ stats.errors }} erreur{{ stats.errors > 1 ? "s" : "" }}</span>
+          {{ stats.total }} {{ $tr(`fichier`) }}{{ stats.total > 1 ? "s" : "" }}
+          <span v-if="uploading || stats.pending > 0" class="text-brand">{{ $tr(`· envoi en cours`) }}</span>
+          <span v-if="stats.uploaded > 0" class="text-success">· {{ stats.uploaded }} {{ $tr(`envoyée`) }}{{ stats.uploaded > 1 ? "s" : "" }}</span>
+          <span v-if="stats.errors > 0" class="text-danger">· {{ stats.errors }} {{ $tr(`erreur`) }}{{ stats.errors > 1 ? "s" : "" }}</span>
         </p>
         <UButton v-if="stats.pending === 0" size="xs" variant="ghost" color="neutral" @click="clearFinished">
-          Vider la liste
+          {{ $tr(`Vider la liste`) }}
         </UButton>
       </div>
 
@@ -159,7 +160,7 @@ const STATUS_META: Record<UploadItemStatus, { icon: string; class: string; iconC
             v-if="item.status !== 'uploading'"
             type="button"
             class="shrink-0 text-muted transition-colors hover:text-danger"
-            aria-label="Retirer"
+            :aria-label="$tr(`Retirer`)"
             @click="removeItem(item.id)"
           >
             <UIcon name="i-heroicons-x-mark" class="h-3.5 w-3.5" />

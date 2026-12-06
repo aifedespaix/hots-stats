@@ -40,7 +40,7 @@ const selectedEntry = computed(
     <template #body>
       <div class="space-y-4" @click.stop>
         <div v-if="entries.length > 1">
-          <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Auteur</label>
+          <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">{{ $tr(`Auteur`) }}</label>
           <USelectMenu v-model="selectedAuthorId" :items="authorOptions" value-key="value" label-key="label" />
         </div>
 
@@ -52,14 +52,14 @@ const selectedEntry = computed(
             <UiStarRating v-if="selectedEntry.rating" :model-value="selectedEntry.rating" size="h-3.5 w-3.5" />
           </div>
           <div class="flex gap-2 text-[10px] font-semibold uppercase tracking-wide">
-            <span v-if="selectedEntry.isFdp" class="text-danger">FDP</span>
-            <span v-if="selectedEntry.isPgm" class="text-accent">Sympa</span>
+            <span v-if="selectedEntry.isFdp" class="text-danger">{{ $tr(`FDP`) }}</span>
+            <span v-if="selectedEntry.isPgm" class="text-accent">{{ $tr(`Sympa`) }}</span>
           </div>
           <p class="whitespace-pre-wrap text-sm text-foreground">{{ selectedEntry.note }}</p>
         </div>
 
         <div class="flex justify-end">
-          <UButton variant="ghost" @click="emit('update:open', false)">Fermer</UButton>
+          <UButton variant="ghost" @click="emit('update:open', false)">{{ $tr(`Fermer`) }}</UButton>
         </div>
       </div>
     </template>

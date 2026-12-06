@@ -87,6 +87,7 @@ export async function collectFilesFromDataTransfer(dataTransfer: DataTransfer): 
  * replay-ingest.service.ts, shared by both.
  */
 export function useReplayUpload() {
+  const tr = useT();
   const config = useRuntimeConfig();
   const queue = ref<UploadQueueItem[]>([]);
   const uploading = ref(false);
@@ -126,13 +127,13 @@ export function useReplayUpload() {
         const item = items[index];
         if (!item) return;
         item.status = result.status;
-        item.message = result.message ?? (result.status === "skipped" ? "Déjà envoyée" : undefined);
+        item.message = result.message ?? (result.status === "skipped" ? tr("Déjà envoyée") : undefined);
       });
     } catch (err) {
       const detail = (err as { data?: { error?: string } })?.data?.error;
       for (const item of items) {
         item.status = "error";
-        item.message = detail ?? "Échec de l'envoi";
+        item.message = detail ?? tr("Échec de l'envoi");
       }
     }
   }

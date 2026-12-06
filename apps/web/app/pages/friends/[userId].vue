@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { HeroStatsScope } from "@hots-stats/shared-types";
 import type { FriendSummaryResponse } from "~/types/friends";
 import type { MatchListResponse } from "~/types/matches";
@@ -32,11 +33,11 @@ const { data: matchesData, pending: matchesPending } = await useApiFetch<MatchLi
 
 const columns = [
   { key: "playedAt", label: "Date" },
-  { key: "mapName", label: "Carte" },
+  { key: "mapName", label: tr("Carte") },
   { key: "gameMode", label: "Mode" },
-  { key: "heroName", label: "Héros" },
-  { key: "durationSeconds", label: "Durée", numeric: true },
-  { key: "result", label: "Résultat" },
+  { key: "heroName", label: tr("Héros") },
+  { key: "durationSeconds", label: tr("Durée"), numeric: true },
+  { key: "result", label: tr("Résultat") },
 ];
 
 const topHeroes = computed(
@@ -63,7 +64,7 @@ function onScopeChange(value: HeroStatsScope) {
   <UiErrorState
     v-if="error"
     :status-code="error.statusCode"
-    :message="error.statusCode === 403 ? 'Vous n\'êtes pas ami avec ce joueur.' : 'Impossible de charger les statistiques de ce joueur.'"
+    :message="error.statusCode === 403 ? $tr(`Vous n'êtes pas ami avec ce joueur.`) : $tr(`Impossible de charger les statistiques de ce joueur.`)"
     back-to="/friends"
     back-label="Retour à mes amis"
   />
@@ -71,7 +72,7 @@ function onScopeChange(value: HeroStatsScope) {
   <div v-else-if="data" class="space-y-8">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <UiBackLink to="/friends" label="Retour à mes amis" />
+        <UiBackLink to="/friends" :label="$tr(`Retour à mes amis`)" />
         <h1 class="mt-2 break-words font-heading text-2xl font-semibold">{{ data.friend.displayName }}</h1>
         <p v-if="data.friend.battletag" class="font-mono text-sm text-muted">{{ data.friend.battletag }}</p>
       </div>
@@ -80,7 +81,7 @@ function onScopeChange(value: HeroStatsScope) {
         :to="`/face-a-face/${encodeURIComponent(data.friend.battletag)}`"
         icon="i-lucide-swords"
       >
-        Face-à-Face
+        {{ $tr(`Face-à-Face`) }}
       </UButton>
     </div>
 
@@ -92,17 +93,17 @@ function onScopeChange(value: HeroStatsScope) {
       @update:model-value="onScopeChange"
     />
 
-    <UiGlobalScopeBadge :scope="scope" label="Toute la communauté">
+    <UiGlobalScopeBadge :scope="scope" :label="$tr(`Toute la communauté`)">
       <StatsAccountSummaryStats :summary="data.summary" />
 
       <div class="mt-6">
-        <h2 class="mb-3 font-heading text-lg font-medium">Top héros</h2>
+        <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Top héros`) }}</h2>
         <UiTopHeroesTop3 :heroes="topHeroes" />
       </div>
     </UiGlobalScopeBadge>
 
     <div>
-      <h2 class="mb-3 font-heading text-lg font-medium">Historique des parties</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Historique des parties`) }}</h2>
       <UiDataTable
         :columns="columns"
         :rows="matchesData?.matches ?? []"
@@ -113,7 +114,7 @@ function onScopeChange(value: HeroStatsScope) {
         @row-click="goToMatch"
       >
         <template #cell-playedAt="{ row }">{{ formatDate(row.playedAt as string) }}</template>
-        <template #cell-gameMode="{ row }">{{ formatGameMode(row.gameMode as never) }}</template>
+        <template #cell-gameMode="{ row }">{{ $tr(formatGameMode(row.gameMode as never)) }}</template>
         <template #cell-durationSeconds="{ row }">{{ formatDuration(row.durationSeconds as number) }}</template>
         <template #cell-result="{ row }">
           <UiResultBadge :won="Boolean(row.winner)" />

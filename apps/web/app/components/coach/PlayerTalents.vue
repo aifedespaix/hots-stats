@@ -36,18 +36,18 @@ const olderThanData = computed(() => gameBuild.value !== null && dataBuild !== n
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="font-heading text-lg font-medium">Talents</h2>
-      <span class="hidden text-xs text-muted sm:inline">Survole un talent pour sa description</span>
+      <h2 class="font-heading text-lg font-medium">{{ $tr(`Talents`) }}</h2>
+      <span class="hidden text-xs text-muted sm:inline">{{ $tr(`Survole un talent pour sa description`) }}</span>
     </div>
     <div class="overflow-x-auto rounded-lg border border-border bg-surface">
       <table class="w-full text-sm">
         <thead>
           <tr class="border-b border-border text-xs uppercase tracking-wide text-muted">
-            <th class="px-3 py-2 text-left font-medium">Joueur</th>
+            <th class="px-3 py-2 text-left font-medium">{{ $tr(`Joueur`) }}</th>
             <th v-for="tier in TALENT_TIER_LEVELS" :key="tier" class="px-1 py-2 text-center font-mono font-medium">
               {{ tier }}
             </th>
-            <th class="px-2 py-2 text-center font-medium"><span class="sr-only">Build</span></th>
+            <th class="px-2 py-2 text-center font-medium"><span class="sr-only">{{ $tr(`Build`) }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -81,7 +81,7 @@ const olderThanData = computed(() => gameBuild.value !== null && dataBuild !== n
                   />
                 </button>
               </TalentPopover>
-              <span v-else class="text-muted" aria-label="Pas de talent à ce palier">·</span>
+              <span v-else class="text-muted" :aria-label="$tr(`Pas de talent à ce palier`)">·</span>
             </td>
             <td class="px-1 py-1.5 text-center">
               <TalentBuildCodeButton :hero-name="player.heroName" :picks="picksOf(player)" :game-version="gameVersion" />
@@ -91,11 +91,9 @@ const olderThanData = computed(() => gameBuild.value !== null && dataBuild !== n
       </table>
     </div>
     <p class="text-xs text-muted">
-      <UIcon name="i-heroicons-clipboard-document" class="mr-1 inline h-3.5 w-3.5" />copie le code de build d'un joueur
-      (<span class="font-mono">[T…,Héros]</span>) et colle-le dans le chat du jeu pour le charger.
+      <UIcon name="i-heroicons-clipboard-document" class="mr-1 inline h-3.5 w-3.5" />{{ $tr(`copie le code de build d'un joueur (`) }}<span class="font-mono">{{ $tr(`[T…,Héros]`) }}</span>{{ $tr(`) et colle-le dans le chat du jeu pour le charger.`) }}
       <template v-if="olderThanData">
-        Partie jouée avant le patch {{ patchLabel(TALENT_INDEX.version) }} : les descriptions sont celles d'aujourd'hui,
-        un <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-background">!</span> signale les talents qui ont changé depuis.
+        {{ $tr(`Partie jouée avant le patch`) }} {{ patchLabel(TALENT_INDEX.version) }} {{ $tr(`: les descriptions sont celles d'aujourd'hui, un`) }} <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-background">!</span> {{ $tr(`signale les talents qui ont changé depuis.`) }}
       </template>
     </p>
   </div>

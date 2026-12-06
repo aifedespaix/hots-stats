@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { Grid } from "@hots-stats/shared-types";
 import { cellIndexForPosition } from "@hots-stats/shared-types";
 import type {
@@ -180,6 +181,7 @@ function cellDetailFor(
     activeBattletags: activeBattletagSet.value,
     maxPresenceLines,
     maxEventLines,
+    tr,
   });
 }
 
@@ -204,6 +206,7 @@ const selection = ref<{ cluster: SpatialEventCluster | null; cellIndex: number }
 
 function recapsFor(events: readonly MatchTimelineDeath[]): EventRecap[] {
   return buildEventRecaps({
+    tr,
     deaths: props.allDeaths,
     events,
     playerLabels: props.playerLabels,
@@ -253,7 +256,7 @@ const panelSubtitle = computed(() => {
   if (detail && detail.kills > 0) parts.push(`${detail.kills} kill${detail.kills > 1 ? "s" : ""}`);
   if (detail && detail.deaths > 0) parts.push(`${detail.deaths} mort${detail.deaths > 1 ? "s" : ""}`);
   const count = panelRecaps.value.length;
-  if (count > 0) parts.push(`${count} événement${count > 1 ? "s" : ""}`);
+  if (count > 0) parts.push(count > 1 ? tr("{n} événements", { n: count }) : tr("{n} événement", { n: count }));
   return parts.length > 0 ? parts.join(" · ") : undefined;
 });
 
@@ -438,15 +441,15 @@ function rgbCss(rgb: [number, number, number]): string {
     <div class="flex flex-wrap gap-3 text-[11px] text-muted">
       <span v-for="(layer, i) in layers" :key="i" class="flex items-center gap-1.5">
         <span class="h-2 w-2 rounded-full" :style="{ background: rgbCss(layer.colorRgb) }" />
-        {{ layer.label ?? "Présence" }} · {{ Math.round(sumGridValues(layer.grid)) }}s
+        {{ layer.label ?? $tr(`Présence`) }} · {{ Math.round(sumGridValues(layer.grid)) }}s
       </span>
       <span v-if="totalKills !== undefined" class="flex items-center gap-1.5">
         <span class="h-2 w-2 rounded-full" :style="{ background: rgbCss(KILLS_RGB) }" />
-        Kills · {{ totalKills }}
+        {{ $tr(`Kills ·`) }} {{ totalKills }}
       </span>
       <span v-if="totalDeaths !== undefined" class="flex items-center gap-1.5">
         <span class="h-2 w-2 rounded-full" :style="{ background: rgbCss(DEATHS_RGB) }" />
-        Morts · {{ totalDeaths }}
+        {{ $tr(`Morts ·`) }} {{ totalDeaths }}
       </span>
     </div>
   </div>

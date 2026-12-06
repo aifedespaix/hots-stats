@@ -97,7 +97,7 @@ const chartOptions = computed(() => ({
     </div>
     <div class="relative" :style="{ height: `${Math.max(200, merged.length * 48)}px` }">
       <p v-if="!hasData" class="flex h-full items-center justify-center text-sm text-muted">
-        Aucune partie à comparer.
+        {{ $tr(`Aucune partie à comparer.`) }}
       </p>
       <ChartsBarChart v-else :data="chartData" :options="chartOptions" />
     </div>

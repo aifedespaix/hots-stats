@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { type DeathMapResponse, deathCellsToGrid } from "@hots-stats/shared-types";
 
 const props = defineProps<{
@@ -9,7 +10,7 @@ const props = defineProps<{
 const selectedHeroId = ref("");
 
 const heroSelectOptions = computed(() => [
-  { id: "", name: "Tous les héros", aliases: "" },
+  { id: "", name: tr("Tous les héros"), aliases: "" },
   ...props.heroOptions.map((hero) => ({ ...hero, aliases: gameNameSearchText(hero.name) })),
 ]);
 
@@ -36,7 +37,7 @@ const unknownKillTypes = computed(() => {
 <template>
   <div class="space-y-4">
     <div class="space-y-1">
-      <label class="text-xs text-muted">Héros</label>
+      <label class="text-xs text-muted">{{ $tr(`Héros`) }}</label>
       <USelectMenu
         v-model="selectedHeroId"
         value-key="id"
@@ -49,24 +50,24 @@ const unknownKillTypes = computed(() => {
     </div>
 
     <UiStateCard v-if="pending && !data" state="loading" size="sm" />
-    <UiStateCard v-else-if="error" state="error" size="sm" message="Impossible de charger la carte des morts." />
+    <UiStateCard v-else-if="error" state="error" size="sm" :message="$tr(`Impossible de charger la carte des morts.`)" />
     <UiStateCard
       v-else-if="!data || data.totalDeaths === 0"
       state="empty"
       size="sm"
-      message="Aucune mort enregistrée sur cette carte pour ce filtre."
+      :message="$tr(`Aucune mort enregistrée sur cette carte pour ce filtre.`)"
     />
     <template v-else>
       <p class="text-xs text-muted">
-        {{ data.totalDeaths }} mort(s) sur {{ data.matches }} partie(s) · {{ data.positionedDeaths }}
-        localisée(s).
+        {{ data.totalDeaths }} {{ $tr(`mort(s) sur`) }} {{ data.matches }} {{ $tr(`partie(s) ·`) }} {{ data.positionedDeaths }}
+        {{ $tr(`localisée(s).`) }}
       </p>
 
       <UiStateCard
         v-if="!data.calibrated || data.positionedDeaths === 0 || !data.cells.length"
         state="empty"
         size="sm"
-        message="Aucune position exploitable : la carte n'est pas calibrée, ou les morts enregistrées n'ont pas de coordonnées."
+        :message="$tr(`Aucune position exploitable : la carte n'est pas calibrée, ou les morts enregistrées n'ont pas de coordonnées.`)"
       />
       <template v-else>
         <SpatialHeatmapView
@@ -82,20 +83,20 @@ const unknownKillTypes = computed(() => {
         />
 
         <div v-if="data.clusters.length > 0" class="space-y-1.5">
-          <h3 class="font-heading text-xs font-medium">Zones les plus meurtrières</h3>
+          <h3 class="font-heading text-xs font-medium">{{ $tr(`Zones les plus meurtrières`) }}</h3>
           <ul class="space-y-1 text-xs text-muted">
             <li v-for="(cluster, i) in data.clusters" :key="cluster.cellIndex" class="flex justify-between gap-2">
-              <span>Zone {{ i + 1 }} (cellule {{ cluster.cellIndex }})</span>
-              <span>{{ cluster.deaths }} mort(s) · {{ Math.round(cluster.share * 100) }} %</span>
+              <span>{{ $tr(`Zone`) }} {{ i + 1 }} {{ $tr(`(cellule`) }} {{ cluster.cellIndex }})</span>
+              <span>{{ cluster.deaths }} {{ $tr(`mort(s) ·`) }} {{ Math.round(cluster.share * 100) }} %</span>
             </li>
           </ul>
         </div>
       </template>
 
       <div class="flex flex-wrap gap-3 text-[11px] text-muted">
-        <span>Mort par un héros : {{ data.killTypeSplit.hero }}</span>
-        <span>Autre cause : {{ data.killTypeSplit.other }}</span>
-        <span v-if="unknownKillTypes > 0">Cause inconnue : {{ unknownKillTypes }}</span>
+        <span>{{ $tr(`Mort par un héros :`) }} {{ data.killTypeSplit.hero }}</span>
+        <span>{{ $tr(`Autre cause :`) }} {{ data.killTypeSplit.other }}</span>
+        <span v-if="unknownKillTypes > 0">{{ $tr(`Cause inconnue :`) }} {{ unknownKillTypes }}</span>
       </div>
     </template>
   </div>

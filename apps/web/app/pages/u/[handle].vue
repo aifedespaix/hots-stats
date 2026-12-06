@@ -42,7 +42,7 @@ useSiteSeo({
     <StatsAccountSummaryStats :summary="summary" />
 
     <div v-if="data.topHeroes.length > 0">
-      <h2 class="mb-3 font-heading text-lg font-medium">Héros les plus joués</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Héros les plus joués`) }}</h2>
       <div class="grid gap-3 sm:grid-cols-2">
         <div
           v-for="hero in data.topHeroes"
@@ -51,7 +51,7 @@ useSiteSeo({
         >
           <div>
             <p class="font-medium">{{ hero.heroName }}</p>
-            <p class="text-xs text-muted">{{ hero.gamesPlayed }} parties</p>
+            <p class="text-xs text-muted">{{ hero.gamesPlayed }} {{ $tr(`parties`) }}</p>
           </div>
           <span class="font-mono text-sm" :class="TONE_TEXT_CLASS[winrateTone(hero.winrate)]">
             {{ formatPercent(hero.winrate) }}

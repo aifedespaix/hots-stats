@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const heroRoleName = useHeroRoleName();
 import type { HeroDetailResponse, HeroListResponse, HeroMatchupsResponse, HeroTalentsResponse } from "~/types/analytics";
 import { GAME_MODE_TAGS } from "~/utils/gameModeTags";
@@ -27,7 +28,7 @@ const opponentHeroOptions = computed(() =>
     .sort((a, b) => a.name.localeCompare(b.name)),
 );
 
-const heroName = computed(() => data.value?.hero.heroName ?? "Héros");
+const heroName = computed(() => data.value?.hero.heroName ?? tr("Héros"));
 const heroSeoDescription = computed(
   () =>
     `Statistiques de ${heroName.value} sur Heroes of the Storm : winrate, KDA moyen et talents les plus performants.`,
@@ -58,10 +59,10 @@ const winrateVerdict = computed<Verdict | null>(() => {
   const global = globalStats.value;
   if (!mine || !global) return null;
   const diff = mine.winrate - global.winrate;
-  if (Math.abs(diff) < 0.005) return { tone: "default", text: "Dans la moyenne des autres joueurs." };
+  if (Math.abs(diff) < 0.005) return { tone: "default", text: tr("Dans la moyenne des autres joueurs.") };
   return diff > 0
-    ? { tone: "success", text: "Meilleur winrate que la moyenne des autres joueurs, bravo !" }
-    : { tone: "danger", text: "Moins bon winrate que la moyenne des autres joueurs." };
+    ? { tone: "success", text: tr("Meilleur winrate que la moyenne des autres joueurs, bravo !") }
+    : { tone: "danger", text: tr("Moins bon winrate que la moyenne des autres joueurs.") };
 });
 
 const personalKda = computed(() =>
@@ -79,14 +80,14 @@ const kdaVerdict = computed<Verdict | null>(() => {
   if (!personalStats.value || !globalStats.value) return null;
   const mine = personalKda.value;
   const global = globalKda.value;
-  if (mine === null && global === null) return { tone: "default", text: "KDA parfait, identique à la moyenne des autres joueurs." };
-  if (mine === null) return { tone: "success", text: "Meilleur KDA que la moyenne des autres joueurs, bravo !" };
-  if (global === null) return { tone: "danger", text: "Moins bon KDA que la moyenne des autres joueurs." };
+  if (mine === null && global === null) return { tone: "default", text: tr("KDA parfait, identique à la moyenne des autres joueurs.") };
+  if (mine === null) return { tone: "success", text: tr("Meilleur KDA que la moyenne des autres joueurs, bravo !") };
+  if (global === null) return { tone: "danger", text: tr("Moins bon KDA que la moyenne des autres joueurs.") };
   const diff = mine - global;
-  if (Math.abs(diff) < 0.05) return { tone: "default", text: "KDA dans la moyenne des autres joueurs." };
+  if (Math.abs(diff) < 0.05) return { tone: "default", text: tr("KDA dans la moyenne des autres joueurs.") };
   return diff > 0
-    ? { tone: "success", text: "Meilleur KDA que la moyenne des autres joueurs, bravo !" }
-    : { tone: "danger", text: "Moins bon KDA que la moyenne des autres joueurs." };
+    ? { tone: "success", text: tr("Meilleur KDA que la moyenne des autres joueurs, bravo !") }
+    : { tone: "danger", text: tr("Moins bon KDA que la moyenne des autres joueurs.") };
 });
 
 const roleColors = computed(() => heroRoleColorClasses(data.value?.hero.heroRole ?? null));
@@ -112,11 +113,11 @@ const heroModeStore = useGameModeStore();
 // not "no game at all" -- say which filter is hiding them, since the header
 // filter is global and easy to forget.
 const heroErrorMessage = computed(() => {
-  if (error.value?.statusCode !== 404) return "Impossible de charger ce héros pour le moment.";
+  if (error.value?.statusCode !== 404) return tr("Impossible de charger ce héros pour le moment.");
   const modes = GAME_MODE_TAGS.filter((tag) => heroModeStore.activeTags.includes(tag.key))
     .map((tag) => tag.label)
     .join(" + ");
-  return `Aucune partie avec ce héros dans les modes sélectionnés (${modes}). Active d'autres modes dans l'en-tête pour l'inclure.`;
+  return tr("Aucune partie avec ce héros dans les modes sélectionnés ({modes}). Active d'autres modes dans l'en-tête pour l'inclure.", { modes });
 });
 </script>
 
@@ -131,7 +132,7 @@ const heroErrorMessage = computed(() => {
 
   <div v-else-if="data" class="space-y-8">
     <div class="space-y-3">
-      <UiBackLink to="/heroes" label="Retour aux héros" />
+      <UiBackLink to="/heroes" :label="$tr(`Retour aux héros`)" />
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-4">
           <HeroesHeroAvatar :hero-id="heroId" :name="data.hero.heroName" :role="data.hero.heroRole" :size="80" ring />
@@ -147,31 +148,31 @@ const heroErrorMessage = computed(() => {
           </div>
         </div>
         <UButton :to="`/talents?heroId=${heroId}`" color="neutral" variant="soft" icon="i-heroicons-sparkles" size="sm">
-          Analyser les talents de ce héros
+          {{ $tr(`Analyser les talents de ce héros`) }}
         </UButton>
       </div>
     </div>
 
     <StatsFormTrackerWidget
       :context="{ heroId }"
-      title="Forme récente sur ce héros"
-      :modal-description="`Winrate sur ${data.hero.heroName}, selon la fenêtre choisie ci-dessous.`"
+      :title="$tr(`Forme récente sur ce héros`)"
+      :modal-description="$tr(`Winrate sur {heroName}, selon la fenêtre choisie ci-dessous.`, { heroName: data.hero.heroName })"
     />
 
-    <UiGlobalScopeBadge :scope="data.scope" label="Stats calculées sur toute la communauté">
+    <UiGlobalScopeBadge :scope="data.scope" :label="$tr(`Stats calculées sur toute la communauté`)">
       <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <UiStatTile
-          label="Winrate"
+          :label="$tr(`Winrate`)"
           :value="formatPercent(data.hero.winrate)"
           :tone="sampledWinrateTone(data.hero.winrate, data.hero.gamesPlayed)"
         >
           <template v-if="personalStats && globalStats" #tooltip>
             <p class="flex items-center justify-between gap-3">
-              <span class="text-muted">Toi</span>
+              <span class="text-muted">{{ $tr(`Toi`) }}</span>
               <span class="font-mono font-medium text-foreground">{{ formatPercent(personalStats.winrate) }}</span>
             </p>
             <p class="flex items-center justify-between gap-3">
-              <span class="text-muted">Communauté</span>
+              <span class="text-muted">{{ $tr(`Communauté`) }}</span>
               <span class="font-mono font-medium text-foreground">{{ formatPercent(globalStats.winrate) }}</span>
             </p>
             <p v-if="winrateVerdict" class="font-medium" :class="verdictClass[winrateVerdict.tone]">
@@ -179,18 +180,18 @@ const heroErrorMessage = computed(() => {
             </p>
           </template>
         </UiStatTile>
-        <UiStatTile label="Parties jouées" :value="String(data.hero.gamesPlayed)" />
+        <UiStatTile :label="$tr(`Parties jouées`)" :value="String(data.hero.gamesPlayed)" />
         <UiStatTile
-          label="KDA moyen"
+          :label="$tr(`KDA moyen`)"
           :value="`${formatAvg(data.hero.avgKills)} / ${formatAvg(data.hero.avgDeaths)} / ${formatAvg(data.hero.avgAssists)}`"
         >
           <template v-if="personalStats && globalStats" #tooltip>
             <p class="flex items-center justify-between gap-3">
-              <span class="text-muted">Toi</span>
+              <span class="text-muted">{{ $tr(`Toi`) }}</span>
               <span class="font-mono font-medium text-foreground">{{ formatKda(personalKda) }}</span>
             </p>
             <p class="flex items-center justify-between gap-3">
-              <span class="text-muted">Communauté</span>
+              <span class="text-muted">{{ $tr(`Communauté`) }}</span>
               <span class="font-mono font-medium text-foreground">{{ formatKda(globalKda) }}</span>
             </p>
             <p v-if="kdaVerdict" class="font-medium" :class="verdictClass[kdaVerdict.tone]">
@@ -200,34 +201,34 @@ const heroErrorMessage = computed(() => {
           <div class="flex flex-wrap items-center gap-1.5">
             <span
               class="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-success"
-              title="Éliminations"
+              :title="$tr(`Éliminations`)"
             >
               <UIcon name="i-lucide-sword" class="h-3.5 w-3.5" />
               <span class="font-mono text-sm font-semibold sm:text-base">{{ formatAvg(data.hero.avgKills) }}</span>
             </span>
             <span
               class="inline-flex items-center gap-1 rounded-full bg-danger/15 px-2 py-0.5 text-danger"
-              title="Morts"
+              :title="$tr(`Morts`)"
             >
               <UIcon name="i-lucide-skull" class="h-3.5 w-3.5" />
               <span class="font-mono text-sm font-semibold sm:text-base">{{ formatAvg(data.hero.avgDeaths) }}</span>
             </span>
             <span
               class="inline-flex items-center gap-1 rounded-full bg-info/15 px-2 py-0.5 text-info"
-              title="Assistances"
+              :title="$tr(`Assistances`)"
             >
               <UIcon name="i-lucide-hand-helping" class="h-3.5 w-3.5" />
               <span class="font-mono text-sm font-semibold sm:text-base">{{ formatAvg(data.hero.avgAssists) }}</span>
             </span>
           </div>
         </UiStatTile>
-        <UiStatTile label="Participation aux kills" :value="formatPercent(data.hero.avgKillParticipation)" />
+        <UiStatTile :label="$tr(`Participation aux kills`)" :value="formatPercent(data.hero.avgKillParticipation)" />
       </div>
     </UiGlobalScopeBadge>
 
     <div>
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 class="font-heading text-lg font-medium">Matchups</h2>
+        <h2 class="font-heading text-lg font-medium">{{ $tr(`Matchups`) }}</h2>
       </div>
       <UiStatsScopeToggle
         :model-value="matchupScope"
@@ -252,13 +253,13 @@ const heroErrorMessage = computed(() => {
       <UiGlobalScopeBadge v-else-if="matchupsData" :scope="matchupScope">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <HeroesHeroMatchupList
-            title="Meilleurs contres"
+            :title="$tr(`Meilleurs contres`)"
             tone="success"
             :entries="matchupsData.bestMatchups"
             empty-message="Pas encore assez de parties pour dégager un contre fiable."
           />
           <HeroesHeroMatchupList
-            title="Pires matchups"
+            :title="$tr(`Pires matchups`)"
             tone="danger"
             :entries="matchupsData.worstMatchups"
             empty-message="Pas encore assez de parties pour dégager une faiblesse fiable."
@@ -269,11 +270,10 @@ const heroErrorMessage = computed(() => {
 
     <div>
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-heading text-lg font-medium">Arbre de talents</h2>
+        <h2 class="font-heading text-lg font-medium">{{ $tr(`Arbre de talents`) }}</h2>
       </div>
       <p class="mb-3 text-xs text-muted">
-        Tous les talents du patch {{ patchLabel(TALENT_INDEX.version) }}, dans l'ordre du jeu -- survole-en un pour sa
-        description. Les talents jamais pris sont grisés, les anciens talents (retirés depuis) listés à la fin.
+        {{ $tr(`Tous les talents du patch`) }} {{ patchLabel(TALENT_INDEX.version) }}{{ $tr(`, dans l'ordre du jeu -- survole-en un pour sa description. Les talents jamais pris sont grisés, les anciens talents (retirés depuis) listés à la fin.`) }}
       </p>
       <div class="grid gap-4 md:grid-cols-2">
         <div
@@ -281,9 +281,9 @@ const heroErrorMessage = computed(() => {
           :key="tier"
           class="rounded-lg border border-border bg-surface p-4"
         >
-          <h3 class="mb-2 font-heading text-sm font-medium text-muted">Niveau {{ tier }}</h3>
+          <h3 class="mb-2 font-heading text-sm font-medium text-muted">{{ $tr(`Niveau`) }} {{ tier }}</h3>
           <div v-if="talentTree(tier).length === 0" class="text-sm text-muted">
-            Aucune donnée.
+            {{ $tr(`Aucune donnée.`) }}
           </div>
           <ul v-else class="space-y-2">
             <li
@@ -298,16 +298,16 @@ const heroErrorMessage = computed(() => {
                 <span
                   v-if="!row.talent && talentFile"
                   class="shrink-0 rounded bg-border/60 px-1.5 py-px text-[10px] text-muted"
-                  title="Talent qui n'existe plus dans le jeu : stats issues d'anciennes parties"
-                >ancien</span>
+                  :title="$tr(`Talent qui n'existe plus dans le jeu : stats issues d'anciennes parties`)"
+                >{{ $tr(`ancien`) }}</span>
               </span>
               <span v-if="row.stats" class="flex shrink-0 gap-3 font-mono text-xs text-muted">
-                <span>{{ formatPercent(row.stats.pickRate) }} pick</span>
+                <span>{{ formatPercent(row.stats.pickRate) }} {{ $tr(`pick`) }}</span>
                 <span :class="TONE_TEXT_CLASS[winrateTone(row.stats.winrate)]">
-                  {{ formatPercent(row.stats.winrate) }} win
+                  {{ formatPercent(row.stats.winrate) }} {{ $tr(`win`) }}
                 </span>
               </span>
-              <span v-else class="shrink-0 text-xs text-muted">jamais pris</span>
+              <span v-else class="shrink-0 text-xs text-muted">{{ $tr(`jamais pris`) }}</span>
             </li>
           </ul>
         </div>

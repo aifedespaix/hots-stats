@@ -21,7 +21,7 @@ const sorted = computed(() => [...props.maps].sort((a, b) => b.gamesPlayed - a.g
           <span class="min-w-0 truncate font-medium">{{ map.mapName }}</span>
           <span class="shrink-0 font-mono text-xs text-muted">
             <span aria-hidden="true" :class="TONE_TEXT_CLASS[sampledWinrateTone(map.winrate, map.gamesPlayed)]">{{ sampledWinrateTone(map.winrate, map.gamesPlayed) === "default" ? "" : winrateGlyph(map.winrate) }}</span>
-            {{ map.wins }}V / {{ map.losses }}D · {{ map.gamesPlayed }} partie{{ map.gamesPlayed > 1 ? "s" : "" }}
+            {{ map.wins }}V / {{ map.losses }}D · {{ map.gamesPlayed }} {{ $tr(`partie`) }}{{ map.gamesPlayed > 1 ? "s" : "" }}
           </span>
         </div>
         <UiWinrateBar :winrate="map.winrate" :games="map.gamesPlayed" />

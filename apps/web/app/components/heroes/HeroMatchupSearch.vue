@@ -46,7 +46,7 @@ function closeCard() {
       value-key="value"
       :items="heroItems"
       :filter-fields="['label', 'aliases']"
-      placeholder="Chercher un adversaire..."
+      :placeholder="$tr(`Chercher un adversaire...`)"
     >
       <template #trailing>
         <UButton
@@ -60,7 +60,7 @@ function closeCard() {
         />
         <UIcon v-else name="i-heroicons-magnifying-glass" class="h-4 w-4 text-muted" />
       </template>
-      <template #empty>Aucun héros trouvé</template>
+      <template #empty>{{ $tr(`Aucun héros trouvé`) }}</template>
     </USelectMenu>
 
     <div v-if="pending" class="space-y-3 rounded-lg border border-border bg-surface p-4">
@@ -76,7 +76,7 @@ function closeCard() {
           <span
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-background bg-foreground font-heading text-xs font-extrabold text-background"
           >
-            VS
+            {{ $tr(`VS`) }}
           </span>
           <span class="min-w-0 truncate text-right font-heading text-sm font-semibold text-accent">
             {{ result.opponent.heroName }}
@@ -84,7 +84,7 @@ function closeCard() {
         </div>
 
         <div v-if="result.opponent.gamesPlayed === 0" class="rounded-lg bg-background p-4 text-center text-sm text-muted">
-          Pas encore de partie enregistrée entre {{ heroName }} et {{ result.opponent.heroName }}.
+          {{ $tr(`Pas encore de partie enregistrée entre`) }} {{ heroName }} {{ $tr(`et`) }} {{ result.opponent.heroName }}.
         </div>
         <template v-else>
           <div class="text-center">
@@ -94,12 +94,12 @@ function closeCard() {
             >
               {{ formatPercent(result.opponent.winrate) }}
             </p>
-            <p class="text-xs text-muted">de victoires face à {{ result.opponent.heroName }}</p>
+            <p class="text-xs text-muted">{{ $tr(`de victoires face à`) }} {{ result.opponent.heroName }}</p>
             <p
               class="mt-1 font-mono text-xs font-medium"
               :class="TONE_TEXT_CLASS[winrateTone(result.opponent.deltaWinrate, 0)]"
             >
-              {{ formatSignedPercent(result.opponent.deltaWinrate) }} vs sa moyenne ({{
+              {{ formatSignedPercent(result.opponent.deltaWinrate) }} {{ $tr(`vs sa moyenne (`) }}{{
                 formatPercent(result.baselineWinrate)
               }})
             </p>
@@ -107,15 +107,15 @@ function closeCard() {
 
           <dl class="space-y-2 text-sm">
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Bilan</dt>
+              <dt class="text-muted">{{ $tr(`Bilan`) }}</dt>
               <dd class="font-mono">
-                {{ result.opponent.wins }}V / {{ losses }}D sur {{ result.opponent.gamesPlayed }} partie{{
+                {{ result.opponent.wins }}V / {{ losses }}{{ $tr(`D sur`) }} {{ result.opponent.gamesPlayed }} {{ $tr(`partie`) }}{{
                   result.opponent.gamesPlayed > 1 ? "s" : ""
                 }}
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">KDA dans ce duel</dt>
+              <dt class="text-muted">{{ $tr(`KDA dans ce duel`) }}</dt>
               <dd class="font-mono">
                 {{ formatKda(result.opponent.kda) }}
                 <span :class="TONE_TEXT_CLASS[winrateTone(result.opponent.deltaKda, 0)]">
@@ -124,7 +124,7 @@ function closeCard() {
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Participation aux kills</dt>
+              <dt class="text-muted">{{ $tr(`Participation aux kills`) }}</dt>
               <dd class="font-mono">
                 {{ formatPercent(result.opponent.avgKillParticipation) }}
                 <span :class="TONE_TEXT_CLASS[winrateTone(result.opponent.deltaKillParticipation, 0)]">
@@ -133,19 +133,19 @@ function closeCard() {
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Dégâts aux héros</dt>
+              <dt class="text-muted">{{ $tr(`Dégâts aux héros`) }}</dt>
               <dd class="font-mono" :class="TONE_TEXT_CLASS[winrateTone(result.opponent.deltaHeroDamage, 0)]">
                 {{ formatSignedPercent(result.opponent.deltaHeroDamage) }}
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Dégâts subis</dt>
+              <dt class="text-muted">{{ $tr(`Dégâts subis`) }}</dt>
               <dd class="font-mono" :class="result.opponent.deltaDamageTaken <= 0 ? 'text-success' : 'text-danger'">
                 {{ formatSignedPercent(result.opponent.deltaDamageTaken) }}
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Contribution XP</dt>
+              <dt class="text-muted">{{ $tr(`Contribution XP`) }}</dt>
               <dd class="font-mono" :class="TONE_TEXT_CLASS[winrateTone(result.opponent.deltaExperienceContribution, 0)]">
                 {{ formatSignedPercent(result.opponent.deltaExperienceContribution) }}
               </dd>
@@ -153,13 +153,13 @@ function closeCard() {
           </dl>
 
           <p v-if="result.opponent.smallSample" class="text-xs text-muted">
-            Échantillon limité ({{ result.opponent.gamesPlayed }} partie{{
+            {{ $tr(`Échantillon limité (`) }}{{ result.opponent.gamesPlayed }} {{ $tr(`partie`) }}{{
               result.opponent.gamesPlayed > 1 ? "s" : ""
-            }}) -- verdict à prendre avec prudence.
+            }}{{ $tr(`) -- verdict à prendre avec prudence.`) }}
           </p>
 
           <UiArrowLink :to="`/matches?heroId=${heroId}&opponentHeroId=${selectedOpponentId}`">
-            Voir nos parties l'un contre l'autre
+            {{ $tr(`Voir nos parties l'un contre l'autre`) }}
           </UiArrowLink>
         </template>
       </div>

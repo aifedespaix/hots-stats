@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const heroRoleName = useHeroRoleName();
 import type { DraftPlayerSlot } from "@hots-stats/shared-types";
 import type { HeroMatchupsResponse, HeroStats } from "~/types/analytics";
@@ -37,7 +38,7 @@ const ownTeam = computed<DraftPlayerSlot[]>(() => {
   return isLeft ? props.teamLeft : props.teamRight;
 });
 
-const composition = computed(() => summarizeComposition(ownTeam.value));
+const composition = computed(() => summarizeComposition(ownTeam.value, tr));
 const takenRoles = computed(() => ownTeam.value.map((slot) => slot.heroRole));
 
 // Refetch the pick pool only when the map or the *roles* already picked on the
@@ -104,9 +105,9 @@ const {
 const banSuggestions = computed(() => rankBanSuggestions(matchupGroups.value ?? [], DRAFT_ASSIST_MAX_BANS));
 
 const waitingMessage = computed(() => {
-  if (ownTeam.value.length === 0) return "En attente de ton pseudo dans la draft.";
-  if (composition.value.resolved === 0) return "En attente des héros de ton équipe (lecture OCR).";
-  if (!props.mapId) return "Carte non reconnue : suggestions de pick indisponibles.";
+  if (ownTeam.value.length === 0) return tr("En attente de ton pseudo dans la draft.");
+  if (composition.value.resolved === 0) return tr("En attente des héros de ton équipe (lecture OCR).");
+  if (!props.mapId) return tr("Carte non reconnue : suggestions de pick indisponibles.");
   return null;
 });
 </script>
@@ -115,7 +116,7 @@ const waitingMessage = computed(() => {
   <div class="rounded-lg border border-border bg-surface p-3">
     <div class="mb-2 flex items-center gap-2">
       <UIcon name="i-heroicons-sparkles" class="h-4 w-4 text-muted" />
-      <h2 class="text-xs font-medium uppercase tracking-wide text-muted">Aide au draft</h2>
+      <h2 class="text-xs font-medium uppercase tracking-wide text-muted">{{ $tr(`Aide au draft`) }}</h2>
     </div>
 
     <p v-if="waitingMessage" class="py-1 text-xs text-muted">{{ waitingMessage }}</p>
@@ -130,7 +131,7 @@ const waitingMessage = computed(() => {
           {{ heroRoleName(role.role) }} ×{{ role.count }}
         </span>
         <span v-if="composition.partial" class="text-[11px] text-muted">
-          {{ composition.resolved }}/{{ composition.total }} héros reconnus
+          {{ composition.resolved }}/{{ composition.total }} {{ $tr(`héros reconnus`) }}
         </span>
       </div>
 
@@ -146,13 +147,13 @@ const waitingMessage = computed(() => {
       </ul>
 
       <div class="mt-2.5">
-        <h3 class="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">Picks suggérés</h3>
+        <h3 class="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">{{ $tr(`Picks suggérés`) }}</h3>
         <UiStateCard v-if="picksPending && !mapHeroes" state="loading" size="sm" />
         <p v-else-if="picksErrored" class="py-1 text-xs text-danger">
-          Impossible de charger tes héros sur cette carte.
+          {{ $tr(`Impossible de charger tes héros sur cette carte.`) }}
         </p>
         <p v-else-if="pickSuggestions.length === 0" class="py-1 text-xs text-muted">
-          Pas assez de parties à toi sur cette carte.
+          {{ $tr(`Pas assez de parties à toi sur cette carte.`) }}
         </p>
         <div v-else class="flex flex-wrap gap-2">
           <div
@@ -164,22 +165,22 @@ const waitingMessage = computed(() => {
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm">{{ pick.heroName }}</p>
               <p class="text-[10px] text-muted">
-                {{ pick.gamesPlayed }} partie{{ pick.gamesPlayed > 1 ? "s" : "" }} ·
+                {{ pick.gamesPlayed }} {{ $tr(`partie`) }}{{ pick.gamesPlayed > 1 ? "s" : "" }} ·
                 <span :class="TONE_TEXT_CLASS[winrateTone(pick.winrate)]">{{ formatPercent(pick.winrate) }}</span>
-                <span v-if="pick.smallSample"> · échantillon faible</span>
+                <span v-if="pick.smallSample"> {{ $tr(`· échantillon faible`) }}</span>
               </p>
             </div>
           </div>
         </div>
 
         <template v-if="pickSuggestions.length > 0">
-          <h3 class="mb-1 mt-2 text-[11px] font-medium uppercase tracking-wide text-muted">Bans suggérés</h3>
+          <h3 class="mb-1 mt-2 text-[11px] font-medium uppercase tracking-wide text-muted">{{ $tr(`Bans suggérés`) }}</h3>
           <UiStateCard v-if="bansPending && !matchupGroups" state="loading" size="sm" />
           <p v-else-if="bansErrored" class="py-1 text-xs text-danger">
-            Impossible de charger tes pires matchups.
+            {{ $tr(`Impossible de charger tes pires matchups.`) }}
           </p>
           <p v-else-if="banSuggestions.length === 0" class="py-1 text-xs text-muted">
-            Aucun adversaire ne se détache nettement.
+            {{ $tr(`Aucun adversaire ne se détache nettement.`) }}
           </p>
           <div v-else class="flex flex-wrap gap-2">
             <div
@@ -191,12 +192,12 @@ const waitingMessage = computed(() => {
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm">{{ ban.heroName }}</p>
                 <p class="text-[10px] text-muted">
-                  contre {{ ban.counteredHeroName }} ·
+                  {{ $tr(`contre`) }} {{ ban.counteredHeroName }} ·
                   <span :class="TONE_TEXT_CLASS[winrateTone(ban.deltaWinrate, 0)]">
                     {{ formatSignedPercent(ban.deltaWinrate) }}
                   </span>
-                  · {{ ban.gamesPlayed }} partie{{ ban.gamesPlayed > 1 ? "s" : "" }}
-                  <span v-if="ban.smallSample"> · échantillon faible</span>
+                  · {{ ban.gamesPlayed }} {{ $tr(`partie`) }}{{ ban.gamesPlayed > 1 ? "s" : "" }}
+                  <span v-if="ban.smallSample"> {{ $tr(`· échantillon faible`) }}</span>
                 </p>
               </div>
             </div>

@@ -1,6 +1,7 @@
 // Explicit vue import (not Nuxt auto-import) so the pure logic is testable
 // with plain vitest -- see useHeatmapSync.ts's own comment, the repo's
 // precedent for this split.
+import { type Tr, identityTr } from "~/utils/uiEn";
 import { computed, type ComputedRef, type Ref, type WritableComputedRef, ref } from "vue";
 import type {
   MatchTimelineData,
@@ -233,10 +234,10 @@ export function buildMatchTimelineSeries(input: MatchTimelineInput): MatchTimeli
  * when the match page resolved it (the viewer is in the match); otherwise
  * neutral team numbers avoid pretending to know whose side each is.
  */
-export function timelineTeamLabels(allyTeam: 0 | 1 | null): MatchTimelineTeamLabels {
-  if (allyTeam === 0) return { team0: "mon équipe", team1: "les adversaires" };
-  if (allyTeam === 1) return { team0: "les adversaires", team1: "mon équipe" };
-  return { team0: "l'équipe 1", team1: "l'équipe 2" };
+export function timelineTeamLabels(allyTeam: 0 | 1 | null, tr: Tr = identityTr): MatchTimelineTeamLabels {
+  if (allyTeam === 0) return { team0: tr("mon équipe"), team1: tr("les adversaires") };
+  if (allyTeam === 1) return { team0: tr("les adversaires"), team1: tr("mon équipe") };
+  return { team0: tr("l'équipe 1"), team1: tr("l'équipe 2") };
 }
 
 /** Levels are integers in practice, but the mean of several snapshots at one
@@ -251,9 +252,13 @@ export function formatTimelineLevel(level: number): string {
  * verb agreement traps ("mon équipe" / "les adversaires" cannot both take
  * the same verb), so it stays correct whichever side leads.
  */
-export function buildMatchTimelineSummary(series: MatchTimelineSeries, labels: MatchTimelineTeamLabels): string {
+export function buildMatchTimelineSummary(
+  series: MatchTimelineSeries,
+  labels: MatchTimelineTeamLabels,
+  tr: Tr = identityTr,
+): string {
   if (series.points.length === 0 || series.finalLead === null) {
-    return "Chronologie indisponible : aucune donnée de niveau comparable.";
+    return tr("Chronologie indisponible : aucune donnée de niveau comparable.");
   }
   const last = series.points[series.points.length - 1]!;
   const level0 = formatTimelineLevel(last.team0Level);
@@ -262,17 +267,17 @@ export function buildMatchTimelineSummary(series: MatchTimelineSeries, labels: M
   if (lead > 0) {
     return (
       "Niveau final : " + level0 + " – " + level1 + ", " + labels.team0 + " devant " + labels.team1 +
-      " (avance de " + formatTimelineLevel(lead) + (lead > 1 ? " niveaux)." : " niveau).")
+      tr(" (avance de ") + formatTimelineLevel(lead) + (lead > 1 ? " niveaux)." : " niveau).")
     );
   }
   if (lead < 0) {
     const gap = Math.abs(lead);
     return (
       "Niveau final : " + level1 + " – " + level0 + ", " + labels.team1 + " devant " + labels.team0 +
-      " (avance de " + formatTimelineLevel(gap) + (gap > 1 ? " niveaux)." : " niveau).")
+      tr(" (avance de ") + formatTimelineLevel(gap) + (gap > 1 ? " niveaux)." : " niveau).")
     );
   }
-  return "Niveau final : égalité " + level0 + " – " + level1 + ".";
+  return tr("Niveau final : égalité ") + level0 + " – " + level1 + ".";
 }
 
 /** Maps atSeconds onto [0, width], clamped -- a duration of 0 maps everything to 0. */
@@ -413,12 +418,12 @@ export function structureTypeLabel(structureType: NonNullable<MatchTimelineEvent
 
 /** One-line label for an event, shared by the rail and the hover card so both
  * name the same thing the same way. */
-export function timelineEventLabel(event: MatchTimelineEvent): string {
+export function timelineEventLabel(event: MatchTimelineEvent, tr: Tr = identityTr): string {
   if (event.kind === "structure") {
     const name = event.structureType ? structureTypeLabel(event.structureType) : "Structure";
-    return name + " détruit";
+    return name + tr(" détruit");
   }
-  return "Mort de " + (event.heroName ?? event.battletag ?? "un joueur");
+  return tr("Mort de ") + (event.heroName ?? event.battletag ?? tr("un joueur"));
 }
 
 export interface UseMatchTimelineSeriesResult {
@@ -455,12 +460,12 @@ export function useMatchTimelineSeries(input: ComputedRef<MatchTimelineInput>): 
  * avoids verb agreement traps ("mon equipe" / "les adversaires" cannot both
  * take the same verb), the same reason `buildMatchTimelineSummary` does.
  */
-export function timelineLeadLabel(lead: number | null, labels: MatchTimelineTeamLabels): string | null {
+export function timelineLeadLabel(lead: number | null, labels: MatchTimelineTeamLabels, tr: Tr = identityTr): string | null {
   if (lead === null) return null;
-  if (lead === 0) return "égalité";
+  if (lead === 0) return tr("égalité");
   const ahead = lead > 0 ? labels.team0 : labels.team1;
   const gap = formatTimelineLevel(Math.abs(lead));
-  return ahead + " devant de " + gap + (Math.abs(lead) > 1 ? " niveaux" : " niveau");
+  return ahead + tr(" devant de ") + gap + (Math.abs(lead) > 1 ? " niveaux" : " niveau");
 }
 
 export interface TimelineStructureLane {
@@ -495,8 +500,8 @@ export function timelineStructureLanes(
 }
 
 /** How one destroyed structure's side reads in a tooltip or a list. */
-export function timelineStructureSideLabel(team: 0 | 1, allyTeam: 0 | 1 | null): string {
-  if (allyTeam === null) return team === 0 ? "équipe 1" : "équipe 2";
+export function timelineStructureSideLabel(team: 0 | 1, allyTeam: 0 | 1 | null, tr: Tr = identityTr): string {
+  if (allyTeam === null) return team === 0 ? tr("équipe 1") : tr("équipe 2");
   return team === allyTeam ? "notre structure" : "leur structure";
 }
 
@@ -583,6 +588,7 @@ export function timelineComparison(
   series: MatchTimelineSeries,
   seconds: number,
   labels: MatchTimelineTeamLabels,
+  tr: Tr = identityTr,
 ): TimelineComparison {
   const state = timelineStateAt(series, seconds);
   return {
@@ -592,7 +598,7 @@ export function timelineComparison(
       { team: 1, label: labels.team1, level: state.team1Level },
     ],
     lead: state.lead,
-    leadLabel: timelineLeadLabel(state.lead, labels),
+    leadLabel: timelineLeadLabel(state.lead, labels, tr),
     leader: state.lead === null || state.lead === 0 ? null : state.lead > 0 ? 0 : 1,
     deaths: state.deaths,
     structures: state.structures,

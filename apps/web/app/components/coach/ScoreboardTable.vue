@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const heroRoleName = useHeroRoleName();
 import type { ScoreboardRow, TopPerformerBadge } from "~/types/coach";
 
@@ -18,18 +19,18 @@ const emit = defineEmits<{ (e: "sort", key: string): void; (e: "select-player", 
 // what "épuré" allows once ratios are added. See the Tab 1 critique for the
 // reasoning.
 const columns = [
-  { key: "heroName", label: "Héros", sortable: true },
+  { key: "heroName", label: tr("Héros"), sortable: true },
   { key: "battletag", label: "Joueur", sortable: true },
   { key: "kills", label: "K", numeric: true, sortable: true },
   { key: "assists", label: "A", numeric: true, sortable: true },
   { key: "deaths", label: "D", numeric: true, sortable: true },
   { key: "killParticipation", label: "KP%", numeric: true, sortable: true },
-  { key: "damagePerDeath", label: "Dégâts/Mort", numeric: true, sortable: true },
-  { key: "heroDamage", label: "Dégâts héros", numeric: true, sortable: true },
-  { key: "siegeDamage", label: "Dégâts siège", numeric: true, sortable: true },
+  { key: "damagePerDeath", label: tr("Dégâts/Mort"), numeric: true, sortable: true },
+  { key: "heroDamage", label: tr("Dégâts héros"), numeric: true, sortable: true },
+  { key: "siegeDamage", label: tr("Dégâts siège"), numeric: true, sortable: true },
   { key: "healing", label: "Soin", numeric: true, sortable: true },
   { key: "xpShare", label: "Part XP", numeric: true, sortable: true },
-  { key: "damageTaken", label: "Dégâts subis", numeric: true, sortable: true },
+  { key: "damageTaken", label: tr("Dégâts subis"), numeric: true, sortable: true },
 ];
 
 function rowClass(row: Record<string, unknown>): string {
@@ -61,9 +62,9 @@ function onRowClick(row: Record<string, unknown>) {
     @sort="emit('sort', $event)"
     @row-click="onRowClick"
   >
-    <template #header-killParticipation><span class="text-brand">KP%</span></template>
-    <template #header-damagePerDeath><span class="text-brand">Dégâts/Mort</span></template>
-    <template #header-xpShare><span class="text-brand">Part XP</span></template>
+    <template #header-killParticipation><span class="text-brand">{{ $tr(`KP%`) }}</span></template>
+    <template #header-damagePerDeath><span class="text-brand">{{ $tr(`Dégâts/Mort`) }}</span></template>
+    <template #header-xpShare><span class="text-brand">{{ $tr(`Part XP`) }}</span></template>
 
     <template #cell-heroName="{ row }">
       <span class="inline-flex items-center gap-1.5">
@@ -98,7 +99,7 @@ function onRowClick(row: Record<string, unknown>) {
           size="sm"
           :icon="badge.icon"
         >
-          {{ badge.label }}
+          {{ $tr(badge.label) }}
         </UBadge>
       </div>
     </template>

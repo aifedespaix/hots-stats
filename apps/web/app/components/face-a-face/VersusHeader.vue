@@ -36,7 +36,7 @@ defineProps<{ me: VersusPlayer; friend: VersusPlayer }>();
     <div
       class="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-background bg-foreground font-heading text-sm font-extrabold text-background shadow-lg sm:h-16 sm:w-16 sm:text-base"
     >
-      VS
+      {{ $tr(`VS`) }}
     </div>
   </div>
 </template>

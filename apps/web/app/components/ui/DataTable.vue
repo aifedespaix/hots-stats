@@ -67,14 +67,14 @@ function toggleSortDir() {
         :model-value="sortKey"
         value-key="value"
         :items="sortableColumns.map((col) => ({ value: col.key, label: col.label }))"
-        placeholder="Trier par"
+        :placeholder="$tr(`Trier par`)"
         class="flex-1"
         @update:model-value="(key: string | number | boolean | Record<string, unknown> | null) => key && emit('sort', String(key))"
       />
       <button
         type="button"
         class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-muted transition-colors hover:text-foreground"
-        :aria-label="sortDir === 'asc' ? 'Tri croissant' : 'Tri décroissant'"
+        :aria-label="sortDir === 'asc' ? 'Tri croissant' : $tr(`Tri décroissant`)"
         @click="toggleSortDir"
       >
         <UIcon :name="sortDir === 'asc' ? 'i-heroicons-bars-arrow-up' : 'i-heroicons-bars-arrow-down'" class="h-4 w-4" />
@@ -134,7 +134,7 @@ function toggleSortDir() {
             </td>
           </tr>
           <tr v-if="props.rows.length === 0">
-            <td :colspan="props.columns.length" class="px-4 py-8 text-center text-muted">Aucune donnée.</td>
+            <td :colspan="props.columns.length" class="px-4 py-8 text-center text-muted">{{ $tr(`Aucune donnée.`) }}</td>
           </tr>
         </tbody>
       </table>
@@ -185,7 +185,7 @@ function toggleSortDir() {
       </div>
 
       <div v-if="props.rows.length === 0" class="rounded-lg border border-border bg-surface px-4 py-8 text-center text-muted">
-        Aucune donnée.
+        {{ $tr(`Aucune donnée.`) }}
       </div>
     </div>
   </div>

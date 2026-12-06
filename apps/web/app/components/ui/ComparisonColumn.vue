@@ -21,9 +21,9 @@ const textClass: Record<"brand" | "accent", string> = {
       <span
         v-if="lowSampleWarning"
         class="rounded-full bg-background px-2 py-0.5 text-[10px] text-muted"
-        title="Moins de 5 parties jouées : échantillon réduit"
+        :title="$tr(`Moins de 5 parties jouées : échantillon réduit`)"
       >
-        Peu de parties
+        {{ $tr(`Peu de parties`) }}
       </span>
     </div>
     <div class="space-y-2 border-l-4 pl-3" :class="borderClass[accent]">

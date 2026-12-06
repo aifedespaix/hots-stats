@@ -23,7 +23,7 @@ onMounted(() => {
     :key="renderKey"
     class="flex items-center gap-1.5 overflow-x-auto"
     role="group"
-    aria-label="Filtrer par mode de jeu"
+    :aria-label="$tr(`Filtrer par mode de jeu`)"
   >
     <UButton
       v-for="tag in GAME_MODE_TAGS"
@@ -35,7 +35,7 @@ onMounted(() => {
       :aria-pressed="activeTags.includes(tag.key)"
       @click="gameModeStore.toggleTag(tag.key)"
     >
-      {{ tag.label }}
+      {{ $tr(tag.label) }}
     </UButton>
   </div>
 </template>

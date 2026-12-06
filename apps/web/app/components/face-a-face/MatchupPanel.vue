@@ -25,10 +25,10 @@ const worstComboItems = computed(() => toComboItems(props.matchups.worstMatchups
 <template>
   <div class="space-y-4">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <UiStatTile label="Parties en ennemis" :value="String(matchups.gamesPlayed)" />
-      <UiStatTile label="Bilan face à face" :value="`${matchups.wins}V / ${losses}D`" />
+      <UiStatTile :label="$tr(`Parties en ennemis`)" :value="String(matchups.gamesPlayed)" />
+      <UiStatTile :label="$tr(`Bilan face à face`)" :value="`${matchups.wins}V / ${losses}D`" />
       <UiStatTile
-        label="Winrate face à lui"
+        :label="$tr(`Winrate face à lui`)"
         :value="matchups.gamesPlayed > 0 ? formatPercent(matchups.winrate) : '-'"
         :tone="matchups.gamesPlayed === 0 ? 'default' : winrateTone(matchups.winrate)"
       />
@@ -36,20 +36,20 @@ const worstComboItems = computed(() => toComboItems(props.matchups.worstMatchups
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-success">Tes meilleurs contres</p>
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-success">{{ $tr(`Tes meilleurs contres`) }}</p>
         <StatsTopComboList
           :items="bestComboItems"
           tone="success"
-          empty-text="Pas encore assez de face-à-face pour dégager un contre fiable."
+          :empty-text="$tr(`Pas encore assez de face-à-face pour dégager un contre fiable.`)"
         />
       </div>
 
       <div>
-        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-danger">Ce qui te bat</p>
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-danger">{{ $tr(`Ce qui te bat`) }}</p>
         <StatsTopComboList
           :items="worstComboItems"
           tone="danger"
-          empty-text="Pas encore assez de face-à-face pour dégager une faiblesse fiable."
+          :empty-text="$tr(`Pas encore assez de face-à-face pour dégager une faiblesse fiable.`)"
         />
       </div>
     </div>
@@ -58,7 +58,7 @@ const worstComboItems = computed(() => toComboItems(props.matchups.worstMatchups
       v-if="opponentBattletag && matchups.gamesPlayed > 0"
       :to="`/matches?opponentBattletag=${encodeURIComponent(opponentBattletag)}`"
     >
-      Voir nos parties l'un contre l'autre
+      {{ $tr(`Voir nos parties l'un contre l'autre`) }}
     </UiArrowLink>
   </div>
 </template>

@@ -37,6 +37,7 @@ export function useSpatialHistorySlot(
   // user actually switches that Slot to "Historique" scope.
   enabled: Ref<boolean> = ref(true),
 ) {
+  const tr = useT();
   const config = useRuntimeConfig();
 
   const playerMode = ref<HistoryPlayerMode>("global");
@@ -79,7 +80,7 @@ export function useSpatialHistorySlot(
         },
       });
     } catch (err) {
-      loadError.value = (err as { data?: { error?: unknown } })?.data?.error ? "Requête invalide" : "Impossible de charger l'agrégat";
+      loadError.value = (err as { data?: { error?: unknown } })?.data?.error ? tr("Requête invalide") : tr("Impossible de charger l'agrégat");
       data.value = null;
     } finally {
       loading.value = false;

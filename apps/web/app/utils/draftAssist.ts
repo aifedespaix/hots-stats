@@ -1,3 +1,4 @@
+import { type Tr, identityTr } from "~/utils/uiEn";
 import { DRAFT_MIN_RANKED_GAMES_FOR_RANKING } from "@hots-stats/shared-types";
 import { wilsonLowerBound } from "./wilson";
 
@@ -54,7 +55,7 @@ export interface CompositionSummary {
  * instead. The presence warning ("3 assassins") is safe on a partial read:
  * those picks are facts, whatever the remaining plates say.
  */
-export function summarizeComposition(slots: Array<{ heroRole: string | null }>): CompositionSummary {
+export function summarizeComposition(slots: Array<{ heroRole: string | null }>, tr: Tr = identityTr): CompositionSummary {
   const total = slots.length;
   const counts = new Map<string, number>();
   for (const slot of slots) {
@@ -72,13 +73,13 @@ export function summarizeComposition(slots: Array<{ heroRole: string | null }>):
 
   const warnings: CompositionWarning[] = [];
   if (total > 0 && resolved === total && healerCount === 0) {
-    warnings.push({ kind: "noHealer", message: "Aucun soigneur dans ton équipe." });
+    warnings.push({ kind: "noHealer", message: tr("Aucun soigneur dans ton équipe.") });
   }
   if (total > 0 && resolved === total && tankCount === 0) {
-    warnings.push({ kind: "noTank", message: "Aucun tank dans ton équipe." });
+    warnings.push({ kind: "noTank", message: tr("Aucun tank dans ton équipe.") });
   }
   if (assassinCount >= 3) {
-    warnings.push({ kind: "manyAssassins", message: "3 assassins ou plus dans ton équipe." });
+    warnings.push({ kind: "manyAssassins", message: tr("3 assassins ou plus dans ton équipe.") });
   }
 
   const sortedCounts: RoleCount[] = [...counts.entries()]

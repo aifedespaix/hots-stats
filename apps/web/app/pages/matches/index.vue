@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { useClipboard } from "@vueuse/core";
 import { MATCH_EXPORT_MAX_ROWS, UNKNOWN_GAME_VERSION } from "@hots-stats/shared-types";
 import type { MatchListResponse } from "~/types/matches";
@@ -34,6 +35,7 @@ interface PlayerSearchResponse {
 }
 
 const config = useRuntimeConfig();
+const { locale } = useAppLocale();
 const { data: filterOptions } = await useApiFetch<FiltersResponse>("/matches/filters");
 
 // Visiting the page is what clears the "new games" nav chip -- the sync
@@ -242,10 +244,18 @@ watch([sortKey, sortDir], () => {
 // instead the select's own placeholder (heroId/mapId stays "") plus its
 // built-in clear ("x") button.
 const heroItems = computed(() =>
-  (filterOptions.value?.heroes ?? []).map((hero) => ({ value: hero.id, label: hero.name })),
+  (filterOptions.value?.heroes ?? []).map((hero) => ({
+    value: hero.id,
+    label: heroNameIn(hero.name, locale.value),
+    aliases: gameNameSearchText(hero.name),
+  })),
 );
 const mapItems = computed(() =>
-  (filterOptions.value?.maps ?? []).map((map) => ({ value: map.id, label: map.name })),
+  (filterOptions.value?.maps ?? []).map((map) => ({
+    value: map.id,
+    label: mapNameIn(map.name, locale.value),
+    aliases: gameNameSearchText(map.name),
+  })),
 );
 
 // Backs the "joueur croisé" combobox: querying the full opponent list
@@ -278,7 +288,7 @@ watch(opponentSearchTerm, (rawQuery) => {
         label: battletag,
       }));
       if (res.hasMore) {
-        items.push({ value: "__more_results__", label: "Plus de 5 résultats, précise ton pseudo…", disabled: true });
+        items.push({ value: "__more_results__", label: tr("Plus de 5 résultats, précise ton pseudo…"), disabled: true });
       }
       opponentItems.value = items;
     } finally {
@@ -289,11 +299,11 @@ watch(opponentSearchTerm, (rawQuery) => {
 
 const columns = [
   { key: "playedAt", label: "Date", sortable: true },
-  { key: "mapName", label: "Carte", sortable: true },
+  { key: "mapName", label: tr("Carte"), sortable: true },
   { key: "gameMode", label: "Mode", sortable: true },
-  { key: "heroName", label: "Héros", sortable: true },
-  { key: "durationSeconds", label: "Durée", numeric: true, sortable: true },
-  { key: "result", label: "Résultat", sortable: true },
+  { key: "heroName", label: tr("Héros"), sortable: true },
+  { key: "durationSeconds", label: tr("Durée"), numeric: true, sortable: true },
+  { key: "result", label: tr("Résultat"), sortable: true },
   { key: "gameVersion", label: "Version" },
 ];
 
@@ -304,25 +314,25 @@ function goToMatch(row: Record<string, unknown>) {
 
 <template>
   <div class="space-y-6">
-    <h1 class="font-heading text-2xl font-semibold">Historique des parties</h1>
+    <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Historique des parties`) }}</h1>
 
     <StatsFormTrackerWidget
       :context="{}"
-      title="Forme récente"
+      :title="$tr(`Forme récente`)"
       modal-title="Suivi de la forme"
       modal-description="Winrate sur l'ensemble de ton compte, selon la fenêtre choisie ci-dessous."
     />
 
     <div>
-      <h2 class="mb-3 font-heading text-lg font-medium">Dashboard</h2>
+      <h2 class="mb-3 font-heading text-lg font-medium">{{ $tr(`Dashboard`) }}</h2>
       <StatsDashboard :filters="activeFilters" />
     </div>
 
     <UiFilterBar :columns="4">
-      <USelectMenu v-model="heroId" value-key="value" :items="heroItems" placeholder="Héros" clear />
-      <USelectMenu v-model="mapId" value-key="value" :items="mapItems" placeholder="Carte" clear />
-      <UInput v-model="dateFrom" type="date" placeholder="Du" />
-      <UInput v-model="dateTo" type="date" placeholder="Au" />
+      <USelectMenu v-model="heroId" value-key="value" :items="heroItems" :filter-fields="['label', 'aliases']" :placeholder="$tr(`Héros`)" clear />
+      <USelectMenu v-model="mapId" value-key="value" :items="mapItems" :filter-fields="['label', 'aliases']" :placeholder="$tr(`Carte`)" clear />
+      <UInput v-model="dateFrom" type="date" :placeholder="$tr(`Du`)" />
+      <UInput v-model="dateTo" type="date" :placeholder="$tr(`Au`)" />
       <USelectMenu
         v-model="opponentBattletag"
         v-model:search-term="opponentSearchTerm"
@@ -330,7 +340,7 @@ function goToMatch(row: Record<string, unknown>) {
         :items="opponentItems"
         :loading="opponentSearchPending"
         ignore-filter
-        placeholder="Joueur croisé"
+        :placeholder="$tr(`Joueur croisé`)"
       >
         <template #trailing>
           <UButton
@@ -345,7 +355,7 @@ function goToMatch(row: Record<string, unknown>) {
           <UIcon v-else name="i-heroicons-chevron-up-down" class="h-4 w-4 text-muted" />
         </template>
         <template #empty>
-          {{ opponentSearchTerm.trim().length < 3 ? "Tape au moins 3 caractères" : "Aucun joueur trouvé" }}
+          {{ opponentSearchTerm.trim().length < 3 ? $tr(`Tape au moins 3 caractères`) : $tr(`Aucun joueur trouvé`) }}
         </template>
       </USelectMenu>
 
@@ -355,26 +365,26 @@ function goToMatch(row: Record<string, unknown>) {
           multiple
           value-key="value"
           :items="gameVersionItems"
-          placeholder="Version"
+          :placeholder="$tr(`Version`)"
           class="min-w-0 flex-1"
         />
         <UButton
           size="xs"
           color="neutral"
           variant="soft"
-          title="Cocher toutes les versions"
+          :title="$tr(`Cocher toutes les versions`)"
           @click="gameVersionFilterStore.includeAll()"
         >
-          Tout
+          {{ $tr(`Tout`) }}
         </UButton>
         <UButton
           size="xs"
           color="neutral"
           variant="soft"
-          title="Décocher toutes les versions"
+          :title="$tr(`Décocher toutes les versions`)"
           @click="gameVersionFilterStore.excludeAll(allGameVersions)"
         >
-          Aucune
+          {{ $tr(`Aucune`) }}
         </UButton>
       </div>
     </UiFilterBar>
@@ -397,9 +407,9 @@ function goToMatch(row: Record<string, unknown>) {
           color="neutral"
           variant="soft"
           icon="i-heroicons-arrow-down-tray"
-          :title="`Limité aux ${MATCH_EXPORT_MAX_ROWS} premières parties`"
+          :title="$tr(`Limité aux {MATCH_EXPORT_MAX_ROWS} premières parties`, { MATCH_EXPORT_MAX_ROWS })"
         >
-          Exporter en CSV
+          {{ $tr(`Exporter en CSV`) }}
         </UButton>
         <UButton
           size="xs"
@@ -407,10 +417,10 @@ function goToMatch(row: Record<string, unknown>) {
           variant="soft"
           :icon="copied ? 'i-heroicons-check' : 'i-heroicons-link'"
           :disabled="!clipboardSupported"
-          :title="clipboardSupported ? 'Copier le lien de cette vue' : 'Copie non supportée par ce navigateur'"
+          :title="clipboardSupported ? $tr(`Copier le lien de cette vue`) : $tr(`Copie non supportée par ce navigateur`)"
           @click="copyShareLink"
         >
-          {{ copied ? "Lien copié" : "Copier le lien" }}
+          {{ copied ? $tr(`Lien copié`) : $tr(`Copier le lien`) }}
         </UButton>
       </div>
     </div>
@@ -430,7 +440,7 @@ function goToMatch(row: Record<string, unknown>) {
         @sort="onSort"
       >
         <template #cell-playedAt="{ row }">{{ formatDate(row.playedAt as string) }}</template>
-        <template #cell-gameMode="{ row }">{{ formatGameMode(row.gameMode as never) }}</template>
+        <template #cell-gameMode="{ row }">{{ $tr(formatGameMode(row.gameMode as never)) }}</template>
         <template #cell-durationSeconds="{ row }">{{ formatDuration(row.durationSeconds as number) }}</template>
         <template #cell-result="{ row }">
           <UiResultBadge :won="Boolean(row.winner)" />

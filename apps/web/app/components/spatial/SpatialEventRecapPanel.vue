@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { HeatmapCellDetail } from "~/utils/heatmapCellDetails";
 import type { EventRecap } from "~/utils/eventRecap";
 import { formatTimelineLevel } from "~/composables/useMatchTimelineSeries";
@@ -27,11 +28,11 @@ const STRUCTURE_LABELS: Record<string, string> = {
   fort: "Fort",
   keep: "Donjon",
   wall: "Mur",
-  core: "Cœur",
+  core: tr("Cœur"),
 };
 
 function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count > 1 ? "s" : ""}`;
+  return `${count} ${tr(noun)}${count > 1 ? "s" : ""}`;
 }
 
 function levelLabel(level: number): string {
@@ -40,7 +41,7 @@ function levelLabel(level: number): string {
 
 /** "a tué b", or the non-heroic cause when the replay credited nobody. */
 function killerLabel(recap: EventRecap): string {
-  if (recap.killers.length === 0) return recap.killType === "other" ? "cause non-héroïque" : "sans tueur crédité";
+  if (recap.killers.length === 0) return recap.killType === "other" ? tr("cause non-héroïque") : tr("sans tueur crédité");
   return recap.killers.map((killer) => killer.label).join(" + ");
 }
 
@@ -53,8 +54,8 @@ function signedLevels(recap: EventRecap): string {
 /** "détruit 12 s plus tard" / "détruit 8 s plus tôt", from the death's point of view. */
 function structureTiming(recap: EventRecap): string {
   const delta = recap.structure!.deltaSeconds;
-  if (delta === 0) return "détruit au même instant";
-  return delta > 0 ? `détruit ${delta} s plus tard` : `détruit ${Math.abs(delta)} s plus tôt`;
+  if (delta === 0) return tr("détruit au même instant");
+  return delta > 0 ? tr("détruit {n} s plus tard", { n: delta }) : tr("détruit {n} s plus tôt", { n: Math.abs(delta) });
 }
 
 function fightDuration(recap: EventRecap): number {
@@ -77,7 +78,7 @@ function fightDuration(recap: EventRecap): number {
         variant="ghost"
         color="neutral"
         icon="i-heroicons-x-mark"
-        aria-label="Fermer le détail"
+        :aria-label="$tr(`Fermer le détail`)"
         @click="emit('close')"
       />
     </header>
@@ -90,7 +91,7 @@ function fightDuration(recap: EventRecap): number {
         :hidden="cellDetail.presenceHidden"
       />
 
-      <p v-else-if="recaps.length === 0" class="text-muted">Rien à signaler sur cette zone.</p>
+      <p v-else-if="recaps.length === 0" class="text-muted">{{ $tr(`Rien à signaler sur cette zone.`) }}</p>
 
       <article
         v-for="(recap, i) in recaps"
@@ -105,8 +106,8 @@ function fightDuration(recap: EventRecap): number {
           >
             {{ recap.kind === "kill" ? "Kill" : "Mort" }}
           </span>
-          <span v-if="recap.matchProgress !== null" class="text-muted">{{ formatPercent(recap.matchProgress) }} du match</span>
-          <span v-if="recap.isFirstDeath" class="rounded border border-border px-1 py-px text-[10px] text-muted">1re mort</span>
+          <span v-if="recap.matchProgress !== null" class="text-muted">{{ formatPercent(recap.matchProgress) }} {{ $tr(`du match`) }}</span>
+          <span v-if="recap.isFirstDeath" class="rounded border border-border px-1 py-px text-[10px] text-muted">{{ $tr(`1re mort`) }}</span>
         </div>
 
         <p>
@@ -115,44 +116,44 @@ function fightDuration(recap: EventRecap): number {
         </p>
 
         <dl class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-muted">
-          <dt>Équipes</dt>
+          <dt>{{ $tr(`Équipes`) }}</dt>
           <dd class="text-foreground">
-            {{ plural(recap.teamState.allies.down, "allié") }} au sol · {{ plural(recap.teamState.enemies.down, "adverse") }} au sol
-            <span class="text-muted">({{ recap.teamState.allies.present }} vs {{ recap.teamState.enemies.present }} sur le terrain)</span>
+            {{ plural(recap.teamState.allies.down, $tr(`allié`)) }} {{ $tr(`au sol ·`) }} {{ plural(recap.teamState.enemies.down, "adverse") }} {{ $tr(`au sol`) }}
+            <span class="text-muted">({{ recap.teamState.allies.present }} {{ $tr(`vs`) }} {{ recap.teamState.enemies.present }} {{ $tr(`sur le terrain)`) }}</span>
           </dd>
 
-          <dt>Proximité</dt>
+          <dt>{{ $tr(`Proximité`) }}</dt>
           <dd v-if="recap.proximity.known" class="text-foreground">
-            {{ plural(recap.proximity.allies, "allié") }} · {{ plural(recap.proximity.enemies, "adverse") }} autour
+            {{ plural(recap.proximity.allies, $tr(`allié`)) }} · {{ plural(recap.proximity.enemies, "adverse") }} {{ $tr(`autour`) }}
             <span v-if="recap.proximity.closestEnemyDistance !== null" class="text-muted">
-              (le plus proche à {{ Math.round(recap.proximity.closestEnemyDistance * 100) }} % de la carte)
+              {{ $tr(`(le plus proche à`) }} {{ Math.round(recap.proximity.closestEnemyDistance * 100) }} {{ $tr(`% de la carte)`) }}
             </span>
           </dd>
-          <dd v-else class="text-muted">donnée indisponible</dd>
+          <dd v-else class="text-muted">{{ $tr(`donnée indisponible`) }}</dd>
 
-          <dt>Niveau</dt>
+          <dt>{{ $tr(`Niveau`) }}</dt>
           <dd v-if="recap.advantage" class="text-foreground">
             {{ signedLevels(recap) }}
-            <span class="text-muted">· palier {{ recap.advantage.allyTier }} vs {{ recap.advantage.enemyTier }}</span>
+            <span class="text-muted">{{ $tr(`· palier`) }} {{ recap.advantage.allyTier }} {{ $tr(`vs`) }} {{ recap.advantage.enemyTier }}</span>
           </dd>
-          <dd v-else class="text-muted">donnée indisponible</dd>
+          <dd v-else class="text-muted">{{ $tr(`donnée indisponible`) }}</dd>
 
-          <dt>Échange</dt>
+          <dt>{{ $tr(`Échange`) }}</dt>
           <dd class="text-foreground">
-            {{ plural(recap.bilan.allyKills, "kill") }} · {{ plural(recap.bilan.enemyKills, "kill") }} adverses
-            <span class="text-muted">sur {{ fightDuration(recap) }} s</span>
+            {{ plural(recap.bilan.allyKills, "kill") }} · {{ plural(recap.bilan.enemyKills, "kill") }} {{ $tr(`adverses`) }}
+            <span class="text-muted">{{ $tr(`sur`) }} {{ fightDuration(recap) }} s</span>
           </dd>
 
           <template v-if="recap.staggerDelaySeconds !== null">
-            <dt>Décalé</dt>
-            <dd class="text-danger">tombé {{ recap.staggerDelaySeconds }} s après le premier allié du fight</dd>
+            <dt>{{ $tr(`Décalé`) }}</dt>
+            <dd class="text-danger">{{ $tr(`tombé`) }} {{ recap.staggerDelaySeconds }} {{ $tr(`s après le premier allié du fight`) }}</dd>
           </template>
 
           <template v-if="recap.structure">
-            <dt>Objectif</dt>
+            <dt>{{ $tr(`Objectif`) }}</dt>
             <dd class="text-foreground">
               {{ STRUCTURE_LABELS[recap.structure.structureType] ?? recap.structure.structureType }}
-              {{ recap.structure.team === recap.victimTeam ? "de son camp" : "adverse" }} {{ structureTiming(recap) }}
+              {{ recap.structure.team === recap.victimTeam ? $tr(`de son camp`) : "adverse" }} {{ structureTiming(recap) }}
             </dd>
           </template>
         </dl>

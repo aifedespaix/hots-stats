@@ -27,12 +27,12 @@ const showEmpty = computed(() => !props.loading && !props.error && !hasLine.valu
 
 <template>
   <div class="rounded-lg border p-3 sm:p-4" :class="TONE_TILE_CLASS.default">
-    <p class="text-xs uppercase tracking-wide text-muted">Winrate glissant</p>
+    <p class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Winrate glissant`) }}</p>
 
     <UiSkeletonBlock v-if="loading && !hasLine" class="mt-2 h-9 rounded" />
-    <UiStateCard v-else-if="error" state="error" size="sm" message="Tendance indisponible." />
+    <UiStateCard v-else-if="error" state="error" size="sm" :message="$tr(`Tendance indisponible.`)" />
     <p v-else-if="showEmpty" class="mt-2 text-sm text-muted">
-      Fenêtre de {{ window }} parties non atteinte.
+      {{ $tr(`Fenêtre de`) }} {{ window }} {{ $tr(`parties non atteinte.`) }}
     </p>
 
     <div v-else class="mt-1 flex items-end justify-between gap-2">
@@ -43,7 +43,7 @@ const showEmpty = computed(() => !props.loading && !props.error && !hasLine.valu
         :viewBox="'0 0 ' + WIDTH + ' ' + HEIGHT"
         class="h-9 w-24 shrink-0"
         role="img"
-        :aria-label="'Winrate glissant sur les ' + window + ' dernières parties'"
+        :aria-label="$tr(`Winrate glissant sur les `) + window + $tr(` dernières parties`)"
       >
         <line
           x1="2"
@@ -78,7 +78,7 @@ const showEmpty = computed(() => !props.loading && !props.error && !hasLine.valu
     </div>
 
     <p v-if="!showEmpty && !error" class="mt-1 text-xs text-muted">
-      Sur les {{ window }} dernières parties
+      {{ $tr(`Sur les`) }} {{ window }} {{ $tr(`dernières parties`) }}
     </p>
   </div>
 </template>

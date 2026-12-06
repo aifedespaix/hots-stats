@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { TrendResponse } from "@hots-stats/shared-types";
 
 const props = withDefaults(
@@ -18,7 +19,7 @@ const points = computed(() => props.trend?.points ?? []);
 const window = computed(() => props.trend?.window ?? 20);
 
 const chartData = computed(() => ({
-  labels: points.value.map((point) => "Partie " + point.index),
+  labels: points.value.map((point) => tr("Partie ") + point.index),
   datasets: [
     {
       label: "Winrate glissant",
@@ -78,19 +79,19 @@ const summary = computed(() => {
   if (points.value.length === 0) return "";
   if (lastRolling.value === null) {
     return (
-      "Tendance sur " +
+      tr("Tendance sur ") +
       points.value.length +
-      " partie(s) — pas encore assez de recul pour un winrate glissant (fenêtre de " +
+      tr(" partie(s) — pas encore assez de recul pour un winrate glissant (fenêtre de ") +
       window.value +
-      " parties)."
+      tr(" parties).")
     );
   }
   return (
-    "Tendance sur " +
+    tr("Tendance sur ") +
     points.value.length +
-    " partie(s) — winrate glissant sur les " +
+    tr(" partie(s) — winrate glissant sur les ") +
     window.value +
-    " dernières : " +
+    tr(" dernières : ") +
     Math.round(lastRolling.value * 100) +
     " %."
   );
@@ -102,14 +103,14 @@ const isEmpty = computed(() => !props.loading && !props.error && points.value.le
 </script>
 
 <template>
-  <UiPanel title="Tendance" :count="points.length" :scrollable="scrollable">
+  <UiPanel :title="$tr(`Tendance`)" :count="points.length" :scrollable="scrollable">
     <UiStateCard v-if="loading" state="loading" size="sm" />
-    <UiStateCard v-else-if="error" state="error" size="sm" message="Impossible de charger la tendance." />
+    <UiStateCard v-else-if="error" state="error" size="sm" :message="$tr(`Impossible de charger la tendance.`)" />
     <UiStateCard
       v-else-if="isEmpty"
       state="empty"
       size="sm"
-      message="Aucune partie pour cette période — la tendance apparaîtra après quelques games."
+      :message="$tr(`Aucune partie pour cette période — la tendance apparaîtra après quelques games.`)"
     />
     <div v-else class="space-y-3">
       <div class="h-64 w-full min-w-0">
@@ -120,20 +121,20 @@ const isEmpty = computed(() => !props.loading && !props.error && points.value.le
       <p class="text-sm text-muted">{{ summary }}</p>
 
       <div v-if="versionChanges.length > 0">
-        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Changements de patch</p>
+        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{{ $tr(`Changements de patch`) }}</p>
         <ul class="flex flex-wrap gap-2">
           <li
             v-for="change in versionChanges"
             :key="change.atIndex"
             class="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted"
           >
-            Partie n°{{ change.atIndex }} · {{ change.gameVersion }}
+            {{ $tr(`Partie n°`) }}{{ change.atIndex }} · {{ change.gameVersion }}
           </li>
         </ul>
       </div>
 
       <div v-if="comparison.length > 0">
-        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Comparaison de périodes</p>
+        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{{ $tr(`Comparaison de périodes`) }}</p>
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div
             v-for="period in comparison"
@@ -142,15 +143,15 @@ const isEmpty = computed(() => !props.loading && !props.error && points.value.le
           >
             <p class="font-medium">{{ period.label }}</p>
             <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-              <dt class="text-muted">Parties</dt>
+              <dt class="text-muted">{{ $tr(`Parties`) }}</dt>
               <dd class="text-right font-mono">{{ period.stats.gamesPlayed }}</dd>
-              <dt class="text-muted">Winrate</dt>
+              <dt class="text-muted">{{ $tr(`Winrate`) }}</dt>
               <dd class="text-right font-mono">{{ formatPercent(period.stats.winrate) }}</dd>
-              <dt class="text-muted">KDA</dt>
+              <dt class="text-muted">{{ $tr(`KDA`) }}</dt>
               <dd class="text-right font-mono">{{ formatKda(period.stats.kda) }}</dd>
-              <dt class="text-muted">Morts / 10 min</dt>
+              <dt class="text-muted">{{ $tr(`Morts / 10 min`) }}</dt>
               <dd class="text-right font-mono">{{ period.stats.deathsPer10Min.toFixed(2) }}</dd>
-              <dt class="text-muted">XP / min</dt>
+              <dt class="text-muted">{{ $tr(`XP / min`) }}</dt>
               <dd class="text-right font-mono">{{ period.stats.xpPerMinute.toFixed(2) }}</dd>
             </dl>
           </div>

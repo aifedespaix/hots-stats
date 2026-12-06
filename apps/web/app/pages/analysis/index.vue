@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import {
   DRAFT_MIN_RANKED_GAMES_FOR_RANKING,
   type DriversResponse,
@@ -69,9 +70,9 @@ const trend = computed<WeaknessTrend | undefined>(() => {
 
 const totalRankedGames = computed(() => (weaknesses.value?.maps ?? []).reduce((sum, m) => sum + m.gamesPlayed, 0));
 
-const topLeaks = computed(() => (weaknesses.value ? getTopWeaknesses(weaknesses.value, { trend: trend.value }) : []));
+const topLeaks = computed(() => (weaknesses.value ? getTopWeaknesses(weaknesses.value, { trend: trend.value, tr }) : []));
 const topStrengths = computed(() =>
-  weaknesses.value ? getTopStrengths(weaknesses.value, { trend: trend.value }) : [],
+  weaknesses.value ? getTopStrengths(weaknesses.value, { trend: trend.value, tr }) : [],
 );
 
 // --- Matchups: searchable + sortable, worst winrate first by default ---
@@ -94,8 +95,8 @@ const filteredMatchups = computed(() => {
 });
 
 const matchupColumns = [
-  { key: "heroName", label: "Héros adverse", sortable: true },
-  { key: "gamesPlayed", label: "Parties", numeric: true, sortable: true },
+  { key: "heroName", label: tr("Héros adverse"), sortable: true },
+  { key: "gamesPlayed", label: tr("Parties"), numeric: true, sortable: true },
   { key: "winrate", label: "Winrate", numeric: true, sortable: true },
 ];
 
@@ -123,23 +124,22 @@ const filteredTalents = computed(() => {
 });
 
 const talentColumns = [
-  { key: "heroName", label: "Héros", sortable: true },
+  { key: "heroName", label: tr("Héros"), sortable: true },
   { key: "tier", label: "Palier", numeric: true, sortable: true },
   { key: "talentName", label: "Talent", sortable: true },
-  { key: "talentWinrate", label: "Ta winrate", numeric: true, sortable: true },
-  { key: "heroWinrate", label: "Moyenne héros", numeric: true, sortable: true },
+  { key: "talentWinrate", label: tr("Ta winrate"), numeric: true, sortable: true },
+  { key: "heroWinrate", label: tr("Moyenne héros"), numeric: true, sortable: true },
 ];
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
     <div>
-      <h1 class="font-heading text-2xl font-semibold">Diagnostic</h1>
+      <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Diagnostic`) }}</h1>
       <p class="mt-1 text-sm text-muted">
-        Basé uniquement sur tes parties classées ({{ totalRankedGames }} au total) -- au moins
-        {{ DRAFT_MIN_RANKED_GAMES_FOR_RANKING }} parties sont nécessaires avant qu'une carte ou un matchup soit
-        retenu comme point faible ou fort.
-        <span class="block">Le filtre de modes de l'en-tête ne s'applique pas à cette page.</span>
+        {{ $tr(`Basé uniquement sur tes parties classées (`) }}{{ totalRankedGames }} {{ $tr(`au total) -- au moins`) }}
+        {{ DRAFT_MIN_RANKED_GAMES_FOR_RANKING }} {{ $tr(`parties sont nécessaires avant qu'une carte ou un matchup soit retenu comme point faible ou fort.`) }}
+        <span class="block">{{ $tr(`Le filtre de modes de l'en-tête ne s'applique pas à cette page.`) }}</span>
       </p>
     </div>
 
@@ -165,7 +165,7 @@ const talentColumns = [
       <div v-if="topLeaks.length > 0" class="rounded-lg border border-danger/30 bg-danger/5 p-3 sm:p-4">
         <h2 class="mb-2 flex items-center gap-1.5 font-heading text-sm font-semibold">
           <UIcon name="i-heroicons-exclamation-triangle" class="h-4 w-4 text-danger" />
-          Points faibles
+          {{ $tr(`Points faibles`) }}
         </h2>
         <ol class="space-y-2">
           <li v-for="(leak, index) in topLeaks" :key="leak.key" class="flex items-start gap-2">
@@ -187,15 +187,15 @@ const talentColumns = [
         size="sm"
         :message="
           totalRankedGames === 0
-            ? 'Pas encore de parties classées enregistrées -- reviens ici après quelques games.'
-            : `Aucun point faible marquant sur tes ${totalRankedGames} parties classées.`
+            ? $tr(`Pas encore de parties classées enregistrées -- reviens ici après quelques games.`)
+            : $tr(`Aucun point faible marquant sur tes {totalRankedGames} parties classées.`, { totalRankedGames })
         "
       />
 
       <div v-if="topStrengths.length > 0" class="rounded-lg border border-success/30 bg-success/5 p-3 sm:p-4">
         <h2 class="mb-2 flex items-center gap-1.5 font-heading text-sm font-semibold">
           <UIcon name="i-heroicons-trophy" class="h-4 w-4 text-success" />
-          Points forts
+          {{ $tr(`Points forts`) }}
         </h2>
         <ol class="space-y-2">
           <li v-for="(strength, index) in topStrengths" :key="strength.key" class="flex items-start gap-2">
@@ -217,8 +217,8 @@ const talentColumns = [
         size="sm"
         :message="
           totalRankedGames === 0
-            ? 'Pas encore de parties classées enregistrées -- reviens ici après quelques games.'
-            : `Aucun point fort marquant sur tes ${totalRankedGames} parties classées.`
+            ? $tr(`Pas encore de parties classées enregistrées -- reviens ici après quelques games.`)
+            : $tr(`Aucun point fort marquant sur tes {totalRankedGames} parties classées.`, { totalRankedGames })
         "
       />
     </div>
@@ -229,9 +229,9 @@ const talentColumns = [
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <UiPanel
         v-model:search="matchupsSearch"
-        title="Matchups"
+        :title="$tr(`Matchups`)"
         :count="filteredMatchups.length"
-        search-placeholder="Rechercher un héros"
+        :search-placeholder="$tr(`Rechercher un héros`)"
       >
         <UiDataTable
           :columns="matchupColumns"
@@ -252,9 +252,9 @@ const talentColumns = [
 
       <UiPanel
         v-model:search="talentsSearch"
-        title="Talents sous-performants"
+        :title="$tr(`Talents sous-performants`)"
         :count="filteredTalents.length"
-        search-placeholder="Héros ou talent"
+        :search-placeholder="$tr(`Héros ou talent`)"
       >
         <UiDataTable
           :columns="talentColumns"

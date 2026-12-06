@@ -239,6 +239,8 @@ export interface CoachInsightUnavailable extends CoachInsightMeta {
 export type CoachInsightResult = CoachInsightReady | CoachInsightUnavailable;
 
 export interface CoachAnalysisInput {
+  /** Translator for the insights' wording (French when absent). */
+  tr?: (french: string, params?: Record<string, string | number>) => string;
   me: ScoreboardRow;
   myTeam: ScoreboardRow[];
   enemyTeam: ScoreboardRow[];

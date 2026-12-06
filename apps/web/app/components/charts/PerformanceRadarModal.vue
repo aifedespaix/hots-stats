@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { TooltipItem } from "chart.js";
 import type { DashboardPerformanceProfile } from "~/types/matches";
 
@@ -9,10 +10,10 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: "update:open", value: boolean): void }>();
 
 const AXES = [
-  { key: "damage", label: "Dégâts", unit: "dégâts/min" },
+  { key: "damage", label: tr("Dégâts"), unit: tr("dégâts/min") },
   { key: "healing", label: "Soins", unit: "soins/min" },
   { key: "xp", label: "XP", unit: "XP/min" },
-  { key: "survival", label: "Survie", unit: "min de vie/mort" },
+  { key: "survival", label: "Survie", unit: tr("min de vie/mort") },
 ] as const;
 
 const themeColor = useChartThemeColor();
@@ -25,7 +26,7 @@ const chartData = computed(() => {
     labels: AXES.map((axis) => axis.label),
     datasets: [
       {
-        label: "Profil de performance",
+        label: tr("Profil de performance"),
         data: AXES.map((axis) => perf?.[axis.key].normalized ?? 0),
         borderColor: themeColor("--raw-primary"),
         backgroundColor: themeColor("--raw-primary", 0.25),
@@ -67,10 +68,10 @@ const chartOptions = computed(() => ({
 <template>
   <ChartsChartModal
     :model-value="open"
-    title="Profil de performance"
-    description="Dégâts, soins, contribution XP et survie par partie, comparés à ta propre fourchette historique."
+    :title="$tr(`Profil de performance`)"
+    :description="$tr(`Dégâts, soins, contribution XP et survie par partie, comparés à ta propre fourchette historique.`)"
     :empty="isEmpty"
-    empty-text="Pas encore assez de parties pour ces filtres."
+    :empty-text="$tr(`Pas encore assez de parties pour ces filtres.`)"
     @update:model-value="(value) => emit('update:open', value)"
   >
     <ChartsRadarChart :data="chartData" :options="chartOptions" />

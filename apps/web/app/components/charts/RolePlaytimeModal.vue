@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const heroRoleName = useHeroRoleName();
 import type { TooltipItem } from "chart.js";
 import type { DashboardRoleStats } from "~/types/matches";
@@ -39,7 +40,7 @@ const chartOptions = computed(() => ({
         label: (ctx: TooltipItem<"doughnut">) => {
           const role = sortedRoles.value[ctx.dataIndex];
           if (!role) return "";
-          return `${heroRoleName(role.role)} · ${formatTotalDuration(role.totalDurationSeconds)} (${role.gamesPlayed} partie${role.gamesPlayed > 1 ? "s" : ""})`;
+          return `${heroRoleName(role.role)} · ${formatTotalDuration(role.totalDurationSeconds)} (${role.gamesPlayed > 1 ? tr("{n} parties", { n: role.gamesPlayed }) : tr("{n} partie", { n: role.gamesPlayed })})`;
         },
       },
     },
@@ -50,8 +51,8 @@ const chartOptions = computed(() => ({
 <template>
   <ChartsChartModal
     :model-value="open"
-    title="Temps de jeu par rôle"
-    description="Répartition de ton temps de jeu entre les rôles, pour les filtres actuellement appliqués."
+    :title="$tr(`Temps de jeu par rôle`)"
+    :description="$tr(`Répartition de ton temps de jeu entre les rôles, pour les filtres actuellement appliqués.`)"
     :empty="sortedRoles.length === 0"
     @update:model-value="(value) => emit('update:open', value)"
   >

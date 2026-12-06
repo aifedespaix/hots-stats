@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const heroRoleName = useHeroRoleName();
 import { TALENT_ANALYZER_MIN_GAMES_DEFAULT, TALENT_TIERS } from "@hots-stats/shared-types";
 import type { HeroListResponse } from "~/types/analytics";
@@ -294,18 +295,18 @@ async function loadBuildCode() {
   buildCodeError.value = null;
   const decoded = decodeTalentBuild(buildCodeInput.value);
   if (!decoded) {
-    buildCodeError.value = "Code non reconnu -- format attendu : [T1321231,Héros]";
+    buildCodeError.value = tr("Code non reconnu -- format attendu : [T1321231,Héros]");
     return;
   }
   const fileName = heroTalentFileName(decoded.hero);
   const hero = fileName ? heroesData.value?.heroes.find((h) => heroTalentFileName(h.heroName) === fileName) : undefined;
   if (!hero) {
-    buildCodeError.value = `Héros « ${decoded.hero} » introuvable dans tes statistiques.`;
+    buildCodeError.value = tr("Héros « {hero} » introuvable dans tes statistiques.", { hero: decoded.hero });
     return;
   }
   const file = await ensureHeroTalents(hero.heroName);
   if (!file) {
-    buildCodeError.value = "Talents de ce héros indisponibles.";
+    buildCodeError.value = tr("Talents de ce héros indisponibles.");
     return;
   }
   const resolved = talentsOfBuild(file, decoded);
@@ -318,7 +319,7 @@ async function loadBuildCode() {
   }
   pins.value = next;
   buildCodeInput.value = "";
-  if (invalid) buildCodeError.value = "Certaines positions du code n'existent pas au patch actuel : paliers laissés libres.";
+  if (invalid) buildCodeError.value = tr("Certaines positions du code n'existent pas au patch actuel : paliers laissés libres.");
 }
 
 function applyBuild(row: { picks: { tier: number; talentId: string; talentName: string }[] }) {
@@ -331,10 +332,9 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="font-heading text-2xl font-semibold">Analyseur de talents</h1>
+      <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Analyseur de talents`) }}</h1>
       <p class="mt-1 text-sm text-muted">
-        Choisis un héros (et une carte si tu veux) : tu obtiens le build qui gagne le plus, puis tu peux explorer
-        palier par palier.
+        {{ $tr(`Choisis un héros (et une carte si tu veux) : tu obtiens le build qui gagne le plus, puis tu peux explorer palier par palier.`) }}
       </p>
     </div>
 
@@ -347,14 +347,14 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
 
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
       <div>
-        <label class="mb-1.5 block text-xs uppercase tracking-wide text-muted">Héros</label>
+        <label class="mb-1.5 block text-xs uppercase tracking-wide text-muted">{{ $tr(`Héros`) }}</label>
         <USelectMenu
           v-model="heroId"
           :items="heroOptions"
           :filter-fields="['label', 'aliases']"
           value-key="value"
           label-key="label"
-          placeholder="-- aucun --"
+          :placeholder="$tr(`-- aucun --`)"
           clear
           size="xl"
           class="w-full"
@@ -369,31 +369,31 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
               <div class="min-w-0 flex-1">
                 <p class="truncate text-base font-medium">{{ item.label }}</p>
                 <p v-if="item.gamesPlayed > 0" class="mt-0.5 flex items-center gap-2.5 font-mono text-xs text-muted">
-                  <span>{{ item.gamesPlayed }} partie{{ item.gamesPlayed > 1 ? "s" : "" }}</span>
-                  <span :class="TONE_TEXT_CLASS[winrateTone(item.winrate)]">{{ formatPercent(item.winrate) }} win</span>
-                  <span>KDA {{ formatKda(item.kda) }}</span>
+                  <span>{{ item.gamesPlayed }} {{ $tr(`partie`) }}{{ item.gamesPlayed > 1 ? "s" : "" }}</span>
+                  <span :class="TONE_TEXT_CLASS[winrateTone(item.winrate)]">{{ formatPercent(item.winrate) }} {{ $tr(`win`) }}</span>
+                  <span>{{ $tr(`KDA`) }} {{ formatKda(item.kda) }}</span>
                 </p>
-                <p v-else class="mt-0.5 text-xs text-muted">Aucune partie</p>
+                <p v-else class="mt-0.5 text-xs text-muted">{{ $tr(`Aucune partie`) }}</p>
               </div>
               <UIcon
                 v-if="item.gamesPlayed > 0 && !item.reliable"
                 name="i-heroicons-exclamation-triangle"
                 class="h-4 w-4 shrink-0 text-accent"
-                title="Échantillon faible"
+                :title="$tr(`Échantillon faible`)"
               />
             </div>
           </template>
         </USelectMenu>
       </div>
       <div>
-        <label class="mb-1.5 block text-xs uppercase tracking-wide text-muted">Carte</label>
+        <label class="mb-1.5 block text-xs uppercase tracking-wide text-muted">{{ $tr(`Carte`) }}</label>
         <USelectMenu
           v-model="mapId"
           :items="mapOptions"
           :filter-fields="['label', 'aliases']"
           value-key="value"
           label-key="label"
-          placeholder="-- aucune --"
+          :placeholder="$tr(`-- aucune --`)"
           clear
           size="xl"
           class="w-full"
@@ -410,8 +410,8 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
               <div class="min-w-0 flex-1">
                 <p class="truncate text-base font-medium">{{ item.label }}</p>
                 <div v-if="item.gamesPlayed > 0" class="mt-0.5 flex items-center gap-2.5 font-mono text-xs text-muted">
-                  <span>{{ item.gamesPlayed }} partie{{ item.gamesPlayed > 1 ? "s" : "" }}</span>
-                  <span :class="TONE_TEXT_CLASS[winrateTone(item.winrate)]">{{ formatPercent(item.winrate) }} win</span>
+                  <span>{{ item.gamesPlayed }} {{ $tr(`partie`) }}{{ item.gamesPlayed > 1 ? "s" : "" }}</span>
+                  <span :class="TONE_TEXT_CLASS[winrateTone(item.winrate)]">{{ formatPercent(item.winrate) }} {{ $tr(`win`) }}</span>
                   <span v-if="item.recentForm.length > 0" class="flex items-center gap-[3px]">
                     <span
                       v-for="(win, formIndex) in item.recentForm.slice(-5)"
@@ -421,13 +421,13 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
                     />
                   </span>
                 </div>
-                <p v-else class="mt-0.5 text-xs text-muted">Aucune partie</p>
+                <p v-else class="mt-0.5 text-xs text-muted">{{ $tr(`Aucune partie`) }}</p>
               </div>
               <UIcon
                 v-if="item.gamesPlayed > 0 && !item.reliable"
                 name="i-heroicons-exclamation-triangle"
                 class="h-4 w-4 shrink-0 text-accent"
-                title="Échantillon faible"
+                :title="$tr(`Échantillon faible`)"
               />
             </div>
           </template>
@@ -443,23 +443,22 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           size="sm"
           icon="i-heroicons-clipboard-document-list"
           class="min-w-0 flex-1"
-          placeholder="Coller un code de build du jeu : [T1321231,Stitches]"
-          aria-label="Code de build à charger"
+          :placeholder="$tr(`Coller un code de build du jeu : [T1321231,Stitches]`)"
+          :aria-label="$tr(`Code de build à charger`)"
         />
-        <UButton type="submit" size="sm" color="neutral" variant="soft" :disabled="!buildCodeInput.trim()">Charger</UButton>
+        <UButton type="submit" size="sm" color="neutral" variant="soft" :disabled="!buildCodeInput.trim()">{{ $tr(`Charger`) }}</UButton>
       </form>
       <div class="flex items-center gap-2 self-end sm:self-auto">
         <UPopover :content="{ align: 'end', sideOffset: 6 }">
-          <UButton size="sm" color="neutral" variant="ghost" icon="i-heroicons-adjustments-horizontal">Options</UButton>
+          <UButton size="sm" color="neutral" variant="ghost" icon="i-heroicons-adjustments-horizontal">{{ $tr(`Options`) }}</UButton>
           <template #content>
             <div class="w-72 space-y-2 p-3">
               <label for="talent-min-games" class="block text-xs font-medium">
-                Griser les talents joués moins de {{ minGames }} fois
+                {{ $tr(`Griser les talents joués moins de`) }} {{ minGames }} {{ $tr(`fois`) }}
               </label>
               <input id="talent-min-games" v-model.number="minGames" type="range" min="5" max="50" step="5" class="w-full accent-brand">
               <p class="text-[11px] text-muted">
-                Les talents et builds sont classés par winrate « prudent » : à winrate égal, celui joué le plus souvent
-                passe devant. Un talent gagné une seule fois ne peut donc pas arriver premier.
+                {{ $tr(`Les talents et builds sont classés par winrate « prudent » : à winrate égal, celui joué le plus souvent passe devant. Un talent gagné une seule fois ne peut donc pas arriver premier.`) }}
               </p>
             </div>
           </template>
@@ -470,17 +469,17 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
 
     <!-- Carte seule: pas de héros choisi -> table méta, chaque héros ouvre son board -->
     <div v-if="mode === 'map'">
-      <UiStateCard v-if="!mapId" state="empty" message="Choisis un héros, une carte, ou les deux pour démarrer une analyse." />
-      <UiStateCard v-else-if="mapHeroRows.length === 0" state="empty" message="Aucune partie sur cette carte avec ces filtres." />
-      <UiPanel v-else title="Héros les plus forts sur cette carte" :count="mapHeroRows.length">
+      <UiStateCard v-if="!mapId" state="empty" :message="$tr(`Choisis un héros, une carte, ou les deux pour démarrer une analyse.`)" />
+      <UiStateCard v-else-if="mapHeroRows.length === 0" state="empty" :message="$tr(`Aucune partie sur cette carte avec ces filtres.`)" />
+      <UiPanel v-else :title="$tr(`Héros les plus forts sur cette carte`)" :count="mapHeroRows.length">
         <UiTableScrollPanel max-height="50vh">
         <UiDataTable
           :columns="[
-            { key: 'heroName', label: 'Héros' },
-            { key: 'heroRole', label: 'Rôle' },
-            { key: 'winrate', label: 'Winrate', numeric: true },
+            { key: 'heroName', label: $tr(`Héros`) },
+            { key: 'heroRole', label: $tr(`Rôle`) },
+            { key: 'winrate', label: $tr(`Winrate`), numeric: true },
             { key: 'pickRate', label: 'Pickrate', numeric: true },
-            { key: 'gamesPlayed', label: 'Parties', numeric: true },
+            { key: 'gamesPlayed', label: $tr(`Parties`), numeric: true },
           ]"
           :rows="mapHeroRows"
           row-key="heroId"
@@ -499,15 +498,15 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
         </UiDataTable>
         </UiTableScrollPanel>
         <p class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>Clique un héros pour voir ses talents sur cette carte.</span>
-          <NuxtLink :to="`/maps/${mapId}`" class="text-brand hover:underline">Tout sur cette carte</NuxtLink>
+          <span>{{ $tr(`Clique un héros pour voir ses talents sur cette carte.`) }}</span>
+          <NuxtLink :to="`/maps/${mapId}`" class="text-brand hover:underline">{{ $tr(`Tout sur cette carte`) }}</NuxtLink>
         </p>
       </UiPanel>
     </div>
 
     <!-- Héros seul / Héros + carte -->
     <template v-else>
-      <UiStateCard v-if="!heroId" state="empty" message="Choisis un héros pour démarrer une analyse." />
+      <UiStateCard v-if="!heroId" state="empty" :message="$tr(`Choisis un héros pour démarrer une analyse.`)" />
 
       <template v-else>
         <!-- Résumé de ce qui est analysé -->
@@ -515,65 +514,65 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span class="font-medium">{{ selectedHeroName }}</span>
             <span class="text-muted">·</span>
-            <span class="text-muted">{{ selectedMapName ?? "Toutes les cartes" }}</span>
+            <span class="text-muted">{{ selectedMapName ?? $tr(`Toutes les cartes`) }}</span>
             <span class="text-muted">·</span>
-            <span class="text-muted">{{ scope === "personal" ? "Tes parties" : "Toute l'app" }}</span>
+            <span class="text-muted">{{ scope === "personal" ? $tr(`Tes parties`) : "Toute l'app" }}</span>
             <template v-if="analyzerData">
               <span class="text-muted">·</span>
-              <span class="font-mono">{{ analyzerData.gamesPlayed }} partie{{ analyzerData.gamesPlayed > 1 ? "s" : "" }}</span>
+              <span class="font-mono">{{ analyzerData.gamesPlayed }} {{ $tr(`partie`) }}{{ analyzerData.gamesPlayed > 1 ? "s" : "" }}</span>
               <span class="text-muted">·</span>
-              <span class="font-mono" title="Moyenne de référence : les winrates des talents sont colorés par rapport à elle">
-                {{ formatPercent(analyzerData.winrate) }} de victoires
+              <span class="font-mono" :title="$tr(`Moyenne de référence : les winrates des talents sont colorés par rapport à elle`)">
+                {{ formatPercent(analyzerData.winrate) }} {{ $tr(`de victoires`) }}
               </span>
-              <span v-if="orderedPins.length > 0" class="text-xs text-muted">(avec les talents épinglés)</span>
+              <span v-if="orderedPins.length > 0" class="text-xs text-muted">{{ $tr(`(avec les talents épinglés)`) }}</span>
             </template>
           </div>
           <p v-if="analyzerData?.lastPlayedAt" class="text-xs text-muted">
-            Dernière partie analysée : {{ formatDate(analyzerData.lastPlayedAt) }}<template v-if="analyzerData.latestGameVersion">
-              (patch {{ patchLabel(analyzerData.latestGameVersion) }})</template>
+            {{ $tr(`Dernière partie analysée :`) }} {{ formatDate(analyzerData.lastPlayedAt) }}<template v-if="analyzerData.latestGameVersion">
+              {{ $tr(`(patch`) }} {{ patchLabel(analyzerData.latestGameVersion) }})</template>
           </p>
           <div v-if="heroLastChange" class="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span>Versions :</span>
+            <span>{{ $tr(`Versions :`) }}</span>
             <UiPillTabs
               :model-value="sinceHeroChange ? 'change' : 'all'"
               :options="[
-                { value: 'all', label: 'Toutes' },
-                { value: 'change', label: `Depuis la dernière modif. des talents (${patchLabel(heroLastChange)})` },
+                { value: 'all', label: $tr(`Toutes`) },
+                { value: 'change', label: $tr(`Depuis la dernière modif. des talents ({v})`, { v: patchLabel(heroLastChange) }) },
               ]"
               @update:model-value="sinceHeroChange = $event === 'change'"
             />
           </div>
           <div v-if="analyzerData && analyzerData.gamesPlayed < LOW_SAMPLE_GAMES" class="flex flex-wrap items-center gap-2 text-xs text-accent">
             <UIcon name="i-heroicons-exclamation-triangle" class="h-4 w-4" />
-            <span>Peu de parties : les recommandations ci-dessous sont fragiles.</span>
+            <span>{{ $tr(`Peu de parties : les recommandations ci-dessous sont fragiles.`) }}</span>
             <UButton v-if="scope === 'personal'" size="xs" color="neutral" variant="soft" @click="setScope('global')">
-              Voir les parties de toute l'app
+              {{ $tr(`Voir les parties de toute l'app`) }}
             </UButton>
           </div>
         </div>
 
         <!-- Build en cours (talents épinglés) -->
         <div v-if="orderedPins.length > 0" class="flex flex-wrap items-center gap-2 rounded-lg border border-brand/40 bg-brand/5 p-3">
-          <span class="text-xs uppercase tracking-wide text-muted">Talents épinglés</span>
+          <span class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Talents épinglés`) }}</span>
           <template v-for="(pin, index) in orderedPins" :key="pin.tier">
             <UIcon v-if="index > 0" name="i-heroicons-arrow-right" class="h-3.5 w-3.5 text-muted" />
             <button
               type="button"
               class="flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 text-xs font-medium text-brand"
-              :aria-label="`Désépingler le palier ${pin.tier}`"
+              :aria-label="$tr(`Désépingler le palier {tier}`, { tier: pin.tier })"
               @click="unpinTier(pin.tier)"
             >
               <span>P{{ pin.tier }} -- {{ formatTalentName(pin.talentName, selectedHeroName, talentLang) }}</span>
               <UIcon name="i-heroicons-x-mark" class="h-3 w-3" />
             </button>
           </template>
-          <TalentBuildCodeButton class="ml-auto" :hero-name="selectedHeroName" :picks="pinnedPicks" label="Copier le code" />
-          <UButton size="xs" color="neutral" variant="soft" icon="i-heroicons-arrow-path" @click="resetPins">Tout désépingler</UButton>
+          <TalentBuildCodeButton class="ml-auto" :hero-name="selectedHeroName" :picks="pinnedPicks" :label="$tr(`Copier le code`)" />
+          <UButton size="xs" color="neutral" variant="soft" icon="i-heroicons-arrow-path" @click="resetPins">{{ $tr(`Tout désépingler`) }}</UButton>
         </div>
 
         <div v-if="analyzerError" class="space-y-2">
-          <UiStateCard state="error" message="L'analyse n'a pas pu être chargée." />
-          <UButton size="sm" color="neutral" variant="soft" icon="i-heroicons-arrow-path" @click="loadAnalyzer">Réessayer</UButton>
+          <UiStateCard state="error" :message="$tr(`L'analyse n'a pas pu être chargée.`)" />
+          <UButton size="sm" color="neutral" variant="soft" icon="i-heroicons-arrow-path" @click="loadAnalyzer">{{ $tr(`Réessayer`) }}</UButton>
         </div>
 
         <UiStateCard v-else-if="analyzerPending && !analyzerData" state="loading" />
@@ -581,10 +580,9 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
         <template v-else-if="analyzerData">
           <!-- 1. La réponse: le build recommandé et ses variantes -->
           <section class="rounded-lg border border-border bg-surface p-4" aria-labelledby="talents-build-map">
-            <h2 id="talents-build-map" class="mb-1 font-heading text-base font-medium">Carte des builds</h2>
+            <h2 id="talents-build-map" class="mb-1 font-heading text-base font-medium">{{ $tr(`Carte des builds`) }}</h2>
             <p class="mb-3 text-xs text-muted">
-              Le build qui gagne le plus, puis ce que chaque variante change par rapport à lui. « Appliquer » épingle
-              tout le build dans les paliers ci-dessous.
+              {{ $tr(`Le build qui gagne le plus, puis ce que chaque variante change par rapport à lui. « Appliquer » épingle tout le build dans les paliers ci-dessous.`) }}
             </p>
             <TalentBuildMap
               v-if="analyzerData.recommendedBuild"
@@ -595,34 +593,33 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
               :hero-name="selectedHeroName"
               @apply="applyBuild"
             />
-            <UiStateCard v-else state="empty" size="sm" message="Pas encore assez de parties pour dégager un build complet." />
+            <UiStateCard v-else state="empty" size="sm" :message="$tr(`Pas encore assez de parties pour dégager un build complet.`)" />
           </section>
 
           <!-- 2. Explorer palier par palier -->
           <section aria-labelledby="talents-tiers">
             <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="talents-tiers" class="font-heading text-base font-medium">Palier par palier</h2>
+              <h2 id="talents-tiers" class="font-heading text-base font-medium">{{ $tr(`Palier par palier`) }}</h2>
               <p class="text-xs text-muted">
-                Vert / rouge : au-dessus / en dessous de la moyenne ({{ formatPercent(analyzerData.winrate) }}). Clique un
-                talent pour l'épingler : les paliers suivants se recalculent avec lui.
+                {{ $tr(`Vert / rouge : au-dessus / en dessous de la moyenne (`) }}{{ formatPercent(analyzerData.winrate) }}{{ $tr(`). Clique un talent pour l'épingler : les paliers suivants se recalculent avec lui.`) }}
               </p>
             </div>
             <div class="-mx-1 overflow-x-auto px-1 pb-2">
               <div class="grid min-w-[1050px] grid-cols-7 gap-3">
                 <div v-for="tier in TALENT_TIERS" :key="tier" class="flex min-w-0 flex-col gap-2">
-                  <h3 class="font-mono text-[11px] uppercase tracking-wider text-muted">Palier {{ tier }}</h3>
+                  <h3 class="font-mono text-[11px] uppercase tracking-wider text-muted">{{ $tr(`Palier`) }} {{ tier }}</h3>
 
                   <div v-if="pinnedOption(tier)" class="rounded-md border border-brand bg-brand/10 p-2.5">
                     <UiTalentLabel class="text-sm font-medium" wrap :talent-name="pinnedOption(tier)!.talentName" :hero-name="selectedHeroName" :size="28" show-alternatives />
                     <p class="mt-1 font-mono text-xs text-muted">
-                      {{ formatPercent(pinnedOption(tier)!.winrate) }} win · {{ pinnedOption(tier)!.picks }} parties
+                      {{ formatPercent(pinnedOption(tier)!.winrate) }} {{ $tr(`win ·`) }} {{ pinnedOption(tier)!.picks }} {{ $tr(`parties`) }}
                     </p>
                     <UButton size="xs" color="neutral" variant="soft" icon="i-heroicons-lock-open" class="mt-2" @click="unpinTier(tier)">
-                      Désépingler
+                      {{ $tr(`Désépingler`) }}
                     </UButton>
                   </div>
 
-                  <p v-else-if="(tierData(tier)?.options.length ?? 0) === 0" class="text-xs text-muted">Aucune donnée.</p>
+                  <p v-else-if="(tierData(tier)?.options.length ?? 0) === 0" class="text-xs text-muted">{{ $tr(`Aucune donnée.`) }}</p>
 
                   <ul v-else class="space-y-2">
                     <li
@@ -637,20 +634,20 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
                       <button
                         type="button"
                         class="block w-full rounded-b-md px-2 pb-2 pt-1.5 text-left"
-                        :aria-label="`Épingler ${formatTalentName(option.talentName, selectedHeroName, talentLang)} au palier ${tier}`"
+                        :aria-label="$tr(`Épingler {v} au palier {tier}`, { v: formatTalentName(option.talentName, selectedHeroName, talentLang), tier })"
                         @click="togglePin(tier, option.talentId, option.talentName)"
                       >
                         <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" :games="option.picks" :baseline="analyzerData.winrate" size="sm" />
                         <span class="mt-1 flex items-center justify-between font-mono text-[11px] text-muted">
-                          <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks, analyzerData.winrate)]">{{ formatPercent(option.winrate) }} win</span>
+                          <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks, analyzerData.winrate)]">{{ formatPercent(option.winrate) }} {{ $tr(`win`) }}</span>
                           <span>{{ formatPercent(option.pickRate) }} · {{ option.picks }}</span>
                         </span>
                         <span
                           v-if="option.winrateAllMaps !== undefined && mapId"
                           class="mt-1 flex items-center justify-between font-mono text-[10px] text-muted"
-                          :title="`Même talent sur toutes les cartes : ${formatPercent(option.winrateAllMaps)} sur ${option.picksAllMaps} parties. ▲/▼ = écart en points sur cette carte.`"
+                          :title="$tr(`Même talent sur toutes les cartes : {v} sur {picksAllMaps} parties. ▲/▼ = écart en points sur cette carte.`, { v: formatPercent(option.winrateAllMaps), picksAllMaps: option.picksAllMaps ?? 0 })"
                         >
-                          <span>partout {{ formatPercent(option.winrateAllMaps) }}</span>
+                          <span>{{ $tr(`partout`) }} {{ formatPercent(option.winrateAllMaps) }}</span>
                           <span
                             v-if="option.picks >= MIN_GAMES_FOR_WINRATE_TONE && Math.abs(option.winrate - option.winrateAllMaps) >= MAP_EFFECT_POINTS"
                             :class="option.winrate > option.winrateAllMaps ? 'text-success' : 'text-danger'"
@@ -659,10 +656,10 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
                           </span>
                         </span>
                         <span class="mt-1 flex items-center justify-between text-[10px]">
-                          <span v-if="!option.reliable" class="text-accent">peu de parties</span>
+                          <span v-if="!option.reliable" class="text-accent">{{ $tr(`peu de parties`) }}</span>
                           <span v-else />
                           <span class="flex items-center gap-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                            <UIcon name="i-heroicons-lock-closed" class="h-3 w-3" />Épingler
+                            <UIcon name="i-heroicons-lock-closed" class="h-3 w-3" />{{ $tr(`Épingler`) }}
                           </span>
                         </span>
                       </button>

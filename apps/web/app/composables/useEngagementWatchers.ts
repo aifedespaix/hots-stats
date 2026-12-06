@@ -15,6 +15,7 @@ const FRIENDS_POLL_MS = 25_000;
  * duplicate the polling intervals.
  */
 export function useEngagementWatchers() {
+  const tr = useT();
   const toast = useToast();
   const router = useRouter();
   const route = useRoute();
@@ -47,20 +48,20 @@ export function useEngagementWatchers() {
       const latest = res.matches[0];
       if (delta === 1 && latest) {
         toast.add({
-          title: "Nouvelle partie synchronisée",
-          description: `${latest.heroName} sur ${latest.mapName} — ${latest.winner ? "Victoire" : "Défaite"}`,
+          title: tr("Nouvelle partie synchronisée"),
+          description: tr("{hero} sur {map} — {result}", { hero: latest.heroName, map: latest.mapName, result: latest.winner ? tr("Victoire") : tr("Défaite") }),
           icon: latest.winner ? "i-heroicons-trophy" : "i-heroicons-cloud-arrow-down",
           color: latest.winner ? "success" : "neutral",
           duration: 10_000,
-          actions: [{ label: "Voir le récap", onClick: () => router.push(`/matches/${latest.id}`) }],
+          actions: [{ label: tr("Voir le récap"), onClick: () => router.push(`/matches/${latest.id}`) }],
         });
       } else {
         toast.add({
-          title: `${delta} nouvelles parties synchronisées`,
-          description: "Ton historique vient d'être mis à jour.",
+          title: tr("{delta} nouvelles parties synchronisées", { delta }),
+          description: tr("Ton historique vient d'être mis à jour."),
           icon: "i-heroicons-cloud-arrow-down",
           duration: 8_000,
-          actions: [{ label: "Voir l'historique", onClick: () => router.push("/matches") }],
+          actions: [{ label: tr("Voir l'historique"), onClick: () => router.push("/matches") }],
         });
       }
       engagement.markMatchesNotified();
@@ -90,11 +91,11 @@ export function useEngagementWatchers() {
       for (const request of res.incoming.filter((r) => newRequests.includes(r.id))) {
         toast.add({
           title: "Nouvelle demande d'ami",
-          description: `${request.user.displayName} souhaite t'ajouter en ami.`,
+          description: tr("{displayName} souhaite t'ajouter en ami.", { displayName: request.user.displayName }),
           icon: "i-heroicons-user-plus",
           color: "primary",
           duration: 12_000,
-          actions: [{ label: "Voir la demande", onClick: () => router.push("/friends") }],
+          actions: [{ label: tr("Voir la demande"), onClick: () => router.push("/friends") }],
         });
       }
       engagement.markFriendRequestsNotified(newRequests);
@@ -115,12 +116,12 @@ export function useEngagementWatchers() {
 
     engagement.lastToastedDraftId = snap.id;
     toast.add({
-      title: "Draft en direct détectée",
-      description: "Une nouvelle partie a été repérée -- suis les compos en temps réel.",
+      title: tr("Draft en direct détectée"),
+      description: tr("Une nouvelle partie a été repérée -- suis les compos en temps réel."),
       icon: "i-heroicons-bolt",
       color: "primary",
       duration: 15_000,
-      actions: [{ label: "Ouvrir la Live Draft", onClick: () => router.push("/draft") }],
+      actions: [{ label: tr("Ouvrir la Live Draft"), onClick: () => router.push("/draft") }],
     });
   });
 

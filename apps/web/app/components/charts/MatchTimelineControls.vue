@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { PillTabOption } from "~/components/ui/PillTabs.vue";
 
 export type TimelineLaneMode = "me" | "all";
@@ -25,7 +26,7 @@ const emit = defineEmits<{
 
 const laneModeOptions: PillTabOption<TimelineLaneMode>[] = [
   { value: "me", label: "Moi", icon: "i-heroicons-user" },
-  { value: "all", label: "Les 10 joueurs", icon: "i-heroicons-user-group" },
+  { value: "all", label: tr("Les 10 joueurs"), icon: "i-heroicons-user-group" },
 ];
 
 const sliderMax = computed(() => Math.max(0, Math.floor(props.durationSeconds)));
@@ -48,8 +49,8 @@ function onScrub(event: Event) {
       <button
         type="button"
         class="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted transition-colors hover:text-foreground"
-        :aria-label="playing ? 'Mettre en pause' : 'Dérouler la partie'"
-        :title="playing ? 'Pause' : 'Dérouler la partie'"
+        :aria-label="playing ? $tr(`Mettre en pause`) : $tr(`Dérouler la partie`)"
+        :title="playing ? 'Pause' : $tr(`Dérouler la partie`)"
         @click="emit('toggle-play')"
       >
         <UIcon :name="playing ? 'i-heroicons-pause' : 'i-heroicons-play'" class="h-3.5 w-3.5" />
@@ -57,8 +58,8 @@ function onScrub(event: Event) {
       <button
         type="button"
         class="rounded-md border border-border px-2 py-1 text-xs text-muted transition-colors hover:text-foreground"
-        aria-label="Changer la vitesse de lecture"
-        title="Vitesse de lecture"
+        :aria-label="$tr(`Changer la vitesse de lecture`)"
+        :title="$tr(`Vitesse de lecture`)"
         @click="emit('cycle-speed')"
       >
         {{ speed }}×
@@ -70,20 +71,20 @@ function onScrub(event: Event) {
         type="button"
         class="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted transition-colors hover:text-foreground disabled:opacity-40"
         :disabled="!hasEvents"
-        title="Événement précédent"
+        :title="$tr(`Événement précédent`)"
         @click="emit('step', -1)"
       >
         <UIcon name="i-heroicons-backward" class="h-3.5 w-3.5" />
-        Événement
+        {{ $tr(`Événement`) }}
       </button>
       <button
         type="button"
         class="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted transition-colors hover:text-foreground disabled:opacity-40"
         :disabled="!hasEvents"
-        title="Événement suivant"
+        :title="$tr(`Événement suivant`)"
         @click="emit('step', 1)"
       >
-        Événement
+        {{ $tr(`Événement`) }}
         <UIcon name="i-heroicons-forward" class="h-3.5 w-3.5" />
       </button>
     </div>
@@ -92,22 +93,22 @@ function onScrub(event: Event) {
       v-if="isZoomed"
       type="button"
       class="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted transition-colors hover:text-foreground"
-      title="Revenir à la partie entière"
+      :title="$tr(`Revenir à la partie entière`)"
       @click="emit('reset-zoom')"
     >
       <UIcon name="i-heroicons-arrows-pointing-in" class="h-3.5 w-3.5" />
-      Vue complète
+      {{ $tr(`Vue complète`) }}
     </button>
 
     <label class="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
-      <span>Position : {{ formatDuration(scrubSeconds) }}</span>
+      <span>{{ $tr(`Position :`) }} {{ formatDuration(scrubSeconds) }}</span>
       <input
         type="range"
         min="0"
         :max="sliderMax"
         step="1"
         :value="scrubSeconds"
-        aria-label="Position dans la chronologie de la partie"
+        :aria-label="$tr(`Position dans la chronologie de la partie`)"
         @input="onScrub"
       />
     </label>

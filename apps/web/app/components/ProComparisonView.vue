@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import { GAME_A_PALETTE, GAME_B_PALETTE, splitDeltaGrid } from "~/utils/heatmapRenderer";
 import type { HeatmapEventType, HeatmapGameData, HeatmapPhase, HeatmapWindowMode } from "~/composables/useHeatmapSync";
 import type { MatchDetailResponse } from "~/types/matches";
@@ -119,37 +120,37 @@ const PHASES: { value: HeatmapPhase; label: string }[] = [
   { value: "late", label: "Late (16-20+)" },
 ];
 const EVENT_TYPES: { value: HeatmapEventType; label: string }[] = [
-  { value: "death", label: "Mort" },
-  { value: "structure", label: "Structure détruite" },
+  { value: "death", label: tr("Mort") },
+  { value: "structure", label: tr("Structure détruite") },
   { value: "objective", label: "Spawn d'objectif" },
 ];
 const WINDOW_MODES: { value: HeatmapWindowMode; label: string }[] = [
-  { value: "cumulative", label: "Partie entière" },
-  { value: "phase", label: "Par phase" },
-  { value: "event", label: "Autour d'un événement" },
+  { value: "cumulative", label: tr("Partie entière") },
+  { value: "phase", label: tr("Par phase") },
+  { value: "event", label: tr("Autour d'un événement") },
 ];
 </script>
 
 <template>
   <div class="space-y-4">
     <div v-if="pendingA || pendingB" class="rounded-lg border border-border bg-surface p-6 text-center text-sm text-muted">
-      Chargement des deux parties…
+      {{ $tr(`Chargement des deux parties…`) }}
     </div>
     <div v-else-if="errorA || errorB" class="rounded-lg border border-danger/30 bg-danger/10 p-6 text-center text-sm text-danger">
-      Impossible de charger l'une des deux parties.
+      {{ $tr(`Impossible de charger l'une des deux parties.`) }}
     </div>
 
     <template v-else-if="gameA && gameB">
       <div class="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface p-3">
         <div class="flex items-center gap-2 text-xs">
-          <span class="text-muted">Slider :</span>
+          <span class="text-muted">{{ $tr(`Slider :`) }}</span>
           <UButton
             size="xs"
             :variant="heatmap.syncMode.value === 'progress' ? 'solid' : 'soft'"
             color="neutral"
             @click="heatmap.syncMode.value = 'progress'"
           >
-            % de progression
+            {{ $tr(`% de progression`) }}
           </UButton>
           <UButton
             size="xs"
@@ -157,7 +158,7 @@ const WINDOW_MODES: { value: HeatmapWindowMode; label: string }[] = [
             color="neutral"
             @click="heatmap.syncMode.value = 'gameTime'"
           >
-            Temps de jeu partagé
+            {{ $tr(`Temps de jeu partagé`) }}
           </UButton>
         </div>
 
@@ -171,7 +172,7 @@ const WINDOW_MODES: { value: HeatmapWindowMode; label: string }[] = [
 
       <div class="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface p-3 text-xs">
         <div class="flex items-center gap-1.5">
-          <span class="text-muted">Fenêtre :</span>
+          <span class="text-muted">{{ $tr(`Fenêtre :`) }}</span>
           <UButton
             v-for="mode in WINDOW_MODES"
             :key="mode.value"
@@ -218,11 +219,11 @@ const WINDOW_MODES: { value: HeatmapWindowMode; label: string }[] = [
 
         <label class="ml-auto flex items-center gap-1.5" :class="{ 'opacity-40': !sameMap }">
           <input v-model="heatmap.deltaMode.value" type="checkbox" :disabled="!sameMap" />
-          Delta Heatmap (A − B)
+          {{ $tr(`Delta Heatmap (A − B)`) }}
         </label>
-        <UButton size="xs" variant="ghost" color="neutral" @click="heatmap.resetViewTransform()">Réinitialiser la vue</UButton>
+        <UButton size="xs" variant="ghost" color="neutral" @click="heatmap.resetViewTransform()">{{ $tr(`Réinitialiser la vue`) }}</UButton>
       </div>
-      <p v-if="!sameMap" class="text-xs text-muted">Le Delta Heatmap nécessite deux parties sur la même carte.</p>
+      <p v-if="!sameMap" class="text-xs text-muted">{{ $tr(`Le Delta Heatmap nécessite deux parties sur la même carte.`) }}</p>
 
       <div v-if="heatmap.deltaMode.value" class="grid grid-cols-1">
         <HeatmapCompareDeltaPane
@@ -249,7 +250,7 @@ const WINDOW_MODES: { value: HeatmapWindowMode; label: string }[] = [
           :hero-options="heroOptionsA"
           :selected-battletag="heatmap.selectedBattletagA.value"
           accent-text-class="text-info"
-          title="Game A"
+          :title="$tr(`Game A`)"
           @select-hero="(bt) => (heatmap.selectedBattletagA.value = bt)"
           @pan="heatmap.panBy"
           @zoom="heatmap.zoomBy"
@@ -266,7 +267,7 @@ const WINDOW_MODES: { value: HeatmapWindowMode; label: string }[] = [
           :hero-options="heroOptionsB"
           :selected-battletag="heatmap.selectedBattletagB.value"
           accent-text-class="text-danger"
-          title="Game B"
+          :title="$tr(`Game B`)"
           @select-hero="(bt) => (heatmap.selectedBattletagB.value = bt)"
           @pan="heatmap.panBy"
           @zoom="heatmap.zoomBy"

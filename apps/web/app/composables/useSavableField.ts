@@ -10,6 +10,7 @@ interface UseSavableFieldReturn {
  * battletag, publicHandle).
  */
 export function useSavableField(save: (value: unknown) => Promise<void>): UseSavableFieldReturn {
+  const tr = useT();
   const loading = ref(false);
   const error = ref<string | null>(null);
 
@@ -19,7 +20,7 @@ export function useSavableField(save: (value: unknown) => Promise<void>): UseSav
     try {
       await save(value);
     } catch (err) {
-      error.value = (err as { data?: { error?: string } })?.data?.error ?? "Erreur lors de la mise à jour";
+      error.value = (err as { data?: { error?: string } })?.data?.error ?? tr("Erreur lors de la mise à jour");
     } finally {
       loading.value = false;
     }

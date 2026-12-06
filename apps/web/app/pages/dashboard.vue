@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { DriversResponse, SessionRecapResponse, TrendResponse } from "@hots-stats/shared-types";
 import type { MatchListResponse, StatsSummary } from "~/types/matches";
 import type { NavCardColor } from "~/components/ui/NavCard.vue";
@@ -40,15 +41,15 @@ const quickActionCards: NavCardConfig[] = [
   {
     to: "/upload",
     icon: "i-heroicons-cloud-arrow-up",
-    title: "Envoyer une partie",
-    description: "Ajoute tes derniers replays pour mettre à jour tes statistiques.",
+    title: tr("Envoyer une partie"),
+    description: tr("Ajoute tes derniers replays pour mettre à jour tes statistiques."),
     color: "brand",
   },
   {
     to: "/draft",
     icon: "i-heroicons-bolt",
     title: "Live Draft",
-    description: "Suis un draft en direct et reçois des conseils de pick en temps réel.",
+    description: tr("Suis un draft en direct et reçois des conseils de pick en temps réel."),
     color: "danger",
   },
 ];
@@ -58,7 +59,7 @@ const statsCards = computed<NavCardConfig[]>(() => [
     to: "/matches",
     icon: "i-heroicons-clock",
     title: "Historique",
-    description: "Retrouve et filtre toutes tes parties enregistrées.",
+    description: tr("Retrouve et filtre toutes tes parties enregistrées."),
     color: "info",
     chip: {
       show: engagement.newMatchesSinceVisit > 0,
@@ -68,29 +69,29 @@ const statsCards = computed<NavCardConfig[]>(() => [
   {
     to: "/heroes",
     icon: "i-heroicons-fire",
-    title: "Héros",
-    description: "Consulte les statistiques et builds de chaque héros.",
+    title: tr("Héros#menu"),
+    description: tr("Consulte les statistiques et builds de chaque héros."),
     color: "role-melee",
   },
   {
     to: "/maps",
     icon: "i-heroicons-map",
-    title: "Cartes",
-    description: "Compare les win rates et stratégies par carte.",
+    title: tr("Cartes"),
+    description: tr("Compare les win rates et stratégies par carte."),
     color: "role-tank",
   },
   {
     to: "/talents",
     icon: "i-heroicons-sparkles",
     title: "Talents",
-    description: "Explore les taux de sélection et de victoire des talents.",
+    description: tr("Explore les taux de sélection et de victoire des talents."),
     color: "accent",
   },
   {
     to: "/players",
     icon: "i-heroicons-user-group",
     title: "Joueurs",
-    description: "Recherche un joueur et analyse son profil.",
+    description: tr("Recherche un joueur et analyse son profil."),
     color: "role-support",
   },
 ]);
@@ -100,28 +101,28 @@ const progressCards = computed<NavCardConfig[]>(() => [
     to: "/progress",
     icon: "i-heroicons-arrow-trending-up",
     title: "Progression",
-    description: "Tendance, patterns récurrents et axes de travail sur tes parties.",
+    description: tr("Tendance, patterns récurrents et axes de travail sur tes parties."),
     color: "accent",
   },
   {
     to: "/session",
     icon: "i-heroicons-clipboard-document-list",
-    title: "Récap session",
-    description: "Ton dernier bilan de session et son écart à ta moyenne.",
+    title: tr("Récap session"),
+    description: tr("Ton dernier bilan de session et son écart à ta moyenne."),
     color: "accent",
   },
   {
     to: "/analysis",
     icon: "i-heroicons-chart-bar",
     title: "Diagnostic",
-    description: "Identifie tes points forts et tes axes de progression.",
+    description: tr("Identifie tes points forts et tes axes de progression."),
     color: "role-healer",
   },
   {
     to: "/friends",
     icon: "i-heroicons-users",
     title: "Amis",
-    description: "Gère ta liste d'amis et les demandes en attente.",
+    description: tr("Gère ta liste d'amis et les demandes en attente."),
     color: "role-bruiser",
     chip: {
       show: engagement.pendingFriendRequestCount > 0,
@@ -134,8 +135,8 @@ const accountCards: NavCardConfig[] = [
   {
     to: "/settings",
     icon: "i-heroicons-cog-6-tooth",
-    title: "Paramètres",
-    description: "Personnalise ton compte et tes préférences.",
+    title: tr("Paramètres"),
+    description: tr("Personnalise ton compte et tes préférences."),
     color: "role-ranged",
   },
 ];
@@ -181,11 +182,11 @@ const topAxis = computed(() =>
 
 const columns = [
   { key: "playedAt", label: "Date" },
-  { key: "mapName", label: "Carte" },
+  { key: "mapName", label: tr("Carte") },
   { key: "gameMode", label: "Mode" },
-  { key: "heroName", label: "Héros" },
-  { key: "durationSeconds", label: "Durée", numeric: true },
-  { key: "result", label: "Résultat" },
+  { key: "heroName", label: tr("Héros") },
+  { key: "durationSeconds", label: tr("Durée"), numeric: true },
+  { key: "result", label: tr("Résultat") },
 ];
 
 function goToMatch(row: Record<string, unknown>) {
@@ -196,15 +197,14 @@ function goToMatch(row: Record<string, unknown>) {
 <template>
   <div class="space-y-8">
     <div>
-      <h1 class="font-heading text-2xl font-semibold">Dashboard</h1>
+      <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Dashboard`) }}</h1>
       <p class="mt-1 text-sm text-muted">
-        Bienvenue {{ authData?.user?.displayName }}, voici un aperçu de tes statistiques.
+        {{ $tr(`Bienvenue`) }} {{ authData?.user?.displayName }}{{ $tr(`, voici un aperçu de tes statistiques.`) }}
       </p>
     </div>
 
     <UiTeaserLink to="/upload" icon="i-heroicons-cloud-arrow-up" eyebrow="Tes parties uploadées">
-      {{ summary ? summary.gamesPlayed : "…" }} partie{{ (summary?.gamesPlayed ?? 0) > 1 ? "s" : "" }} sur ton
-      compte — envoie les prochaines
+      {{ summary ? summary.gamesPlayed : "…" }} {{ $tr(`partie`) }}{{ (summary?.gamesPlayed ?? 0) > 1 ? "s" : "" }} {{ $tr(`sur ton compte — envoie les prochaines`) }}
     </UiTeaserLink>
 
     <StatsAccountSummaryStats :summary="summary">
@@ -225,28 +225,28 @@ function goToMatch(row: Record<string, unknown>) {
         v-else-if="driversError"
         state="error"
         size="sm"
-        message="Impossible de charger ton chantier n°1."
+        :message="$tr(`Impossible de charger ton chantier n°1.`)"
       />
       <NuxtLink
         v-else-if="topAxis"
         to="/progress"
         class="group flex flex-col rounded-lg border border-border bg-surface p-4 transition-colors hover:border-brand/40"
       >
-        <p class="text-xs uppercase tracking-wide text-muted">Ton chantier n°1</p>
+        <p class="text-xs uppercase tracking-wide text-muted">{{ $tr(`Ton chantier n°1`) }}</p>
         <p class="mt-1 font-heading text-lg font-medium">{{ topAxis.label }}</p>
         <dl class="mt-4 grid grid-cols-2 gap-3">
           <div>
-            <dt class="text-xs text-muted">En victoire</dt>
+            <dt class="text-xs text-muted">{{ $tr(`En victoire`) }}</dt>
             <dd class="font-mono text-2xl tabular-nums">{{ formatDriverMetric(topAxis.key, topAxis.meanInWins) }}</dd>
           </div>
           <div>
-            <dt class="text-xs text-muted">En défaite</dt>
+            <dt class="text-xs text-muted">{{ $tr(`En défaite`) }}</dt>
             <dd class="font-mono text-2xl tabular-nums">{{ formatDriverMetric(topAxis.key, topAxis.meanInLosses) }}</dd>
           </div>
         </dl>
         <p class="mt-auto pt-4 text-xs text-muted">
-          Sur {{ topAxis.winsSample }} victoires et {{ topAxis.lossesSample }} défaites ·
-          <span class="text-brand group-hover:underline">Voir la progression</span>
+          {{ $tr(`Sur`) }} {{ topAxis.winsSample }} {{ $tr(`victoires et`) }} {{ topAxis.lossesSample }} {{ $tr(`défaites ·`) }}
+          <span class="text-brand group-hover:underline">{{ $tr(`Voir la progression`) }}</span>
         </p>
       </NuxtLink>
       <UiTeaserLink
@@ -255,7 +255,7 @@ function goToMatch(row: Record<string, unknown>) {
         icon="i-heroicons-arrow-trending-up"
         eyebrow="Ton chantier n°1"
       >
-        Pas encore assez de parties — découvre la page Progression
+        {{ $tr(`Pas encore assez de parties — découvre la page Progression`) }}
       </UiTeaserLink>
 
       <ProgressSessionSummaryCard
@@ -267,8 +267,8 @@ function goToMatch(row: Record<string, unknown>) {
 
     <div>
       <div class="mb-3 flex items-center justify-between">
-        <h2 class="font-heading text-lg font-medium">Dernières parties</h2>
-        <UiArrowLink to="/matches">Voir tout l'historique</UiArrowLink>
+        <h2 class="font-heading text-lg font-medium">{{ $tr(`Dernières parties`) }}</h2>
+        <UiArrowLink to="/matches">{{ $tr(`Voir tout l'historique`) }}</UiArrowLink>
       </div>
 
       <UiDataTable
@@ -281,7 +281,7 @@ function goToMatch(row: Record<string, unknown>) {
         @row-click="goToMatch"
       >
         <template #cell-playedAt="{ row }">{{ formatDate(row.playedAt as string) }}</template>
-        <template #cell-gameMode="{ row }">{{ formatGameMode(row.gameMode as never) }}</template>
+        <template #cell-gameMode="{ row }">{{ $tr(formatGameMode(row.gameMode as never)) }}</template>
         <template #cell-durationSeconds="{ row }">{{ formatDuration(row.durationSeconds as number) }}</template>
         <template #cell-result="{ row }">
           <UiResultBadge :won="Boolean(row.winner)" />
@@ -291,12 +291,12 @@ function goToMatch(row: Record<string, unknown>) {
 
     <div class="space-y-6 lg:hidden">
       <div>
-        <h2 class="font-heading text-lg font-medium">Navigation</h2>
-        <p class="mt-1 text-sm text-muted">Accède rapidement à toutes les pages de l'application.</p>
+        <h2 class="font-heading text-lg font-medium">{{ $tr(`Navigation`) }}</h2>
+        <p class="mt-1 text-sm text-muted">{{ $tr(`Accède rapidement à toutes les pages de l'application.`) }}</p>
       </div>
 
       <div>
-        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Actions rapides</h3>
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ $tr(`Actions rapides`) }}</h3>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <UiNavCard
             v-for="card in quickActionCards"
@@ -312,7 +312,7 @@ function goToMatch(row: Record<string, unknown>) {
       </div>
 
       <div>
-        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Statistiques</h3>
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ $tr(`Statistiques`) }}</h3>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <UiNavCard
             v-for="card in statsCards"
@@ -344,7 +344,7 @@ function goToMatch(row: Record<string, unknown>) {
       </div>
 
       <div>
-        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Compte</h3>
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ $tr(`Compte`) }}</h3>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <UiNavCard
             v-for="card in accountCards"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 /**
  * Wraps any talent display (icon, label) with its tooltip card
  * (TalentTooltipCard): opens on hover on desktop and on tap on touch screens.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { DraftPlayerSlot } from "@hots-stats/shared-types";
 
 definePageMeta({ middleware: "auth" });
@@ -118,7 +119,7 @@ function updateCapturedAgoLabel() {
     return;
   }
   const seconds = (Date.now() - new Date(snapshot.value.capturedAt).getTime()) / 1000;
-  capturedAgoLabel.value = formatCapturedAgo(seconds);
+  capturedAgoLabel.value = formatCapturedAgo(seconds, tr);
   const now = Date.now();
   if (shouldAnnounce(lastAnnouncedAt, now)) {
     announcedCapturedAgo.value = capturedAgoLabel.value;
@@ -140,12 +141,12 @@ watch(snapshot, updateCapturedAgoLabel);
   <div class="flex flex-col gap-4">
     <div class="flex items-center justify-between gap-3">
       <div>
-        <h1 class="font-heading text-2xl font-semibold">Live Draft</h1>
-        <p class="text-sm text-muted">Les deux équipes de ta partie, dès qu'une draft est détectée.</p>
+        <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Live Draft`) }}</h1>
+        <p class="text-sm text-muted">{{ $tr(`Les deux équipes de ta partie, dès qu'une draft est détectée.`) }}</p>
       </div>
       <div class="flex shrink-0 items-center gap-1.5 text-xs text-muted" role="status" aria-live="polite">
         <span class="h-2 w-2 rounded-full" :class="connected ? 'bg-success' : 'bg-danger'" aria-hidden="true" />
-        {{ connected ? "En direct" : "Hors ligne" }}
+        {{ connected ? $tr(`En direct`) : "Hors ligne" }}
       </div>
     </div>
 
@@ -154,10 +155,10 @@ watch(snapshot, updateCapturedAgoLabel);
       class="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border text-center text-muted"
     >
       <UIcon name="i-heroicons-clock" class="h-10 w-10" />
-      <p class="text-lg font-medium text-foreground">En attente de partie…</p>
+      <p class="text-lg font-medium text-foreground">{{ $tr(`En attente de partie…`) }}</p>
       <p class="max-w-sm px-4 text-sm">
-        Lance Heroes of the Storm et, une fois en draft, appuie sur ton raccourci de capture (par défaut
-        <span class="font-mono">Ctrl+Maj+D</span>) pour l'afficher ici.
+        {{ $tr(`Lance Heroes of the Storm et, une fois en draft, appuie sur ton raccourci de capture (par défaut`) }}
+        <span class="font-mono">{{ $tr(`Ctrl+Maj+D`) }}</span>{{ $tr(`) pour l'afficher ici.`) }}
       </p>
     </div>
 
@@ -185,7 +186,7 @@ watch(snapshot, updateCapturedAgoLabel);
         />
         <div class="grid min-h-0 flex-1 grid-cols-2 gap-2">
           <DraftTeamColumn
-            title="Équipe gauche"
+            :title="$tr(`Équipe gauche`)"
             :slots="teamLeft"
             :selected-battletag="selectedBattletag"
             :own-battletags="ownBattletags"
@@ -193,7 +194,7 @@ watch(snapshot, updateCapturedAgoLabel);
             @disambiguate="disambiguate"
           />
           <DraftTeamColumn
-            title="Équipe droite"
+            :title="$tr(`Équipe droite`)"
             :slots="teamRight"
             :selected-battletag="selectedBattletag"
             :own-battletags="ownBattletags"
@@ -215,7 +216,7 @@ watch(snapshot, updateCapturedAgoLabel);
         />
         <div class="grid min-h-0 flex-1 gap-4 md:grid-cols-[minmax(200px,1fr)_minmax(340px,1.5fr)_minmax(200px,1fr)]">
           <DraftTeamColumn
-            title="Équipe gauche"
+            :title="$tr(`Équipe gauche`)"
             :slots="teamLeft"
             :selected-battletag="selectedBattletag"
             :own-battletags="ownBattletags"
@@ -224,7 +225,7 @@ watch(snapshot, updateCapturedAgoLabel);
           />
           <DraftPlayerStats :battletag="selectedBattletag" />
           <DraftTeamColumn
-            title="Équipe droite"
+            :title="$tr(`Équipe droite`)"
             :slots="teamRight"
             :selected-battletag="selectedBattletag"
             :own-battletags="ownBattletags"

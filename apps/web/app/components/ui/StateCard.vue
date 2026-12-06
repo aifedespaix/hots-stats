@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const props = withDefaults(
   defineProps<{
     state: "loading" | "empty" | "error";
@@ -11,9 +12,9 @@ const props = withDefaults(
 );
 
 const defaultMessage: Record<"loading" | "empty" | "error", string> = {
-  loading: "Chargement…",
-  empty: "Aucune donnée",
-  error: "Une erreur est survenue",
+  loading: tr("Chargement…"),
+  empty: tr("Aucune donnée"),
+  error: tr("Une erreur est survenue"),
 };
 
 const stateIcon: Record<"loading" | "empty" | "error", string> = {

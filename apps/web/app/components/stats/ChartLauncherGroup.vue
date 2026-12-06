@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { DashboardMapStats, DashboardPerformanceProfile, DashboardRoleStats } from "~/types/matches";
 
 /**
@@ -18,10 +19,10 @@ type ChartKey = "trend" | "radar" | "roles" | "maps";
 const openChart = ref<ChartKey | null>(null);
 
 const buttons: { key: ChartKey; icon: string; label: string }[] = [
-  { key: "trend", icon: "i-lucide-line-chart", label: "Évolution du winrate" },
-  { key: "radar", icon: "i-lucide-radar", label: "Profil de performance" },
-  { key: "roles", icon: "i-heroicons-chart-pie", label: "Temps de jeu par rôle" },
-  { key: "maps", icon: "i-heroicons-chart-bar", label: "Victoires / défaites par carte" },
+  { key: "trend", icon: "i-lucide-line-chart", label: tr("Évolution du winrate") },
+  { key: "radar", icon: "i-lucide-radar", label: tr("Profil de performance") },
+  { key: "roles", icon: "i-heroicons-chart-pie", label: tr("Temps de jeu par rôle") },
+  { key: "maps", icon: "i-heroicons-chart-bar", label: tr("Victoires / défaites par carte") },
 ];
 
 function setOpen(key: ChartKey, value: boolean) {
@@ -33,7 +34,7 @@ const tabOptions = buttons.map((btn) => ({ value: btn.key, label: btn.label, ico
 
 <template>
   <div class="flex flex-wrap items-center gap-2">
-    <span class="text-xs font-medium uppercase tracking-wide text-muted">Graphiques</span>
+    <span class="text-xs font-medium uppercase tracking-wide text-muted">{{ $tr(`Graphiques`) }}</span>
     <UiPillTabs
       :model-value="openChart ?? ''"
       :options="tabOptions"

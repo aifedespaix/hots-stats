@@ -293,8 +293,10 @@ through `formatTalentName`. French hero names: `app/data/hero-names.json` (`scri
 talent sync); French map names: `MAP_NAMES_FR` in `gameNames.ts` (add a map there when one ships; a test checks the
 catalog). **Search must match every language**: use `gameNameMatches(name, query)` for list filters,
 `gameNameAliases` for command-palette keywords, and `aliases: gameNameSearchText(name)` + `filter-fields` on a
-`USelectMenu` of heroes/maps. Interface copy is translated shell-first (`default.vue`'s nav) and the public pages
-(`publicI18n.ts`); the dashboard pages' French copy is still hard-coded.
+`USelectMenu` of heroes/maps. Interface copy: the public pages use `publicI18n.ts`; the dashboard writes French in the source and translates through
+`$tr("français", {param})` in templates / `useT()` in scripts (`Tr`/`identityTr` for pure utils), looked up in `UI_EN`
+(`app/utils/uiEn.ts`, key = the French text, `#ctx` suffix to disambiguate; a missing key falls back to French).
+`uiTranslations.test.ts` fails when a `$tr`/`tr` literal has no English entry -- add the key when you add copy. Admin pages stay French.
 
 ## Auth
 

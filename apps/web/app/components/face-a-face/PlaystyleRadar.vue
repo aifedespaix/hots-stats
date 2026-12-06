@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { FaceAFaceOverviewStats } from "@hots-stats/shared-types";
 import type { TooltipItem } from "chart.js";
 
@@ -29,7 +30,7 @@ const axes = computed<Axis[]>(() => {
 
   return [
     {
-      label: "Dégâts",
+      label: tr("Dégâts"),
       meRaw: meDamage,
       friendRaw: friendDamage,
       meDisplay: fmtNum(meDamage),
@@ -39,8 +40,8 @@ const axes = computed<Axis[]>(() => {
       label: "Survie",
       meRaw: 1 / Math.max(1, props.me.avgDeaths),
       friendRaw: 1 / Math.max(1, props.friend.avgDeaths),
-      meDisplay: `${formatAvg(props.me.avgDeaths)} morts/partie`,
-      friendDisplay: `${formatAvg(props.friend.avgDeaths)} morts/partie`,
+      meDisplay: tr("{n} morts/partie", { n: formatAvg(props.me.avgDeaths) }),
+      friendDisplay: tr("{n} morts/partie", { n: formatAvg(props.friend.avgDeaths) }),
     },
     {
       label: "Macro / XP",
@@ -123,7 +124,7 @@ const chartOptions = computed(() => ({
   <div class="rounded-lg border border-border bg-surface p-4">
     <div class="h-72 sm:h-80">
       <p v-if="!hasData" class="flex h-full items-center justify-center text-center text-sm text-muted">
-        Pas encore assez de parties pour comparer vos styles de jeu.
+        {{ $tr(`Pas encore assez de parties pour comparer vos styles de jeu.`) }}
       </p>
       <ChartsRadarChart v-else :data="chartData" :options="chartOptions" />
     </div>

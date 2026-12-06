@@ -22,7 +22,7 @@ useSeoMeta({
 
 <template>
   <div class="space-y-4">
-    <UiBackLink to="/players" label="Retour aux joueurs" />
+    <UiBackLink to="/players" :label="$tr(`Retour aux joueurs`)" />
     <PlayersProfileDetail :battletag="battletag" />
   </div>
 </template>

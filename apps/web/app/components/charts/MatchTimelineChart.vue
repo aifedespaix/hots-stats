@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import {
   buildMatchTimelineSummary,
   deathMarkerRadius,
@@ -73,7 +74,7 @@ const OVERVIEW_HEIGHT = 26;
 /** Below this a drag is a click, not a window selection. */
 const MIN_DRAG_SECONDS = 2;
 
-const labels = computed(() => timelineTeamLabels(props.allyTeam));
+const labels = computed(() => timelineTeamLabels(props.allyTeam, tr));
 
 const teamColors = computed<[string, string]>(() => {
   const ally = "rgb(" + ALLY_TEAM_RGB.join(", ") + ")";
@@ -252,7 +253,7 @@ const structureRows = computed(() => {
             y: center,
             size,
             color: teamColors.value[marker.team],
-            side: timelineStructureSideLabel(marker.team, props.allyTeam),
+            side: timelineStructureSideLabel(marker.team, props.allyTeam, tr),
             type: marker.structureType,
             typeLabel: structureTypeLabel(marker.structureType),
           };
@@ -280,11 +281,11 @@ const scrubVisible = computed(
 );
 const scrubX = computed(() => trackX(props.scrubSeconds));
 
-const summary = computed(() => buildMatchTimelineSummary(props.series, labels.value));
+const summary = computed(() => buildMatchTimelineSummary(props.series, labels.value, tr));
 const hasMarkers = computed(() => props.series.allDeaths.length > 0 || props.series.structures.length > 0);
 const showChart = computed(() => props.series.hasLevelData || props.series.lanes.length > 0);
 const ariaLabel = computed(() =>
-  props.series.hasLevelData ? summary.value : "Chronologie des morts et des structures de cette partie.",
+  props.series.hasLevelData ? summary.value : tr("Chronologie des morts et des structures de cette partie."),
 );
 
 // --- pointer handling: hover drives the cursor, drag selects a window ------
@@ -300,13 +301,13 @@ const wrap = ref<HTMLElement | null>(null);
  * the pointer is off the chart, which is what hides the card. */
 const hover = ref<{ x: number; y: number; width: number; height: number } | null>(null);
 
-const hoverComparison = computed(() => timelineComparison(props.series, props.scrubSeconds, labels.value));
+const hoverComparison = computed(() => timelineComparison(props.series, props.scrubSeconds, labels.value, tr));
 
 const hoverStructures = computed(() =>
   hoverComparison.value.structures.map((event) => ({
     key: event.team + "-" + event.structureType + "-" + event.atSeconds,
     label: structureTypeLabel(event.structureType),
-    side: timelineStructureSideLabel(event.team, props.allyTeam),
+    side: timelineStructureSideLabel(event.team, props.allyTeam, tr),
     color: teamColors.value[event.team],
   })),
 );
@@ -513,7 +514,7 @@ onBeforeUnmount(() => {
       v-if="!series.hasLevelData"
       state="empty"
       size="sm"
-      message="Données de niveau absentes pour cette partie : la courbe d'avance/retard ne peut pas être tracée (partie analysée avant l'extraction des niveaux, ou niveaux incomplets)."
+      :message="$tr(`Données de niveau absentes pour cette partie : la courbe d'avance/retard ne peut pas être tracée (partie analysée avant l'extraction des niveaux, ou niveaux incomplets).`)"
     />
 
     <svg
@@ -552,11 +553,11 @@ onBeforeUnmount(() => {
         <rect x="0" :y="LEAD_TOP" width="6" :height="LEAD_HALF" :fill="teamColors[0]" fill-opacity="0.85" />
         <rect x="0" :y="LEAD_MID" width="6" :height="LEAD_HALF" :fill="teamColors[1]" fill-opacity="0.85" />
         <text x="10" :y="LEAD_TOP + 14" :fill="teamColors[0]" font-size="10" font-weight="600">{{ labels.team0 }}</text>
-        <text x="10" :y="LEAD_TOP + 25" class="text-muted" fill="currentColor" font-size="9">en tête</text>
+        <text x="10" :y="LEAD_TOP + 25" class="text-muted" fill="currentColor" font-size="9">{{ $tr(`en tête`) }}</text>
         <text x="10" :y="LEAD_BOTTOM - 15" :fill="teamColors[1]" font-size="10" font-weight="600">{{ labels.team1 }}</text>
-        <text x="10" :y="LEAD_BOTTOM - 4" class="text-muted" fill="currentColor" font-size="9">en tête</text>
+        <text x="10" :y="LEAD_BOTTOM - 4" class="text-muted" fill="currentColor" font-size="9">{{ $tr(`en tête`) }}</text>
         <text :x="TRACK_LEFT" :y="LEAD_TOP - 8" class="text-muted" fill="currentColor" font-size="10">
-          avance en niveaux
+          {{ $tr(`avance en niveaux`) }}
         </text>
         <line
           :x1="TRACK_LEFT"
@@ -617,7 +618,7 @@ onBeforeUnmount(() => {
           :fill="teamColors[row.lane.team]"
           :fill-opacity="row.lane.isMe ? 1 : 0.75"
         >
-          {{ row.lane.heroName ?? row.lane.battletag }}<tspan v-if="row.lane.isMe"> (moi)</tspan>
+          {{ row.lane.heroName ?? row.lane.battletag }}<tspan v-if="row.lane.isMe"> {{ $tr(`(moi)`) }}</tspan>
         </text>
       </g>
 
@@ -695,7 +696,7 @@ onBeforeUnmount(() => {
               stroke="currentColor"
               stroke-width="1.4"
             />
-            <title>{{ marker.typeLabel }} détruit — {{ marker.side }}</title>
+            <title>{{ marker.typeLabel }} {{ $tr(`détruit —`) }} {{ marker.side }}</title>
           </g>
         </g>
         <text
@@ -707,7 +708,7 @@ onBeforeUnmount(() => {
           font-size="9"
           font-style="italic"
         >
-          aucune destruction de structure enregistrée pour cette partie
+          {{ $tr(`aucune destruction de structure enregistrée pour cette partie`) }}
         </text>
       </g>
 
@@ -770,7 +771,7 @@ onBeforeUnmount(() => {
     >
       <div class="flex items-baseline justify-between gap-2">
         <span class="font-mono font-semibold text-foreground">{{ formatDuration(scrubSeconds) }}</span>
-        <span v-if="!series.hasLevelData" class="text-[10px] text-muted">niveaux indisponibles</span>
+        <span v-if="!series.hasLevelData" class="text-[10px] text-muted">{{ $tr(`niveaux indisponibles`) }}</span>
       </div>
 
       <div v-if="series.hasLevelData" class="mt-1.5 space-y-1">
@@ -798,11 +799,11 @@ onBeforeUnmount(() => {
       >
         <div v-for="row in hoverStructures" :key="row.key" class="flex items-center gap-1.5">
           <span class="inline-block h-2 w-2 shrink-0 rounded-[2px]" :style="{ background: row.color }" />
-          <span class="truncate text-foreground">{{ row.label }} détruit</span>
+          <span class="truncate text-foreground">{{ row.label }} {{ $tr(`détruit`) }}</span>
           <span class="ml-auto shrink-0 text-muted">{{ row.side }}</span>
         </div>
         <p v-if="hoverComparison.deaths.length > 0" class="text-muted">
-          {{ hoverComparison.deaths.length }} mort{{ hoverComparison.deaths.length > 1 ? "s" : "" }} à cet instant
+          {{ hoverComparison.deaths.length }} {{ $tr(`mort`) }}{{ hoverComparison.deaths.length > 1 ? "s" : "" }} {{ $tr(`à cet instant`) }}
         </p>
       </div>
     </div>
@@ -814,7 +815,7 @@ onBeforeUnmount(() => {
       :viewBox="'0 0 ' + WIDTH + ' ' + OVERVIEW_HEIGHT"
       class="h-6 w-full shrink-0 cursor-ew-resize touch-pan-y select-none"
       role="img"
-      aria-label="Vue d'ensemble de la partie : courbe d'avance et morts par équipe. Glisser dans la fenêtre pour la déplacer, cliquer ailleurs pour la recentrer."
+      :aria-label="$tr(`Vue d'ensemble de la partie : courbe d'avance et morts par équipe. Glisser dans la fenêtre pour la déplacer, cliquer ailleurs pour la recentrer.`)"
       @pointerdown="onOverviewDown"
       @pointermove="onOverviewMove"
       @pointerup="onOverviewUp"
@@ -863,14 +864,14 @@ onBeforeUnmount(() => {
       </span>
       <span v-if="hasMarkers" class="flex items-center gap-1.5">
         <span class="h-2 w-2 rounded-full bg-current opacity-60" />
-        une mort, sur la ligne du joueur
+        {{ $tr(`une mort, sur la ligne du joueur`) }}
       </span>
       <span v-if="hasStructures" class="flex items-center gap-1.5">
         <span class="h-2 w-2 rounded-[2px] bg-current opacity-60" />
-        un carré = une structure détruite (créneaux = tour, arche = porte, anneau = cœur), sur la ligne de son camp
+        {{ $tr(`un carré = une structure détruite (créneaux = tour, arche = porte, anneau = cœur), sur la ligne de son camp`) }}
       </span>
-      <span v-if="!series.hasLevelData">courbe de niveaux indisponible pour cette partie</span>
-      <span class="hidden lg:ml-auto lg:inline">glisser = cadrer · molette = zoom · double-clic = toute la partie</span>
+      <span v-if="!series.hasLevelData">{{ $tr(`courbe de niveaux indisponible pour cette partie`) }}</span>
+      <span class="hidden lg:ml-auto lg:inline">{{ $tr(`glisser = cadrer · molette = zoom · double-clic = toute la partie`) }}</span>
     </div>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type {
   FriendRequestsResponse,
   FriendSearchResponse,
@@ -59,7 +60,7 @@ async function refreshAll() {
 }
 
 function extractError(err: unknown): string {
-  return (err as { data?: { error?: string } })?.data?.error ?? "Une erreur est survenue";
+  return (err as { data?: { error?: string } })?.data?.error ?? tr("Une erreur est survenue");
 }
 
 async function sendRequest(result: FriendSearchResult) {
@@ -153,9 +154,9 @@ async function confirmRemoveFriend() {
 <template>
   <div class="mx-auto max-w-3xl space-y-8">
     <div>
-      <h1 class="font-heading text-2xl font-semibold">Amis</h1>
+      <h1 class="font-heading text-2xl font-semibold">{{ $tr(`Amis`) }}</h1>
       <p class="mt-1 text-sm text-muted">
-        Ajoute des joueurs en ami pour consulter leurs statistiques complètes.
+        {{ $tr(`Ajoute des joueurs en ami pour consulter leurs statistiques complètes.`) }}
       </p>
     </div>
 
@@ -164,12 +165,12 @@ async function confirmRemoveFriend() {
     </p>
 
     <section class="space-y-3 rounded-lg border border-border bg-surface p-4 sm:p-6">
-      <h2 class="font-heading text-lg">Ajouter un ami</h2>
-      <UiSearchInput v-model="search" placeholder="Rechercher par BattleTag ou pseudo public" full-width />
+      <h2 class="font-heading text-lg">{{ $tr(`Ajouter un ami`) }}</h2>
+      <UiSearchInput v-model="search" :placeholder="$tr(`Rechercher par BattleTag ou pseudo public`)" full-width />
 
       <ul v-if="search.trim().length >= 2" class="divide-y divide-border">
-        <li v-if="searching" class="py-3 text-sm text-muted">Recherche...</li>
-        <li v-else-if="searchResults.length === 0" class="py-3 text-sm text-muted">Aucun joueur trouvé.</li>
+        <li v-if="searching" class="py-3 text-sm text-muted">{{ $tr(`Recherche...`) }}</li>
+        <li v-else-if="searchResults.length === 0" class="py-3 text-sm text-muted">{{ $tr(`Aucun joueur trouvé.`) }}</li>
         <li
           v-for="result in searchResults"
           :key="result.id"
@@ -197,7 +198,7 @@ async function confirmRemoveFriend() {
       v-if="(requestsData?.incoming.length ?? 0) > 0"
       class="space-y-3 rounded-lg border border-border bg-surface p-4 sm:p-6"
     >
-      <h2 class="font-heading text-lg">Demandes reçues</h2>
+      <h2 class="font-heading text-lg">{{ $tr(`Demandes reçues`) }}</h2>
       <ul class="divide-y divide-border">
         <li
           v-for="request in requestsData?.incoming"
@@ -212,7 +213,7 @@ async function confirmRemoveFriend() {
           </div>
           <div class="flex shrink-0 gap-2">
             <UButton size="sm" color="success" icon="i-heroicons-check" @click="acceptRequest(request.id)">
-              Accepter
+              {{ $tr(`Accepter`) }}
             </UButton>
             <UButton
               size="sm"
@@ -221,7 +222,7 @@ async function confirmRemoveFriend() {
               icon="i-heroicons-x-mark"
               @click="declineRequest(request.id)"
             >
-              Refuser
+              {{ $tr(`Refuser`) }}
             </UButton>
           </div>
         </li>
@@ -232,7 +233,7 @@ async function confirmRemoveFriend() {
       v-if="(requestsData?.outgoing.length ?? 0) > 0"
       class="space-y-3 rounded-lg border border-border bg-surface p-4 sm:p-6"
     >
-      <h2 class="font-heading text-lg">Demandes envoyées</h2>
+      <h2 class="font-heading text-lg">{{ $tr(`Demandes envoyées`) }}</h2>
       <ul class="divide-y divide-border">
         <li
           v-for="request in requestsData?.outgoing"
@@ -246,14 +247,14 @@ async function confirmRemoveFriend() {
             </p>
           </div>
           <UButton size="sm" variant="ghost" color="error" icon="i-heroicons-x-mark" @click="cancelRequest(request.id)">
-            Annuler
+            {{ $tr(`Annuler`) }}
           </UButton>
         </li>
       </ul>
     </section>
 
     <section class="space-y-3 rounded-lg border border-border bg-surface p-4 sm:p-6">
-      <h2 class="font-heading text-lg">Mes amis</h2>
+      <h2 class="font-heading text-lg">{{ $tr(`Mes amis`) }}</h2>
       <ul v-if="(friendsData?.friends.length ?? 0) > 0" class="divide-y divide-border">
         <li
           v-for="friend in friendsData?.friends"
@@ -274,7 +275,7 @@ async function confirmRemoveFriend() {
               variant="soft"
               icon="i-heroicons-user-circle"
             >
-              Profil
+              {{ $tr(`Profil`) }}
             </UButton>
             <UButton
               v-if="friend.battletag"
@@ -282,7 +283,7 @@ async function confirmRemoveFriend() {
               size="sm"
               icon="i-lucide-swords"
             >
-              Face-à-Face
+              {{ $tr(`Face-à-Face`) }}
             </UButton>
             <UButton
               size="sm"
@@ -294,20 +295,19 @@ async function confirmRemoveFriend() {
           </div>
         </li>
       </ul>
-      <p v-else class="py-4 text-center text-sm text-muted">Aucun ami pour le moment.</p>
+      <p v-else class="py-4 text-center text-sm text-muted">{{ $tr(`Aucun ami pour le moment.`) }}</p>
     </section>
 
     <UiConfirmModal
       v-model:open="removeModalOpen"
-      :title="`Retirer ${friendToRemove?.displayName ?? ''} de tes amis ?`"
-      confirm-label="Retirer"
+      :title="$tr(`Retirer {v} de tes amis ?`, { v: friendToRemove?.displayName ?? '' })"
+      :confirm-label="$tr(`Retirer`)"
       confirm-icon="i-heroicons-user-minus"
       :loading="removing"
       @confirm="confirmRemoveFriend"
     >
       <p class="text-sm text-muted">
-        Vous ne serez plus amis ni l'un ni l'autre. Tu pourras renvoyer une demande plus tard si tu changes
-        d'avis.
+        {{ $tr(`Vous ne serez plus amis ni l'un ni l'autre. Tu pourras renvoyer une demande plus tard si tu changes d'avis.`) }}
       </p>
     </UiConfirmModal>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { CoachInsightResult, CoachVerdict } from "~/types/coach";
 
 const props = defineProps<{ insight: CoachInsightResult }>();
@@ -10,7 +11,7 @@ const VERDICT_TONE: Record<CoachVerdict, "success" | "danger" | "info"> = {
   negative: "danger",
   neutral: "info",
 };
-const VERDICT_LABEL: Record<CoachVerdict, string> = { positive: "Positif", negative: "Négatif", neutral: "Neutre" };
+const VERDICT_LABEL: Record<CoachVerdict, string> = { positive: "Positif", negative: tr("Négatif"), neutral: "Neutre" };
 const VERDICT_ICON: Record<CoachVerdict, string> = {
   positive: "i-heroicons-check-circle",
   negative: "i-heroicons-exclamation-triangle",
@@ -54,7 +55,7 @@ const hiddenOccurrenceCount = computed(() =>
         :class="readyInsight ? VERDICT_PILL_CLASS[readyInsight.verdict] : 'bg-border/40 text-muted'"
       >
         <UIcon :name="readyInsight ? VERDICT_ICON[readyInsight.verdict] : 'i-heroicons-clock'" class="h-3 w-3" />
-        {{ readyInsight ? VERDICT_LABEL[readyInsight.verdict] : "Bientôt" }}
+        {{ readyInsight ? VERDICT_LABEL[readyInsight.verdict] : $tr(`Bientôt`) }}
       </span>
     </div>
 
@@ -73,13 +74,13 @@ const hiddenOccurrenceCount = computed(() =>
           <span v-if="occ.atLabel" class="shrink-0 font-mono text-foreground">{{ occ.atLabel }}</span>
           <span>{{ occ.detail }}</span>
         </li>
-        <li v-if="hiddenOccurrenceCount > 0" class="text-xs text-muted">+{{ hiddenOccurrenceCount }} autre(s)</li>
+        <li v-if="hiddenOccurrenceCount > 0" class="text-xs text-muted">+{{ hiddenOccurrenceCount }} {{ $tr(`autre(s)`) }}</li>
       </ul>
     </template>
     <p v-else-if="unavailableInsight" class="text-sm text-muted">{{ unavailableInsight.reason }}</p>
 
     <details class="mt-auto text-xs text-muted">
-      <summary class="cursor-pointer select-none hover:text-foreground">Comment c'est calculé ?</summary>
+      <summary class="cursor-pointer select-none hover:text-foreground">{{ $tr(`Comment c'est calculé ?`) }}</summary>
       <p class="mt-1.5 leading-snug">{{ insight.methodology }}</p>
     </details>
   </div>

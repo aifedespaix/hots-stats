@@ -1,0 +1,47 @@
+$ nuxt typecheck
+i Nuxt Icon server bundle mode is set to local
+[nuxt:icon] √ Nuxt Icon discovered local-installed 3 collections: heroicons, lucide, simple-icons
+
+ WARN  Duplicated imports "actions", the one from "/home/user/hots-stats/apps/web/app/stores/useAccountsStore.ts" has been ignored and "/home/user/hots-stats/apps/web/app/stores/useFormTrackerStore.ts" is used
+
+
+ WARN  Duplicated imports "PublicLocale", the one from "/home/user/hots-stats/apps/web/app/utils/publicI18n.ts" has been ignored and "/home/user/hots-stats/apps/web/app/utils/publicRoles.ts" is used
+
+i Nuxt Icon client bundle consist of 135 icons with 47.99KB(uncompressed) in size
+
+ WARN  Duplicated imports "actions", the one from "/home/user/hots-stats/apps/web/app/stores/useAccountsStore.ts" has been ignored and "/home/user/hots-stats/apps/web/app/stores/useFormTrackerStore.ts" is used
+
+
+ WARN  Duplicated imports "PublicLocale", the one from "/home/user/hots-stats/apps/web/app/utils/publicI18n.ts" has been ignored and "/home/user/hots-stats/apps/web/app/utils/publicRoles.ts" is used
+
+[Vue] Resolve plugin path failed: vue-router/volar/sfc-route-blocks Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './volar/sfc-route-blocks' is not defined by "exports" in /home/user/hots-stats/node_modules/vue-router/package.json
+    at exportsNotFound (node:internal/modules/esm/resolve:318:10)
+    at packageExportsResolve (node:internal/modules/esm/resolve:665:9)
+    at resolveExports (node:internal/modules/cjs/loader:664:36)
+    at Function._findPath (node:internal/modules/cjs/loader:731:31)
+    at Function._resolveFilename (node:internal/modules/cjs/loader:1415:27)
+    at resolve (node:internal/modules/helpers:157:19)
+    at CompilerOptionsResolver.addConfig (/home/user/hots-stats/node_modules/@vue/language-core/lib/compilerOptions.js:122:59)
+    at Object.createParsedCommandLine (/home/user/hots-stats/node_modules/@vue/language-core/lib/compilerOptions.js:65:26)
+    at /home/user/hots-stats/node_modules/vue-tsc/index.js:47:20
+    at Object.apply (/home/user/hots-stats/node_modules/@volar/typescript/lib/node/proxyCreateProgram.js:51:33) {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+}
+[Vue] Resolve plugin path failed: vue-router/volar/sfc-route-blocks Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './volar/sfc-route-blocks' is not defined by "exports" in /home/user/hots-stats/node_modules/vue-router/package.json
+    at exportsNotFound (node:internal/modules/esm/resolve:318:10)
+    at packageExportsResolve (node:internal/modules/esm/resolve:665:9)
+    at resolveExports (node:internal/modules/cjs/loader:664:36)
+    at Function._findPath (node:internal/modules/cjs/loader:731:31)
+    at Function._resolveFilename (node:internal/modules/cjs/loader:1415:27)
+    at resolve (node:internal/modules/helpers:157:19)
+    at CompilerOptionsResolver.addConfig (/home/user/hots-stats/node_modules/@vue/language-core/lib/compilerOptions.js:122:59)
+    at Object.createParsedCommandLine (/home/user/hots-stats/node_modules/@vue/language-core/lib/compilerOptions.js:65:26)
+    at /home/user/hots-stats/node_modules/vue-tsc/index.js:47:20
+    at Object.apply (/home/user/hots-stats/node_modules/@volar/typescript/lib/node/proxyCreateProgram.js:51:33) {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+}
+app/pages/players/index.vue(268,114): error TS2322: Type 'unknown' is not assignable to type 'string | number'.
+app/pages/players/index.vue(277,124): error TS2322: Type 'unknown' is not assignable to type 'string | number'.
+app/pages/session.vue(161,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SessionDeltaMetric'.
+app/pages/talents/index.vue(648,192): error TS2322: Type 'number | undefined' is not assignable to type 'string | number'.
+  Type 'undefined' is not assignable to type 'string | number'.

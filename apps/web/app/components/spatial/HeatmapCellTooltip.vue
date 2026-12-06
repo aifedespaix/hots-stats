@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 import type { EventRecap } from "~/utils/eventRecap";
 import type { HeatmapCellDetail } from "~/utils/heatmapCellDetails";
 import { formatClock } from "~/utils/heatmapCellDetails";
@@ -69,13 +70,13 @@ function shareLabel(share: number | null): string | null {
 }
 
 function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count > 1 ? "s" : ""}`;
+  return `${count} ${tr(noun)}${count > 1 ? "s" : ""}`;
 }
 
 /** "Kael'thas (ennemi) ← Raynor (allié)", the one line a hover must get right. */
 function headline(recap: EventRecap): string {
   if (recap.killers.length === 0) {
-    return `${recap.victimLabel} ← ${recap.killType === "other" ? "cause non-héroïque" : "sans tueur crédité"}`;
+    return `${recap.victimLabel} ← ${recap.killType === "other" ? tr("cause non-héroïque") : tr("sans tueur crédité")}`;
   }
   return `${recap.victimLabel} ← ${recap.killers.map((killer) => killer.label).join(" + ")}`;
 }
@@ -84,15 +85,15 @@ function headline(recap: EventRecap): string {
  * was on the map, and the level gap at that exact second. */
 function facts(recap: EventRecap): string {
   const parts: string[] = [];
-  if (recap.matchProgress !== null) parts.push(`${formatPercent(recap.matchProgress)} du match`);
-  parts.push(`${recap.teamState.allies.present} vs ${recap.teamState.enemies.present} sur le terrain`);
-  if (recap.proximity.known) parts.push(`${plural(recap.proximity.allies + recap.proximity.enemies, "héros")} à proximité`);
+  if (recap.matchProgress !== null) parts.push(tr("{n} du match", { n: formatPercent(recap.matchProgress) }));
+  parts.push(tr("{a} vs {b} sur le terrain", { a: recap.teamState.allies.present, b: recap.teamState.enemies.present }));
+  if (recap.proximity.known) parts.push(tr("{n} héros à proximité", { n: recap.proximity.allies + recap.proximity.enemies }));
   if (recap.advantage) {
     const lead = recap.advantage.lead;
     parts.push(`${lead > 0 ? "+" : ""}${formatTimelineLevel(lead)} niv`);
   }
-  if (recap.isFirstDeath) parts.push("1re mort de la partie");
-  if (recap.staggerDelaySeconds !== null) parts.push(`décalé de ${recap.staggerDelaySeconds} s`);
+  if (recap.isFirstDeath) parts.push(tr("1re mort de la partie"));
+  if (recap.staggerDelaySeconds !== null) parts.push(tr("décalé de {n} s", { n: recap.staggerDelaySeconds }));
   return parts.join(" · ");
 }
 </script>
@@ -138,7 +139,7 @@ function facts(recap: EventRecap): string {
           <span class="block">{{ headline(recap) }}</span>
           <span class="block text-muted">{{ facts(recap) }}</span>
         </li>
-        <li v-if="hiddenRecaps > 0" class="text-muted">+{{ hiddenRecaps }} autre{{ hiddenRecaps > 1 ? "s" : "" }}</li>
+        <li v-if="hiddenRecaps > 0" class="text-muted">+{{ hiddenRecaps }} {{ $tr(`autre`) }}{{ hiddenRecaps > 1 ? "s" : "" }}</li>
       </ul>
 
       <!-- Fallback for a caller that only has the cell detail (no per-event
@@ -152,15 +153,15 @@ function facts(recap: EventRecap): string {
           <span class="font-mono">{{ formatClock(event.atSeconds) }}</span> {{ event.text }}
         </li>
         <li v-if="detail.eventsHidden > 0" class="text-muted">
-          +{{ detail.eventsHidden }} autre{{ detail.eventsHidden > 1 ? "s" : "" }}
+          +{{ detail.eventsHidden }} {{ $tr(`autre`) }}{{ detail.eventsHidden > 1 ? "s" : "" }}
         </li>
       </ul>
 
-      <p v-if="visibleRecaps.length > 0" class="text-muted">Clic pour le détail complet.</p>
+      <p v-if="visibleRecaps.length > 0" class="text-muted">{{ $tr(`Clic pour le détail complet.`) }}</p>
     </div>
 
     <p v-if="matchCount && matchCount > 0" class="mt-1 text-muted">
-      Sur {{ plural(matchCount, "partie") }}
+      {{ $tr(`Sur`) }} {{ plural(matchCount, $tr(`partie`)) }}
     </p>
   </div>
 </template>

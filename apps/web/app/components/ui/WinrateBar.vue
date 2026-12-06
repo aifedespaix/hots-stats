@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const tr = useT();
 const props = withDefaults(
   defineProps<{
     winrate: number;
@@ -24,7 +25,7 @@ const toneBgClass = computed(() =>
 const toneTextClass = computed(() => TONE_TEXT_CLASS[tone.value]);
 // Redundant glyph so the win/loss side never relies on colour alone (F3).
 const glyph = computed(() => (tone.value === "default" ? null : winrateGlyph(props.winrate, props.baseline)));
-const ariaLabel = computed(() => `Taux de victoire : ${formatPercent(props.winrate)}`);
+const ariaLabel = computed(() => tr("Taux de victoire : {n}", { n: formatPercent(props.winrate) }));
 
 const segment = computed(() => {
   const pct = props.winrate * 100;

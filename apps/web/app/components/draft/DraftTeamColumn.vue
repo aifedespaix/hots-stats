@@ -73,19 +73,19 @@ function onPick(slot: DraftPlayerSlot, battletag: string) {
           <template v-if="slot.status === 'unreadable' || !slot.rawName">
             <p class="flex items-center gap-1.5 text-sm italic text-muted">
               <UIcon name="i-heroicons-eye-slash" class="h-3.5 w-3.5" />
-              Illisible
+              {{ $tr(`Illisible`) }}
             </p>
           </template>
           <template v-else>
             <p class="flex items-center gap-1.5 truncate text-sm font-medium" :class="isSelected(slot) ? 'text-brand' : ''">
               <span class="truncate">{{ slot.rawName }}</span>
-              <span v-if="isSelf(slot)" class="text-[10px] font-normal uppercase tracking-wide text-muted">(toi)</span>
+              <span v-if="isSelf(slot)" class="text-[10px] font-normal uppercase tracking-wide text-muted">{{ $tr(`(toi)`) }}</span>
               <PlayersAnnotationBadges v-if="slot.effectiveBattletag" :battletag="slot.effectiveBattletag" />
               <NuxtLink
                 v-if="slot.effectiveBattletag"
                 :to="playerAccountUrl(slot.effectiveBattletag)"
                 class="shrink-0 text-muted transition-colors hover:text-brand"
-                title="Ouvrir le compte de ce joueur"
+                :title="$tr(`Ouvrir le compte de ce joueur`)"
                 @click.stop
                 @keydown.enter.stop
               >
@@ -93,12 +93,12 @@ function onPick(slot: DraftPlayerSlot, battletag: string) {
               </NuxtLink>
             </p>
             <p v-if="needsPicking(slot) && slot.candidates.length === 0" class="text-[11px] text-muted">
-              Joueur inconnu
+              {{ $tr(`Joueur inconnu`) }}
             </p>
             <div v-if="needsPicking(slot)" class="mt-1 flex max-w-[180px] items-center gap-1">
               <DraftPseudoCombobox
                 :seed-candidates="slot.candidates"
-                placeholder="Quel battletag ?"
+                :placeholder="$tr(`Quel battletag ?`)"
                 @pick="onPick(slot, $event)"
               />
             </div>
