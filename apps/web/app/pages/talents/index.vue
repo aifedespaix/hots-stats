@@ -157,6 +157,9 @@ const heroLastChange = computed(() => heroLastTalentChange(heroTalentFile.value)
 const sinceHeroChange = ref(route.query.since === "change");
 const minBuild = computed(() => (sinceHeroChange.value && heroLastChange.value ? buildOfVersion(heroLastChange.value) : null));
 
+/** A talent whose winrate on the chosen map differs from all maps by this much gets a ▲/▼ badge. */
+const MAP_EFFECT_POINTS = 0.05;
+
 /** Below this many analyzed games, every recommendation is fragile. */
 const LOW_SAMPLE_GAMES = 50;
 
@@ -518,6 +521,10 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
               <span v-if="orderedPins.length > 0" class="text-xs text-muted">(avec les talents épinglés)</span>
             </template>
           </div>
+          <p v-if="analyzerData?.lastPlayedAt" class="text-xs text-muted">
+            Dernière partie analysée : {{ formatDate(analyzerData.lastPlayedAt) }}<template v-if="analyzerData.latestGameVersion">
+              (patch {{ patchLabel(analyzerData.latestGameVersion) }})</template>
+          </p>
           <div v-if="heroLastChange" class="flex flex-wrap items-center gap-2 text-xs text-muted">
             <span>Versions :</span>
             <UiPillTabs
@@ -577,6 +584,7 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
               :recommended="analyzerData.recommendedBuild"
               :builds="analyzerData.topBuilds"
               :baseline="analyzerData.winrate"
+              :habits="analyzerData.yourPicks"
               :hero-name="selectedHeroName"
               @apply="applyBuild"
             />
@@ -629,6 +637,19 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
                         <span class="mt-1 flex items-center justify-between font-mono text-[11px] text-muted">
                           <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks, analyzerData.winrate)]">{{ formatPercent(option.winrate) }} win</span>
                           <span>{{ formatPercent(option.pickRate) }} · {{ option.picks }}</span>
+                        </span>
+                        <span
+                          v-if="option.winrateAllMaps !== undefined && mapId"
+                          class="mt-1 flex items-center justify-between font-mono text-[10px] text-muted"
+                          :title="`Même talent sur toutes les cartes : ${formatPercent(option.winrateAllMaps)} sur ${option.picksAllMaps} parties. ▲/▼ = écart en points sur cette carte.`"
+                        >
+                          <span>partout {{ formatPercent(option.winrateAllMaps) }}</span>
+                          <span
+                            v-if="option.picks >= MIN_GAMES_FOR_WINRATE_TONE && Math.abs(option.winrate - option.winrateAllMaps) >= MAP_EFFECT_POINTS"
+                            :class="option.winrate > option.winrateAllMaps ? 'text-success' : 'text-danger'"
+                          >
+                            {{ option.winrate > option.winrateAllMaps ? "▲" : "▼" }}{{ Math.abs(Math.round((option.winrate - option.winrateAllMaps) * 100)) }}
+                          </span>
                         </span>
                         <span class="mt-1 flex items-center justify-between text-[10px]">
                           <span v-if="!option.reliable" class="text-accent">peu de parties</span>

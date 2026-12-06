@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { TalentTier } from "@hots-stats/shared-types";
-import { type PlayedPath, rankCompleteBuilds, recommendBuild } from "./talent-builds";
+import { type PlayedPath, habitualPicks, rankCompleteBuilds, recommendBuild } from "./talent-builds";
 
 const TIERS: TalentTier[] = [1, 4, 7, 10, 13, 16, 20];
 
@@ -74,5 +74,14 @@ describe("recommendBuild", () => {
     expect(build.picks[0]).toMatchObject({ talentId: "A1", conditional: true, games: 10 });
     expect(build.picks[1]).toMatchObject({ conditional: false });
     expect(build.picks[6]).toMatchObject({ talentId: "A20", games: 11, conditional: false });
+  });
+});
+
+describe("habitualPicks", () => {
+  test("most-picked talent per tier with its share and winrate", () => {
+    const habits = habitualPicks([...games("AAAAAA-", 6, 2), ...games("BBBBBBB", 1, 1)]);
+    expect(habits[0]).toEqual({ tier: 1, talentId: "A1", talentName: "A1", games: 8, share: 0.8, winrate: 0.75 });
+    expect(habits[6]).toMatchObject({ tier: 20, talentId: "B20", games: 2, share: 1 });
+    expect(habitualPicks([])).toEqual([]);
   });
 });

@@ -62,6 +62,7 @@ export const talentAnalyzerRoute = new Hono<Env>()
     heroId,
     mapId,
     scope: withStatsScope(c.get("scope"), scope, user.heroStatsScope),
+    personalScope: c.get("scope"),
     mode,
     pins: parsePins(pins),
     minGames: minGames ?? TALENT_ANALYZER_MIN_GAMES_DEFAULT,

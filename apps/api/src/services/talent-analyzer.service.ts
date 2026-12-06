@@ -10,7 +10,7 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type Scope, scopeConditions } from "../lib/account-selection";
-import { type PlayedPath, rankCompleteBuilds, recommendBuild } from "../lib/talent-builds";
+import { type PlayedPath, habitualPicks, rankCompleteBuilds, recommendBuild } from "../lib/talent-builds";
 import { wilsonLowerBound } from "../lib/wilson";
 
 export interface TalentAnalyzerParams {
@@ -18,6 +18,8 @@ export interface TalentAnalyzerParams {
   mapId?: string;
   /** Personal (BattleTag set) or global -- see lib/account-selection.ts. */
   scope: Scope;
+  /** The player's own accounts (the active account selection), for `yourPicks` whatever `scope` is. */
+  personalScope: Scope;
   mode?: GameMode[];
   pins: TalentAnalyzerPin[];
   minGames: number;
@@ -33,21 +35,33 @@ export interface TalentAnalyzerParams {
  * a tier-1 row and a tier-4 row to exist for the same match player, not
  * just any two talent_picks rows.
  */
-async function getPopulationMatchPlayerIds(params: TalentAnalyzerParams): Promise<string[]> {
-  const conditions = scopeConditions([eq(matchPlayers.heroId, params.heroId)], params.scope, matchPlayers.battletag);
-  if (params.mapId) conditions.push(eq(matches.mapId, params.mapId));
+interface PopulationRow {
+  id: string;
+  playedAt: Date;
+  gameVersion: string | null;
+}
+
+async function getPopulation(
+  params: TalentAnalyzerParams,
+  overrides: { scope?: Scope; mapId?: string | undefined; pins?: TalentAnalyzerPin[] } = {},
+): Promise<PopulationRow[]> {
+  const scope = overrides.scope ?? params.scope;
+  const mapId = "mapId" in overrides ? overrides.mapId : params.mapId;
+  const pins = overrides.pins ?? params.pins;
+  const conditions = scopeConditions([eq(matchPlayers.heroId, params.heroId)], scope, matchPlayers.battletag);
+  if (mapId) conditions.push(eq(matches.mapId, mapId));
   if (params.mode && params.mode.length > 0) conditions.push(inArray(matches.gameMode, params.mode));
   if (params.minBuild !== undefined) {
     conditions.push(sql`nullif(split_part(${matches.gameVersion}, '.', 4), '')::int >= ${params.minBuild}`);
   }
 
   let query = db
-    .select({ id: matchPlayers.id })
+    .select({ id: matchPlayers.id, playedAt: matches.playedAt, gameVersion: matches.gameVersion })
     .from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
     .$dynamic();
 
-  for (const pin of params.pins) {
+  for (const pin of pins) {
     const pinnedPick = alias(talentPicks, `pin_tier_${pin.tier}`);
     query = query.innerJoin(
       pinnedPick,
@@ -55,8 +69,7 @@ async function getPopulationMatchPlayerIds(params: TalentAnalyzerParams): Promis
     );
   }
 
-  const rows = await query.where(and(...conditions));
-  return rows.map((row) => row.id);
+  return query.where(and(...conditions));
 }
 
 async function getTiers(matchPlayerIds: string[], minGames: number): Promise<TalentAnalyzerTier[]> {
@@ -134,10 +147,39 @@ async function getPlayedPaths(matchPlayerIds: string[]): Promise<PlayedPath[]> {
   return winners.map((row) => ({ picks: picksByMatchPlayer.get(row.id) ?? [], won: row.winner }));
 }
 
+function newestGame(rows: readonly PopulationRow[]): PopulationRow | null {
+  return rows.reduce<PopulationRow | null>((newest, row) => (!newest || row.playedAt > newest.playedAt ? row : newest), null);
+}
+
+/** Hero + map: each option's winrate on every map (same pins and filters), attached as `winrateAllMaps`. */
+async function attachAllMapsWinrates(params: TalentAnalyzerParams, tiers: TalentAnalyzerTier[]): Promise<TalentAnalyzerTier[]> {
+  const allMaps = await getPopulation(params, { mapId: undefined });
+  const allMapsTiers = await getTiers(
+    allMaps.map((row) => row.id),
+    params.minGames,
+  );
+  const byKey = new Map(allMapsTiers.flatMap((tier) => tier.options.map((option) => [`${tier.tier}:${option.talentId}`, option] as const)));
+  return tiers.map((tier) => ({
+    ...tier,
+    options: tier.options.map((option) => {
+      const everywhere = byKey.get(`${tier.tier}:${option.talentId}`);
+      return everywhere ? { ...option, winrateAllMaps: everywhere.winrate, picksAllMaps: everywhere.picks } : option;
+    }),
+  }));
+}
+
 export async function getTalentAnalysis(params: TalentAnalyzerParams): Promise<TalentAnalyzerResponse> {
-  const matchPlayerIds = await getPopulationMatchPlayerIds(params);
-  const [tiers, paths] = await Promise.all([getTiers(matchPlayerIds, params.minGames), getPlayedPaths(matchPlayerIds)]);
+  const population = await getPopulation(params);
+  const matchPlayerIds = population.map((row) => row.id);
+  const [baseTiers, paths, yourPaths] = await Promise.all([
+    getTiers(matchPlayerIds, params.minGames),
+    getPlayedPaths(matchPlayerIds),
+    // The player's own games: same hero/map/mode/version, no pins.
+    getPopulation(params, { scope: params.personalScope, pins: [] }).then((rows) => getPlayedPaths(rows.map((row) => row.id))),
+  ]);
+  const tiers = params.mapId ? await attachAllMapsWinrates(params, baseTiers) : baseTiers;
   const wins = paths.filter((path) => path.won).length;
+  const newest = newestGame(population);
 
   return {
     gamesPlayed: matchPlayerIds.length,
@@ -145,5 +187,8 @@ export async function getTalentAnalysis(params: TalentAnalyzerParams): Promise<T
     tiers,
     recommendedBuild: recommendBuild(paths, params.minGames),
     topBuilds: rankCompleteBuilds(paths, params.minGames),
+    yourPicks: yourPaths.length > 0 ? habitualPicks(yourPaths) : null,
+    lastPlayedAt: newest ? newest.playedAt.toISOString() : null,
+    latestGameVersion: newest?.gameVersion ?? null,
   };
 }

@@ -1,6 +1,7 @@
 import {
   TALENT_TIERS,
   type TalentAnalyzerBuild,
+  type TalentAnalyzerHabit,
   type TalentAnalyzerRecommendedBuild,
   type TalentAnalyzerRecommendedPick,
   type TalentTier,
@@ -131,4 +132,33 @@ export function recommendBuild(paths: readonly PlayedPath[], minGames: number): 
     picks,
     exact: exactGames.length > 0 ? { gamesPlayed: exactGames.length, winrate: exactWins / exactGames.length } : null,
   };
+}
+
+/** The most-picked talent at each tier (ties: the better winrate), with its share of the games picking at that tier. */
+export function habitualPicks(paths: readonly PlayedPath[]): TalentAnalyzerHabit[] {
+  const habits: TalentAnalyzerHabit[] = [];
+  for (const tier of TALENT_TIERS) {
+    const tallies = new Map<string, OptionTally>();
+    let total = 0;
+    for (const path of paths) {
+      const pick = path.picks.find((p) => p.tier === tier);
+      if (!pick) continue;
+      total += 1;
+      const tally = tallies.get(pick.talentId) ?? { talentId: pick.talentId, talentName: pick.talentName, games: 0, wins: 0 };
+      tally.games += 1;
+      if (path.won) tally.wins += 1;
+      tallies.set(pick.talentId, tally);
+    }
+    const top = [...tallies.values()].sort((a, b) => b.games - a.games || b.wins / b.games - a.wins / a.games)[0];
+    if (!top) continue;
+    habits.push({
+      tier,
+      talentId: top.talentId,
+      talentName: top.talentName,
+      games: top.games,
+      share: top.games / total,
+      winrate: top.wins / top.games,
+    });
+  }
+  return habits;
 }

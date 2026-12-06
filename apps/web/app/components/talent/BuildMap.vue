@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TalentAnalyzerBuild, TalentAnalyzerRecommendedBuild } from "@hots-stats/shared-types";
+import type { TalentAnalyzerBuild, TalentAnalyzerHabit, TalentAnalyzerRecommendedBuild } from "@hots-stats/shared-types";
 import type { BuildPick } from "~/utils/buildVariants";
 import type { Tone } from "~/utils/tone";
 
@@ -17,16 +17,25 @@ const props = withDefaults(
     /** The analyzed games' winrate. */
     baseline: number;
     heroName: string;
+    /** The player's own most-picked talent per tier, to compare with the recommendation. */
+    habits?: TalentAnalyzerHabit[] | null;
     maxBuilds?: number;
     initialVariants?: number;
   }>(),
-  { maxBuilds: 8, initialVariants: 3 },
+  { maxBuilds: 8, initialVariants: 3, habits: null },
 );
 const emit = defineEmits<{ apply: [build: { picks: BuildPick[] }] }>();
 
 const view = computed(() => buildVariants(props.recommended.picks, props.builds.slice(0, props.maxBuilds), props.baseline));
 /** The recommended build's per-tier numbers, aligned with `view.tiers`. */
 const steps = computed(() => view.value.tiers.map((tier) => props.recommended.picks.find((pick) => pick.tier === tier) ?? null));
+
+/** The player's habit at each tier of `view.tiers` (null when they never picked there). */
+const habitSteps = computed(() => view.value.tiers.map((tier) => props.habits?.find((habit) => habit.tier === tier) ?? null));
+const habitMatches = computed(
+  () => habitSteps.value.filter((habit, index) => habit && habit.talentId === view.value.referencePicks[index]?.talentId).length,
+);
+const habitTiers = computed(() => habitSteps.value.filter(Boolean).length);
 
 const showAll = ref(false);
 watch(
@@ -76,6 +85,11 @@ function plural(n: number, word: string) {
             </template>
             <template v-else>Jamais joué exactement tel quel dans ces parties.</template>
           </p>
+          <p v-if="habitTiers > 0" class="text-xs">
+            <span class="text-muted">Tes habitudes :</span>
+            <span class="font-medium">{{ habitMatches }} palier{{ habitMatches > 1 ? "s" : "" }} sur {{ habitTiers }}</span>
+            <span class="text-muted"> comme ce build.</span>
+          </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <TalentBuildCodeButton :hero-name="heroName" :picks="picksOf(recommended.picks)" label="Copier le code" size="sm" />
@@ -104,6 +118,24 @@ function plural(n: number, word: string) {
             </span>
           </template>
           <span v-else class="text-sm text-muted">--</span>
+          <template v-if="habitSteps[index]">
+            <span
+              v-if="habitSteps[index]!.talentId === pick?.talentId"
+              class="flex items-center gap-1 text-[11px] text-success"
+              :title="`Tu le prends dans ${formatPercent(habitSteps[index]!.share)} de tes parties`"
+            >
+              <UIcon name="i-heroicons-check" class="h-3 w-3" />ton choix ({{ formatPercent(habitSteps[index]!.share) }})
+            </span>
+            <span
+              v-else
+              class="flex flex-col gap-0.5 border-t border-border pt-1.5 text-[11px] text-muted"
+              :title="`Ton choix le plus fréquent : ${formatPercent(habitSteps[index]!.share)} de tes parties, ${formatPercent(habitSteps[index]!.winrate)} de victoires`"
+            >
+              <span>Toi, le plus souvent :</span>
+              <UiTalentLabel class="font-medium text-foreground" wrap no-tooltip :talent-name="habitSteps[index]!.talentId" :hero-name="heroName" :size="16" />
+              <span class="font-mono">{{ formatPercent(habitSteps[index]!.share) }} de tes parties</span>
+            </span>
+          </template>
         </li>
       </ol>
     </section>
