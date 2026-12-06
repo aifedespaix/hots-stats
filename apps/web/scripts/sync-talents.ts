@@ -18,6 +18,9 @@ import sharp from "sharp";
  *  - public/images/talents/<iconSlug>.webp: each icon, 48px WebP.
  * so the app never hotlinks a third-party host at runtime. Re-run when a
  * patch adds talents; unknown keys keep falling back to the spaced-out key.
+ * This rewrites the catalog from scratch: run scripts/sync-talent-details.ts
+ * after it (`bun run sync:talents` runs both), which adds French names,
+ * descriptions and the talents heroes-talents doesn't know yet.
  *
  *   bun run scripts/sync-talents.ts
  */

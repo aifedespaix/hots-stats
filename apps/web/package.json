@@ -10,7 +10,9 @@
     "typecheck": "nuxt typecheck",
     "test": "nuxt prepare && vitest run",
     "generate:og": "bun run scripts/generate-og.ts",
-    "mirror:hero-images": "bun run scripts/mirror-hero-images.ts"
+    "mirror:hero-images": "bun run scripts/mirror-hero-images.ts",
+    "sync:talents": "bun run scripts/sync-talents.ts && bun run scripts/sync-talent-details.ts",
+    "sync:talent-details": "bun run scripts/sync-talent-details.ts"
   },
   "dependencies": {
     "@hots-stats/shared-types": "workspace:*",

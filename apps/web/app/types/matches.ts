@@ -63,6 +63,8 @@ export interface MatchDetailResponse {
     mapId: string;
     mapName: string;
     region: string;
+    /** "2.55.17.97650"; null for a match ingested before PARSER_VERSION 1.5 (talent tooltips then can't tell if a talent changed since). */
+    gameVersion: string | null;
   };
   /**
    * `false` when this match was parsed before a known stats-corrupting

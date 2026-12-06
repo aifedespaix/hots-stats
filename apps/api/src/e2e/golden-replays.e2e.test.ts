@@ -72,6 +72,7 @@ interface MatchDetail {
     gameMode: string;
     mapId: string;
     region: string;
+    gameVersion: string | null;
     parserVersion: string;
   };
   statsReliable: boolean;
@@ -164,6 +165,7 @@ maybe("golden replays: POST /ingest -> GET /matches/:id (database)", () => {
         gameMode: snapshot.gameMode,
         mapId: snapshot.map,
         region: snapshot.region,
+        gameVersion: payload.gameVersion ?? null,
         parserVersion: payload.parserVersion,
       });
       expect(new Date(detail.match.playedAt).toISOString()).toBe(snapshot.playedAt);

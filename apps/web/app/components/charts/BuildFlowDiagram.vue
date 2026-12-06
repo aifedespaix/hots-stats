@@ -186,9 +186,11 @@ const edgePaths = computed(() =>
     .filter((e): e is NonNullable<typeof e> => e !== null),
 );
 
+const { primary: talentLang } = useTalentLanguage();
+
 const nodeShapes = computed(() =>
   [...layout.value.nodes.values()].map((node) => {
-    const label = formatTalentName(node.talentName, props.heroName);
+    const label = formatTalentName(node.talentName, props.heroName, talentLang.value);
     return {
       key: node.key,
       x: node.x - NODE_W / 2,

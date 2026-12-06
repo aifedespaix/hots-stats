@@ -247,3 +247,23 @@ h1, h2, h3, h4, h5, h6 {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Talent tooltips (components/talent/TooltipCard.vue): the game's colored
+ * spans, mapped to theme colors by scripts/talent-data.ts's gameTextToHtml
+ * (the raw game colors are unreadable on the light theme).
+ */
+.talent-text .tt-num {
+  color: oklch(var(--raw-info));
+  font-weight: 600;
+}
+.talent-text .tt-quest {
+  color: oklch(var(--raw-accent));
+  font-weight: 600;
+}
+.talent-text .tt-hl {
+  color: oklch(var(--raw-primary));
+}
+.talent-text .tt-warn {
+  color: oklch(var(--raw-danger));
+}
