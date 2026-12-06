@@ -24,6 +24,7 @@
 | `/meta` | Vue d'ensemble : parties, joueurs, héros joués, durée moyenne, héros les plus joués, meilleurs winrates (Wilson, min. 20 parties), répartition par mode. | oui |
 | `/meta/heros` | Tier list : winrate, popularité (% des parties), KDA, participation aux kills, tri/recherche/filtre rôle. | oui |
 | `/meta/heros/:slug` | Fiche héros : stats, build le plus joué (+ code de build), **arbre de talents avec descriptions FR rendues côté serveur**, matchups, winrate par carte, héros du même rôle (maillage interne). | oui (même à 0 partie : les talents suffisent) |
+| `/meta/heros/:slug/contre/:adversaire` | « Alarak contre Anduin » : winrate, KDA et participation aux kills du héros face à cet adversaire, écart à son winrate habituel, lien vers le point de vue inverse. Liées depuis la fiche héros (« X contre chaque héros »). | seulement à partir de 20 parties (sinon `noindex`) ; le sitemap ne liste que ces paires-là |
 | `/meta/roles/:role` | « Meilleurs tanks / soigneurs / ... » : intro rédigée, podium (Wilson, min. 20 parties), tableau des héros du rôle. Slugs FR : `tank`, `bagarreur`, `assassin-distance`, `assassin-melee`, `soigneur`, `soutien`. | oui |
 | `/meta/cartes` | Toutes les cartes : parties, durée moyenne. | oui |
 | `/meta/cartes/:mapId` | Meilleurs héros en classé sur la carte (borne de Wilson, min. 10 parties). | oui si au moins une partie, sinon `noindex` |
@@ -55,6 +56,5 @@ Pages volontairement **non** publiées : historique et détail des parties (`/ma
 
 - **Volume de données** : avec peu de parties, winrates et matchups sont bruités (les seuils minimums et la mention « échantillon faible » limitent la casse). Le SEO des fiches héros repose d'abord sur les talents en français ; plus il y aura de parties, plus les pages auront de valeur.
 - Page « Patch notes / changements de talents » à partir de `changedIn` (contenu frais, requêtes « patch HotS »).
-- Pages « Héros X contre héros Y » ou « meilleurs héros [rôle] » une fois l'échantillon suffisant.
 - Version anglaise (`/en/...` + `hreflang`) : les noms/descriptions EN des talents sont déjà disponibles.
 - Mesurer les Core Web Vitals (Lighthouse / PageSpeed) sur la landing et une fiche héros.

@@ -37,6 +37,13 @@ export default defineEventHandler(async (event) => {
       changefreq: "weekly" as const,
       priority: 0.8,
     })),
+    // Only pairs with enough games: the others are noindex (thin page).
+    ...(data?.matchups ?? []).map((pair) => ({
+      path: publicPaths.versus(pair.heroId, pair.opponentId),
+      lastmod: last,
+      changefreq: "weekly" as const,
+      priority: 0.5,
+    })),
     // Unplayed maps are noindex (thin page): not listed.
     ...(data?.maps ?? [])
       .filter((map) => map.lastPlayedAt !== null)

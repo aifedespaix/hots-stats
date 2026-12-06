@@ -183,15 +183,40 @@ useJsonLd(() =>
           title="Meilleurs matchups"
           tone="success"
           :entries="data!.matchups.bestMatchups"
+          :link-for="(entry) => publicPaths.versus(heroId, entry.heroId)"
           empty-message="Pas encore assez de parties pour dégager un matchup fiable."
         />
         <HeroesHeroMatchupList
           title="Pires matchups"
           tone="danger"
           :entries="data!.matchups.worstMatchups"
+          :link-for="(entry) => publicPaths.versus(heroId, entry.heroId)"
           empty-message="Pas encore assez de parties pour dégager une faiblesse fiable."
         />
       </div>
+    </section>
+
+    <section v-if="data!.opponents.length > 0" aria-labelledby="opponents-title">
+      <h2 id="opponents-title" class="font-heading text-xl font-medium">{{ hero.heroName }} contre chaque héros</h2>
+      <p class="mt-1 text-sm text-muted">
+        Winrate de {{ hero.heroName }} quand ce héros est dans l'équipe adverse, comparé à son winrate habituel
+        ({{ formatPercent(data!.matchups.baselineWinrate) }}). Adversaires rencontrés au moins {{ PUBLIC_META_MIN_GAMES }} fois.
+      </p>
+      <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <li v-for="entry in data!.opponents" :key="entry.heroId">
+          <NuxtLink
+            :to="publicPaths.versus(heroId, entry.heroId)"
+            class="flex items-center gap-3 rounded-lg border border-border bg-surface p-2.5 text-sm hover:border-brand"
+          >
+            <HeroesHeroAvatar :hero-id="entry.heroId" :name="entry.heroName" :role="entry.heroRole" :size="28" />
+            <span class="min-w-0 flex-1 truncate">contre {{ entry.heroName }}</span>
+            <span class="font-mono text-xs" :class="entry.deltaWinrate >= 0 ? 'text-success' : 'text-danger'">
+              {{ formatSignedPercent(entry.deltaWinrate) }}
+            </span>
+            <span class="w-16 text-right font-mono text-xs text-muted">{{ entry.gamesPlayed }} p.</span>
+          </NuxtLink>
+        </li>
+      </ul>
     </section>
 
     <section v-if="data!.maps.length > 0" aria-labelledby="maps-title">

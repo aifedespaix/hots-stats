@@ -137,6 +137,7 @@ export const publicPaths = {
   meta: "/meta",
   heroes: "/meta/heros",
   hero: (heroId: string) => `/meta/heros/${heroId}`,
+  versus: (heroId: string, opponentId: string) => `/meta/heros/${heroId}/contre/${opponentId}`,
   role: (slug: string) => `/meta/roles/${slug}`,
   maps: "/meta/cartes",
   map: (mapId: string) => `/meta/cartes/${mapId}`,

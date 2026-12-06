@@ -90,6 +90,19 @@ export interface PublicHeroDetailResponse {
     worstMatchups: HeroMatchupEntry[];
   };
   maps: PublicHeroMapStats[];
+  /** Every opponent faced at least PUBLIC_META_MIN_GAMES times, best delta
+   * first: each one has an indexable "X contre Y" page. */
+  opponents: HeroMatchupEntry[];
+}
+
+export interface PublicHeroVersusResponse {
+  mode: PublicMetaMode;
+  hero: PublicHeroStats;
+  opponent: PublicHeroStats;
+  /** `hero`'s games with `opponent` on the enemy team, deltas vs `hero`'s own
+   * baseline; null when they never met in this mode. */
+  matchup: HeroMatchupEntry | null;
+  baselineWinrate: number;
 }
 
 export interface PublicMapStats {
@@ -115,6 +128,8 @@ export interface PublicMapDetailResponse {
 
 export interface PublicSitemapResponse {
   heroes: { heroId: string; lastPlayedAt: string | null }[];
+  /** Hero pairs (hero, enemy) that met at least PUBLIC_META_MIN_GAMES times. */
+  matchups: { heroId: string; opponentId: string }[];
   maps: { mapId: string; lastPlayedAt: string | null }[];
   lastMatchAt: string | null;
 }

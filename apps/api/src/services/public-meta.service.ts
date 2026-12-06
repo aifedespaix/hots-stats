@@ -7,6 +7,7 @@ import {
   type PublicHeroDetailResponse,
   type PublicHeroListResponse,
   type PublicHeroStats,
+  type PublicHeroVersusResponse,
   type PublicMapDetailResponse,
   type PublicMapListResponse,
   type PublicMapStats,
@@ -14,10 +15,11 @@ import {
   type PublicMetaOverview,
   type PublicSitemapResponse,
 } from "@hots-stats/shared-types";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Scope } from "../lib/account-selection";
 import { wilsonLowerBound } from "../lib/wilson";
-import { getHeroMatchups } from "./hero-matchups.service";
+import { getHeroMatchupTable, selectBestWorstMatchups } from "./hero-matchups.service";
 import { getMapHub, getMapMetaHeroes } from "./maps.service";
 import { type HeroStatsRow, getHeroSummaries, getHeroSummary, getTalentTierStats } from "./talents.service";
 
@@ -148,33 +150,88 @@ export async function getPublicHeroes(mode: PublicMetaMode): Promise<PublicHeroL
 }
 
 export async function getPublicHero(mode: PublicMetaMode, heroId: string): Promise<PublicHeroDetailResponse | null> {
-  const [hero] = await db
-    .select({ id: heroes.id, name: heroes.name, role: heroes.role })
-    .from(heroes)
-    .where(eq(heroes.id, heroId))
-    .limit(1);
+  const hero = await heroRow(heroId);
   if (!hero) return null;
 
   const modes = modesOf(mode);
-  const [{ totalMatches }, summary, talents, matchups, mapRows] = await Promise.all([
+  const [{ totalMatches }, summary, talents, mapRows, table] = await Promise.all([
     matchTotals(modes),
     getHeroSummary(GLOBAL, heroId, modes),
     getTalentTierStats(GLOBAL, heroId, modes),
-    getHeroMatchups(GLOBAL, heroId, modes),
     getMapHub(GLOBAL, modes, heroId),
+    getHeroMatchupTable(GLOBAL, heroId, modes),
   ]);
 
   return {
     mode,
     hero: summary ? toPublicHero(summary, totalMatches) : emptyHero(hero),
     talents,
-    matchups,
+    matchups: {
+      baselineWinrate: table.baselineWinrate,
+      baselineGamesPlayed: table.baselineGamesPlayed,
+      ...selectBestWorstMatchups(table.entries),
+    },
     // `recentForm` is a per-user notion: dropped, along with unplayed maps.
     maps: mapRows
       .filter((row) => row.gamesPlayed > 0)
       .map(({ mapId, mapName, gamesPlayed, wins, winrate }) => ({ mapId, mapName, gamesPlayed, wins, winrate }))
       .sort((a, b) => b.gamesPlayed - a.gamesPlayed),
+    opponents: table.entries
+      .filter((entry) => entry.gamesPlayed >= PUBLIC_META_MIN_GAMES)
+      .sort((a, b) => b.deltaWinrate - a.deltaWinrate),
   };
+}
+
+async function heroRow(heroId: string) {
+  const [hero] = await db
+    .select({ id: heroes.id, name: heroes.name, role: heroes.role })
+    .from(heroes)
+    .where(eq(heroes.id, heroId))
+    .limit(1);
+  return hero ?? null;
+}
+
+/** One hero against one enemy hero ("Alarak contre Anduin"). Null when either hero is unknown. */
+export async function getPublicHeroVersus(
+  mode: PublicMetaMode,
+  heroId: string,
+  opponentId: string,
+): Promise<PublicHeroVersusResponse | null> {
+  if (heroId === opponentId) return null;
+  const [hero, opponent] = await Promise.all([heroRow(heroId), heroRow(opponentId)]);
+  if (!hero || !opponent) return null;
+
+  const modes = modesOf(mode);
+  const [{ totalMatches }, heroSummary, opponentSummary, table] = await Promise.all([
+    matchTotals(modes),
+    getHeroSummary(GLOBAL, heroId, modes),
+    getHeroSummary(GLOBAL, opponentId, modes),
+    getHeroMatchupTable(GLOBAL, heroId, modes),
+  ]);
+  return {
+    mode,
+    hero: heroSummary ? toPublicHero(heroSummary, totalMatches) : emptyHero(hero),
+    opponent: opponentSummary ? toPublicHero(opponentSummary, totalMatches) : emptyHero(opponent),
+    matchup: table.entries.find((entry) => entry.heroId === opponentId) ?? null,
+    baselineWinrate: table.baselineWinrate,
+  };
+}
+
+/** Hero pairs that met often enough for an indexable "X contre Y" page. */
+async function frequentMatchups(): Promise<{ heroId: string; opponentId: string }[]> {
+  const a = alias(matchPlayers, "a");
+  const b = alias(matchPlayers, "b");
+  return db
+    .select({ heroId: a.heroId, opponentId: b.heroId })
+    .from(a)
+    .innerJoin(b, and(eq(b.matchId, a.matchId), ne(b.team, a.team)))
+    .innerJoin(matches, eq(matches.id, a.matchId))
+    .where(and(inArray(matches.gameMode, modesOf("all")), ne(a.heroId, b.heroId)))
+    .groupBy(a.heroId, b.heroId)
+    .having(sql`count(*) >= ${PUBLIC_META_MIN_GAMES}`)
+    .orderBy(a.heroId, b.heroId)
+    // A sitemap file holds 50,000 URLs; this keeps the whole sitemap well under it.
+    .limit(20_000);
 }
 
 async function mapStats(modes: GameMode[], mapId?: string): Promise<PublicMapStats[]> {
@@ -234,7 +291,7 @@ export async function getPublicMap(mapId: string): Promise<PublicMapDetailRespon
 
 /** Ids + last-played dates for /sitemap.xml (`lastmod`). */
 export async function getPublicSitemap(): Promise<PublicSitemapResponse> {
-  const [heroRows, mapRows, [last]] = await Promise.all([
+  const [heroRows, mapRows, [last], matchups] = await Promise.all([
     db
       .select({
         heroId: heroes.id,
@@ -250,11 +307,13 @@ export async function getPublicSitemap(): Promise<PublicSitemapResponse> {
       .leftJoin(matches, eq(matches.mapId, maps.id))
       .groupBy(maps.id),
     db.select({ lastMatchAt: sql<Date | null>`max(${matches.playedAt})` }).from(matches),
+    frequentMatchups(),
   ]);
   const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
   return {
     heroes: heroRows.map((row) => ({ heroId: row.heroId, lastPlayedAt: iso(row.lastPlayedAt) })),
     maps: mapRows.map((row) => ({ mapId: row.mapId, lastPlayedAt: iso(row.lastPlayedAt) })),
+    matchups,
     lastMatchAt: iso(last?.lastMatchAt ?? null),
   };
 }

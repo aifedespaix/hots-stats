@@ -266,7 +266,7 @@ paste build codes), the hero page's full talent tree and `/analysis`.
 
 Anonymous visitors get a public, indexable site (`docs/seo.md` has the audit and the rationale):
 the prerendered landing (`/`, see above) links into the `/meta` section, which (`/meta`, `/meta/heros[/:slug]`,
-`/meta/cartes[/:mapId]`, `/meta/roles/:role` (`utils/publicRoles.ts`), layout `public`) reads `GET /public/meta/*` (`routes/public.ts`,
+`/meta/heros/:slug/contre/:opponent` (noindex under `PUBLIC_META_MIN_GAMES`), `/meta/cartes[/:mapId]`, `/meta/roles/:role` (`utils/publicRoles.ts`), layout `public`) reads `GET /public/meta/*` (`routes/public.ts`,
 `services/public-meta.service.ts`) through `usePublicApi` (no cookie, no header mode/account filter).
 Those endpoints return **aggregates only** -- never a BattleTag, user or match id (`routes/public.test.ts`
 checks it); keep it that way, and never make per-match or per-player pages public. Every public page

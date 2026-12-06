@@ -205,6 +205,19 @@ function pickTopMatchups(entries: HeroMatchupEntry[], rankScore: (entry: HeroMat
   return result;
 }
 
+/** Every opponent of `heroId` in scope (no best/worst selection), with the
+ * baseline the deltas are computed against -- the public hero page's full
+ * matchup table and its "X contre Y" pages. */
+export async function getHeroMatchupTable(
+  scope: Scope,
+  heroId: string,
+  mode?: GameMode[],
+): Promise<{ baselineWinrate: number; baselineGamesPlayed: number; entries: HeroMatchupEntry[] }> {
+  const baseline = await getBaseline(scope, heroId, mode);
+  const entries = await getAllMatchupEntries(scope, heroId, baseline, mode);
+  return { baselineWinrate: baseline.winrate, baselineGamesPlayed: baseline.gamesPlayed, entries };
+}
+
 export interface HeroMatchupsResult {
   baselineWinrate: number;
   baselineGamesPlayed: number;
@@ -227,7 +240,18 @@ export async function getHeroMatchups(
 ): Promise<HeroMatchupsResult> {
   const baseline = await getBaseline(scope, heroId, mode);
   const entries = await getAllMatchupEntries(scope, heroId, baseline, mode);
+  return {
+    baselineWinrate: baseline.winrate,
+    baselineGamesPlayed: baseline.gamesPlayed,
+    ...selectBestWorstMatchups(entries),
+  };
+}
 
+/** The best/worst selection of `getHeroMatchups`, for a caller that already holds every entry. */
+export function selectBestWorstMatchups(entries: HeroMatchupEntry[]): {
+  bestMatchups: HeroMatchupEntry[];
+  worstMatchups: HeroMatchupEntry[];
+} {
   const bestMatchups = pickTopMatchups(entries, (entry) => wilsonLowerBound(entry.wins, entry.gamesPlayed));
   // Excludes whatever `bestMatchups` already claimed: with few distinct
   // opponents (a niche personal-scope hero, say), the same "least bad of a
@@ -240,12 +264,7 @@ export async function getHeroMatchups(
     (entry) => -wilsonUpperBound(entry.wins, entry.gamesPlayed),
   );
 
-  return {
-    baselineWinrate: baseline.winrate,
-    baselineGamesPlayed: baseline.gamesPlayed,
-    bestMatchups,
-    worstMatchups,
-  };
+  return { bestMatchups, worstMatchups };
 }
 
 export interface HeroMatchupResult {

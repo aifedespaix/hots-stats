@@ -3,6 +3,7 @@ import { db, matchPlayers, matches, talentPicks } from "@hots-stats/db";
 import type {
   PublicHeroDetailResponse,
   PublicHeroListResponse,
+  PublicHeroVersusResponse,
   PublicMapDetailResponse,
   PublicMapListResponse,
   PublicMetaOverview,
@@ -109,6 +110,18 @@ maybe("public /meta routes (database)", () => {
     expectNoBattletag(raw);
   });
 
+  test("versus: one hero against one enemy, from the first hero's side", async () => {
+    // Roster: abathur (team 0, winner) faces ana/anduin/abathur/alarak/alexstrasza on team 1.
+    const { status, body, raw } = await get<PublicHeroVersusResponse>("/meta/heroes/abathur/vs/ana");
+    expect(status).toBe(200);
+    expect(body.hero.heroId).toBe("abathur");
+    expect(body.opponent.heroId).toBe("ana");
+    expect(body.matchup!.gamesPlayed).toBeGreaterThanOrEqual(1);
+    expectNoBattletag(raw);
+    expect((await publicRoute.request("/meta/heroes/abathur/vs/abathur")).status).toBe(404);
+    expect((await publicRoute.request("/meta/heroes/abathur/vs/not-a-hero")).status).toBe(404);
+  });
+
   test("unknown hero/map ids and modes are rejected", async () => {
     expect((await publicRoute.request("/meta/heroes/not-a-hero")).status).toBe(404);
     expect((await publicRoute.request("/meta/heroes/DROP%20TABLE")).status).toBe(404);
@@ -129,6 +142,7 @@ maybe("public /meta routes (database)", () => {
     const { body, raw } = await get<PublicSitemapResponse>("/meta/sitemap");
     expect(body.heroes.find((h) => h.heroId === "abathur")!.lastPlayedAt).not.toBeNull();
     expect(body.maps.some((m) => m.mapId === "sky-temple")).toBe(true);
+    expect(Array.isArray(body.matchups)).toBe(true);
     expectNoBattletag(raw);
   });
 });

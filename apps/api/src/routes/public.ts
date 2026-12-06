@@ -7,6 +7,7 @@ import { type Scope, linkedBattletags } from "../lib/account-scope";
 import { createTtlCache } from "../lib/ttl-cache";
 import {
   getPublicHero,
+  getPublicHeroVersus,
   getPublicHeroes,
   getPublicMap,
   getPublicMaps,
@@ -100,6 +101,18 @@ export const publicRoute = new Hono()
     if (!hero) return c.json({ error: "Hero not found" }, 404);
     cacheable(c);
     return c.json(hero);
+  })
+  .get("/meta/heroes/:heroId/vs/:opponentId", async (c) => {
+    const mode = parseMode(c);
+    if (!mode) return c.json({ error: "Invalid mode" }, 400);
+    const { heroId, opponentId } = c.req.param();
+    if (!SLUG.test(heroId) || !SLUG.test(opponentId)) return c.json({ error: "Hero not found" }, 404);
+    const versus = await metaCache.get(`vs:${mode}:${heroId}:${opponentId}`, () =>
+      getPublicHeroVersus(mode, heroId, opponentId),
+    );
+    if (!versus) return c.json({ error: "Hero not found" }, 404);
+    cacheable(c);
+    return c.json(versus);
   })
   .get("/meta/maps", async (c) => {
     const mode = parseMode(c);
