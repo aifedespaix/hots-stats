@@ -2,7 +2,6 @@ import { db, matchPlayers, matches, talentPicks } from "@hots-stats/db";
 import {
   TALENT_TIERS,
   type GameMode,
-  type TalentAnalyzerBuild,
   type TalentAnalyzerPin,
   type TalentAnalyzerResponse,
   type TalentAnalyzerTier,
@@ -11,6 +10,7 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type Scope, scopeConditions } from "../lib/account-selection";
+import { type PlayedPath, rankCompleteBuilds, recommendBuild } from "../lib/talent-builds";
 import { wilsonLowerBound } from "../lib/wilson";
 
 export interface TalentAnalyzerParams {
@@ -21,6 +21,8 @@ export interface TalentAnalyzerParams {
   mode?: GameMode[];
   pins: TalentAnalyzerPin[];
   minGames: number;
+  /** Only games of this HotS build or later (last segment of `matches.game_version`); games without a version are then left out. */
+  minBuild?: number;
 }
 
 /**
@@ -35,6 +37,9 @@ async function getPopulationMatchPlayerIds(params: TalentAnalyzerParams): Promis
   const conditions = scopeConditions([eq(matchPlayers.heroId, params.heroId)], params.scope, matchPlayers.battletag);
   if (params.mapId) conditions.push(eq(matches.mapId, params.mapId));
   if (params.mode && params.mode.length > 0) conditions.push(inArray(matches.gameMode, params.mode));
+  if (params.minBuild !== undefined) {
+    conditions.push(sql`nullif(split_part(${matches.gameVersion}, '.', 4), '')::int >= ${params.minBuild}`);
+  }
 
   let query = db
     .select({ id: matchPlayers.id })
@@ -99,14 +104,8 @@ async function getTiers(matchPlayerIds: string[], minGames: number): Promise<Tal
   }));
 }
 
-/**
- * Full talent paths within the population, grouped and ranked for the "Top
- * builds" leaderboard. Fetches every pick row for the population and groups
- * in JS rather than in SQL -- population sizes here (one hero, optionally
- * one map) stay small enough (low thousands at most) that this is simpler
- * and fast enough than a SQL string-aggregation pivot.
- */
-async function getTopBuilds(matchPlayerIds: string[], minGames: number): Promise<TalentAnalyzerBuild[]> {
+/** Every game of the population as a talent path + result, for the build rankings (lib/talent-builds.ts). */
+async function getPlayedPaths(matchPlayerIds: string[]): Promise<PlayedPath[]> {
   if (matchPlayerIds.length === 0) return [];
 
   const [picks, winners] = await Promise.all([
@@ -125,44 +124,26 @@ async function getTopBuilds(matchPlayerIds: string[], minGames: number): Promise
       .where(inArray(matchPlayers.id, matchPlayerIds)),
   ]);
 
-  const winnerById = new Map(winners.map((row) => [row.id, row.winner]));
-
-  const picksByMatchPlayer = new Map<string, { tier: TalentTier; talentId: string; talentName: string }[]>();
+  const picksByMatchPlayer = new Map<string, PlayedPath["picks"]>();
   for (const pick of picks) {
     const list = picksByMatchPlayer.get(pick.matchPlayerId) ?? [];
     list.push({ tier: pick.tier as TalentTier, talentId: pick.talentId, talentName: pick.talentName });
     picksByMatchPlayer.set(pick.matchPlayerId, list);
   }
 
-  const buildsByPath = new Map<string, { path: TalentAnalyzerBuild["picks"]; gamesPlayed: number; wins: number }>();
-  for (const [matchPlayerId, path] of picksByMatchPlayer) {
-    const sortedPath = [...path].sort((a, b) => a.tier - b.tier);
-    if (sortedPath.length === 0) continue;
-    const key = sortedPath.map((pick) => `${pick.tier}:${pick.talentId}`).join("|");
-    const entry = buildsByPath.get(key) ?? { path: sortedPath, gamesPlayed: 0, wins: 0 };
-    entry.gamesPlayed += 1;
-    if (winnerById.get(matchPlayerId)) entry.wins += 1;
-    buildsByPath.set(key, entry);
-  }
-
-  return [...buildsByPath.values()]
-    .filter((build) => build.gamesPlayed >= Math.min(minGames, 2)) // a "build" of 1 game is just noise on the leaderboard, even at a looser reliability setting
-    .map((build) => ({
-      picks: build.path,
-      gamesPlayed: build.gamesPlayed,
-      winrate: build.wins / build.gamesPlayed,
-      wilsonLowerBound: wilsonLowerBound(build.wins, build.gamesPlayed),
-    }))
-    .sort((a, b) => b.wilsonLowerBound - a.wilsonLowerBound)
-    .slice(0, 10);
+  return winners.map((row) => ({ picks: picksByMatchPlayer.get(row.id) ?? [], won: row.winner }));
 }
 
 export async function getTalentAnalysis(params: TalentAnalyzerParams): Promise<TalentAnalyzerResponse> {
   const matchPlayerIds = await getPopulationMatchPlayerIds(params);
-  const [tiers, topBuilds] = await Promise.all([
-    getTiers(matchPlayerIds, params.minGames),
-    getTopBuilds(matchPlayerIds, params.minGames),
-  ]);
+  const [tiers, paths] = await Promise.all([getTiers(matchPlayerIds, params.minGames), getPlayedPaths(matchPlayerIds)]);
+  const wins = paths.filter((path) => path.won).length;
 
-  return { gamesPlayed: matchPlayerIds.length, tiers, topBuilds };
+  return {
+    gamesPlayed: matchPlayerIds.length,
+    winrate: paths.length > 0 ? wins / paths.length : 0,
+    tiers,
+    recommendedBuild: recommendBuild(paths, params.minGames),
+    topBuilds: rankCompleteBuilds(paths, params.minGames),
+  };
 }

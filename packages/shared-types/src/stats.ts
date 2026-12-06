@@ -428,7 +428,7 @@ export interface TalentAnalyzerTier {
   options: TalentAnalyzerOption[];
 }
 
-/** One full (or partial) talent path, ranked for the "Top builds" leaderboard. */
+/** One complete talent path (a pick at every tier), ranked for the "Top builds" leaderboard. */
 export interface TalentAnalyzerBuild {
   picks: { tier: TalentTier; talentId: string; talentName: string }[];
   gamesPlayed: number;
@@ -436,10 +436,39 @@ export interface TalentAnalyzerBuild {
   wilsonLowerBound: number;
 }
 
+/**
+ * One step of the recommended build: the best talent (Wilson lower bound) at
+ * this tier among the games that took every earlier recommended talent.
+ * `games`/`winrate` are measured within that narrowed population;
+ * `conditional: false` when that population had no pick at this tier (too few
+ * games reach it) and the step fell back to every game of the population.
+ */
+export interface TalentAnalyzerRecommendedPick {
+  tier: TalentTier;
+  talentId: string;
+  talentName: string;
+  games: number;
+  winrate: number;
+  conditional: boolean;
+}
+
+/**
+ * Built tier by tier rather than read off one exact 7-talent path: exact paths
+ * split the games into hundreds of combinations, so the best-ranked one is
+ * usually a 2-game fluke. `exact` is that path played as is, when it was.
+ */
+export interface TalentAnalyzerRecommendedBuild {
+  picks: TalentAnalyzerRecommendedPick[];
+  exact: { gamesPlayed: number; winrate: number } | null;
+}
+
 export interface TalentAnalyzerResponse {
-  /** Size of the population matching the hero/map/scope filters and every current pin. */
+  /** Size of the population matching the hero/map/scope/version filters and every current pin. */
   gamesPlayed: number;
+  /** Winrate of that population: the baseline every talent is compared with. */
+  winrate: number;
   tiers: TalentAnalyzerTier[];
+  recommendedBuild: TalentAnalyzerRecommendedBuild | null;
   topBuilds: TalentAnalyzerBuild[];
 }
 

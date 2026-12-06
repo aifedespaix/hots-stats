@@ -7,19 +7,23 @@ const props = withDefaults(
     size?: "sm" | "md";
     /** Games behind the winrate: when given, the bar stays neutral on a too-small sample (see sampledWinrateTone). */
     games?: number;
+    /** What the colour compares with (default 50%): e.g. the hero's own winrate for its talents. */
+    baseline?: number;
   }>(),
-  { size: "md", centered: false, marker: undefined, games: undefined },
+  { size: "md", centered: false, marker: undefined, games: undefined, baseline: 0.5 },
 );
 
 const tone = computed(() =>
-  props.games === undefined ? winrateTone(props.winrate) : sampledWinrateTone(props.winrate, props.games),
+  props.games === undefined
+    ? winrateTone(props.winrate, props.baseline)
+    : sampledWinrateTone(props.winrate, props.games, props.baseline),
 );
 const toneBgClass = computed(() =>
   tone.value === "success" ? "bg-success" : tone.value === "danger" ? "bg-danger" : "bg-muted",
 );
 const toneTextClass = computed(() => TONE_TEXT_CLASS[tone.value]);
 // Redundant glyph so the win/loss side never relies on colour alone (F3).
-const glyph = computed(() => (tone.value === "default" ? null : winrateGlyph(props.winrate)));
+const glyph = computed(() => (tone.value === "default" ? null : winrateGlyph(props.winrate, props.baseline)));
 const ariaLabel = computed(() => `Taux de victoire : ${formatPercent(props.winrate)}`);
 
 const segment = computed(() => {

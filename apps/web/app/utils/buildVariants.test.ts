@@ -1,51 +1,52 @@
 import { describe, expect, test } from "vitest";
-import { buildVariants, formatWinrateDelta, type RankedBuild } from "./buildVariants";
+import { buildVariants, formatWinrateDelta, type BuildPick, type RankedBuild } from "./buildVariants";
 
+const TIERS = [1, 4, 7, 10, 13, 16, 20];
+
+function picks(ids: (string | null)[]): BuildPick[] {
+  return ids.flatMap((id, i) => (id ? [{ tier: TIERS[i]!, talentId: id, talentName: id }] : []));
+}
 function build(ids: (string | null)[], winrate: number, gamesPlayed = 10): RankedBuild {
-  const tiers = [1, 4, 7, 10, 13, 16, 20];
-  return {
-    picks: ids.flatMap((id, i) => (id ? [{ tier: tiers[i]!, talentId: id, talentName: id }] : [])),
-    gamesPlayed,
-    winrate,
-  };
+  return { picks: picks(ids), gamesPlayed, winrate };
 }
 
-describe("buildVariants", () => {
-  test("returns null without builds", () => {
-    expect(buildVariants([])).toBeNull();
-  });
+const REFERENCE = picks(["A1", "A4", "A7", "A10", "A13", "A16", "A20"]);
 
-  test("expresses each variant as its differences from the best build", () => {
-    const best = build(["A1", "A4", "A7", "A10", "A13", "A16", "A20"], 0.58, 33);
+describe("buildVariants", () => {
+  test("expresses each build as its differences from the reference, delta vs the baseline", () => {
     const swap20 = build(["A1", "A4", "A7", "A10", "A13", "A16", "B20"], 0.61, 22);
     const swap1and13 = build(["B1", "A4", "A7", "A10", "B13", "A16", "A20"], 0.54, 15);
-    const view = buildVariants([best, swap20, swap1and13])!;
+    const view = buildVariants(REFERENCE, [swap20, swap1and13], 0.55);
 
-    expect(view.tiers).toEqual([1, 4, 7, 10, 13, 16, 20]);
-    expect(view.best).toBe(best);
-    expect(view.bestPicks.map((p) => p?.talentId)).toEqual(["A1", "A4", "A7", "A10", "A13", "A16", "A20"]);
+    expect(view.tiers).toEqual(TIERS);
+    expect(view.referencePicks.map((p) => p?.talentId)).toEqual(["A1", "A4", "A7", "A10", "A13", "A16", "A20"]);
 
     const [first, second] = view.variants;
-    expect(first!.rank).toBe(2);
+    expect(first!.rank).toBe(1);
     expect(first!.changes).toBe(1);
     expect(first!.cells.map((c) => c.kind)).toEqual(["same", "same", "same", "same", "same", "same", "changed"]);
     expect(first!.cells[6]).toMatchObject({ kind: "changed", pick: { talentId: "B20" } });
-    expect(first!.winrateDelta).toBeCloseTo(0.03);
+    expect(first!.winrateDelta).toBeCloseTo(0.06);
 
-    expect(second!.rank).toBe(3);
-    expect(second!.changes).toBe(2);
+    expect(second!.rank).toBe(2);
     expect(second!.cells.filter((c) => c.kind === "changed").map((c) => c.tier)).toEqual([1, 13]);
-    expect(second!.winrateDelta).toBeCloseTo(-0.04);
+    expect(second!.winrateDelta).toBeCloseTo(-0.01);
+  });
+
+  test("leaves out a build identical to the reference, keeping leaderboard ranks", () => {
+    const same = build(["A1", "A4", "A7", "A10", "A13", "A16", "A20"], 0.6);
+    const other = build(["A1", "A4", "A7", "A10", "A13", "A16", "B20"], 0.5);
+    const view = buildVariants(REFERENCE, [same, other], 0.5);
+    expect(view.variants.map((v) => v.rank)).toEqual([2]);
   });
 
   test("flags a tier the variant skips, and keeps tiers only a variant reaches", () => {
-    const best = build(["A1", "A4", "A7", "A10", "A13", "A16", null], 0.5);
+    const shortReference = picks(["A1", "A4", "A7", "A10", "A13", "A16", null]);
     const shorter = build(["A1", "A4", "A7", "A10", "A13", null, null], 0.5);
     const longer = build(["A1", "A4", "A7", "A10", "A13", "A16", "B20"], 0.5);
-    const view = buildVariants([best, shorter, longer])!;
+    const view = buildVariants(shortReference, [shorter, longer], 0.5);
 
-    expect(view.tiers).toEqual([1, 4, 7, 10, 13, 16, 20]);
-    expect(view.bestPicks[6]).toBeNull();
+    expect(view.referencePicks[6]).toBeNull();
     expect(view.variants[0]!.cells.slice(5).map((c) => c.kind)).toEqual(["missing", "same"]);
     expect(view.variants[1]!.cells[6]).toMatchObject({ kind: "changed", pick: { talentId: "B20" } });
   });

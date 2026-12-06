@@ -108,11 +108,7 @@ const mapOptions = computed<MapSelectItem[]>(() =>
   ),
 );
 
-const selectedHero = computed(() => heroesData.value?.heroes.find((h) => h.heroId === heroId.value) ?? null);
 const selectedMapName = computed(() => mapsData.value?.maps.find((m) => m.mapId === mapId.value)?.mapName ?? null);
-/** Below this many games for the hero (with the current filters), every recommendation is fragile. */
-const LOW_SAMPLE_GAMES = 50;
-const lowSample = computed(() => (selectedHero.value?.gamesPlayed ?? 0) < LOW_SAMPLE_GAMES);
 const selectedHeroName = computed(() => heroesData.value?.heroes.find((h) => h.heroId === heroId.value)?.heroName ?? "");
 
 const { primary: talentLang } = useTalentLanguage();
@@ -153,11 +149,24 @@ watch([heroId, mapId], () => {
 
 const pinsQueryString = computed(() => serializeTalentPins(pins.value));
 
+// --- Version filter: only games since the hero's last talent change ---
+// Stats mixing a talent's old and new versions describe neither; the talent
+// data knows when each talent last changed (`changedIn`).
+const { file: heroTalentFile } = useHeroTalents(selectedHeroName);
+const heroLastChange = computed(() => heroLastTalentChange(heroTalentFile.value));
+const sinceHeroChange = ref(route.query.since === "change");
+const minBuild = computed(() => (sinceHeroChange.value && heroLastChange.value ? buildOfVersion(heroLastChange.value) : null));
+
+/** Below this many analyzed games, every recommendation is fragile. */
+const LOW_SAMPLE_GAMES = 50;
+
 // Hero, map and pins live in the URL: an analysis can be shared, reloaded or
 // reopened. `replace`, not `push`: every pin click would otherwise pile up a
 // history entry.
-watch([heroId, mapId, pins], () => {
+watch([heroId, mapId, pins, sinceHeroChange], () => {
   const query = talentAnalyzerRouteQuery(route.query, { heroId: heroId.value, mapId: mapId.value, pins: pins.value });
+  delete query.since;
+  if (sinceHeroChange.value) query.since = "change";
   router.replace({ query: query as Record<string, string> });
 });
 
@@ -173,6 +182,7 @@ const analyzerQuery = computed(() =>
           scope: scope.value,
           ...(pinsQueryString.value ? { pins: pinsQueryString.value } : {}),
           minGames: minGames.value,
+          ...(minBuild.value ? { minBuild: minBuild.value } : {}),
         },
         mode: gameModeStore.modeQueryParam,
         accounts: accountsScopeParam(accountsStore, authData.value?.user),
@@ -491,26 +501,35 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
 
       <template v-else>
         <!-- Résumé de ce qui est analysé -->
-        <div class="rounded-lg border border-border bg-surface p-3">
+        <div class="space-y-2 rounded-lg border border-border bg-surface p-3">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span class="font-medium">{{ selectedHeroName }}</span>
             <span class="text-muted">·</span>
             <span class="text-muted">{{ selectedMapName ?? "Toutes les cartes" }}</span>
             <span class="text-muted">·</span>
             <span class="text-muted">{{ scope === "personal" ? "Tes parties" : "Toute l'app" }}</span>
-            <template v-if="selectedHero">
+            <template v-if="analyzerData">
               <span class="text-muted">·</span>
-              <span class="font-mono">{{ selectedHero.gamesPlayed }} partie{{ selectedHero.gamesPlayed > 1 ? "s" : "" }}</span>
+              <span class="font-mono">{{ analyzerData.gamesPlayed }} partie{{ analyzerData.gamesPlayed > 1 ? "s" : "" }}</span>
               <span class="text-muted">·</span>
-              <span class="font-mono" :class="TONE_TEXT_CLASS[sampledWinrateTone(selectedHero.winrate, selectedHero.gamesPlayed)]">
-                {{ formatPercent(selectedHero.winrate) }} de victoires
+              <span class="font-mono" title="Moyenne de référence : les winrates des talents sont colorés par rapport à elle">
+                {{ formatPercent(analyzerData.winrate) }} de victoires
               </span>
+              <span v-if="orderedPins.length > 0" class="text-xs text-muted">(avec les talents épinglés)</span>
             </template>
           </div>
-          <p v-if="orderedPins.length > 0 && analyzerData" class="mt-1 text-xs text-muted">
-            Dont <span class="font-mono text-foreground">{{ analyzerData.gamesPlayed }}</span> avec les talents épinglés.
-          </p>
-          <div v-if="lowSample" class="mt-2 flex flex-wrap items-center gap-2 text-xs text-accent">
+          <div v-if="heroLastChange" class="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span>Versions :</span>
+            <UiPillTabs
+              :model-value="sinceHeroChange ? 'change' : 'all'"
+              :options="[
+                { value: 'all', label: 'Toutes' },
+                { value: 'change', label: `Depuis la dernière modif. des talents (${patchLabel(heroLastChange)})` },
+              ]"
+              @update:model-value="sinceHeroChange = $event === 'change'"
+            />
+          </div>
+          <div v-if="analyzerData && analyzerData.gamesPlayed < LOW_SAMPLE_GAMES" class="flex flex-wrap items-center gap-2 text-xs text-accent">
             <UIcon name="i-heroicons-exclamation-triangle" class="h-4 w-4" />
             <span>Peu de parties : les recommandations ci-dessous sont fragiles.</span>
             <UButton v-if="scope === 'personal'" size="xs" color="neutral" variant="soft" @click="setScope('global')">
@@ -554,8 +573,10 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
               tout le build dans les paliers ci-dessous.
             </p>
             <TalentBuildMap
-              v-if="analyzerData.topBuilds.length > 0"
+              v-if="analyzerData.recommendedBuild"
+              :recommended="analyzerData.recommendedBuild"
               :builds="analyzerData.topBuilds"
+              :baseline="analyzerData.winrate"
               :hero-name="selectedHeroName"
               @apply="applyBuild"
             />
@@ -566,7 +587,10 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
           <section aria-labelledby="talents-tiers">
             <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="talents-tiers" class="font-heading text-base font-medium">Palier par palier</h2>
-              <p class="text-xs text-muted">Clique un talent pour l'épingler : les paliers suivants se recalculent avec lui.</p>
+              <p class="text-xs text-muted">
+                Vert / rouge : au-dessus / en dessous de la moyenne ({{ formatPercent(analyzerData.winrate) }}). Clique un
+                talent pour l'épingler : les paliers suivants se recalculent avec lui.
+              </p>
             </div>
             <div class="-mx-1 overflow-x-auto px-1 pb-2">
               <div class="grid min-w-[1050px] grid-cols-7 gap-3">
@@ -601,9 +625,9 @@ function applyBuild(row: { picks: { tier: number; talentId: string; talentName: 
                         :aria-label="`Épingler ${formatTalentName(option.talentName, selectedHeroName, talentLang)} au palier ${tier}`"
                         @click="togglePin(tier, option.talentId, option.talentName)"
                       >
-                        <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" :games="option.picks" size="sm" />
+                        <UiWinrateBar :winrate="option.winrate" :marker="option.wilsonLowerBound" :games="option.picks" :baseline="analyzerData.winrate" size="sm" />
                         <span class="mt-1 flex items-center justify-between font-mono text-[11px] text-muted">
-                          <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks)]">{{ formatPercent(option.winrate) }} win</span>
+                          <span :class="TONE_TEXT_CLASS[sampledWinrateTone(option.winrate, option.picks, analyzerData.winrate)]">{{ formatPercent(option.winrate) }} win</span>
                           <span>{{ formatPercent(option.pickRate) }} · {{ option.picks }}</span>
                         </span>
                         <span class="mt-1 flex items-center justify-between text-[10px]">

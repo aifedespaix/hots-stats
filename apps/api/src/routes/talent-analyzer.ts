@@ -25,6 +25,8 @@ const querySchema = z.object({
   // "tier:talentId,tier:talentId" -- see `parsePins`.
   pins: z.string().optional(),
   minGames: z.coerce.number().int().min(1).max(500).optional(),
+  // Only games from this HotS build on (e.g. the hero's last talent change).
+  minBuild: z.coerce.number().int().min(1).max(1_000_000).optional(),
 });
 
 const isTalentTier = (value: number): value is TalentTier => (TALENT_TIERS as readonly number[]).includes(value);
@@ -55,7 +57,7 @@ export const talentAnalyzerRoute = new Hono<Env>()
   const parsed = querySchema.safeParse(c.req.query());
   if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
 
-  const { heroId, mapId, scope, mode, pins, minGames } = parsed.data;
+  const { heroId, mapId, scope, mode, pins, minGames, minBuild } = parsed.data;
   const result = await getTalentAnalysis({
     heroId,
     mapId,
@@ -63,6 +65,7 @@ export const talentAnalyzerRoute = new Hono<Env>()
     mode,
     pins: parsePins(pins),
     minGames: minGames ?? TALENT_ANALYZER_MIN_GAMES_DEFAULT,
+    minBuild,
   });
 
   return c.json(result);

@@ -52,3 +52,11 @@ describe("sampledWinrateTone", () => {
     expect(sampledWinrateTone(null, 10)).toBe("default");
   });
 });
+
+describe("sampledWinrateTone with a baseline", () => {
+  test("judges against the baseline instead of 50%", () => {
+    expect(sampledWinrateTone(0.58, 30, 0.62)).toBe("danger");
+    expect(sampledWinrateTone(0.66, 30, 0.62)).toBe("success");
+    expect(sampledWinrateTone(0.63, 30, 0.62)).toBe("default");
+  });
+});
