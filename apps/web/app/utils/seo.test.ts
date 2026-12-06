@@ -75,3 +75,12 @@ describe("breadcrumbJsonLd", () => {
     });
   });
 });
+
+describe("entity share cards", () => {
+  test("a catalog hero/map gets its own card, an unknown one the generic image", async () => {
+    const { heroOgImage, mapOgImage } = await import("./seo");
+    expect(heroOgImage("alarak")).toBe("/og/heros/alarak.jpg");
+    expect(heroOgImage("new-hero-2027")).toBe("/og/meta-heros-index.png");
+    expect(mapOgImage("sky-temple")).toBe("/og/cartes/sky-temple.jpg");
+  });
+});

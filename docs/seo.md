@@ -40,7 +40,7 @@ Pages volontairement **non** publiées : historique et détail des parties (`/ma
 - `useJsonLd()` : `WebSite` + `Organization` sur l'accueil, `BreadcrumbList` sur toutes les pages méta (+ fil d'Ariane visible).
 - `/sitemap.xml` dynamique (`apps/web/server/routes/sitemap.xml.ts`) : accueil, sections méta, chaque héros et chaque carte jouée, avec `lastmod` = dernière partie.
 - `/robots.txt` dynamique : `Disallow` sur toutes les sections privées, lien vers le sitemap ; `NUXT_PUBLIC_SITE_INDEXABLE=false` => `Disallow: /` et tout en `noindex` (préprod).
-- Images OG générées pour `/meta`, `/meta/heros`, `/meta/cartes` (`bun run generate:og`).
+- Images OG générées pour `/meta`, `/meta/heros`, `/meta/cartes` (`bun run generate:og`), et une carte de partage 1200x630 par héros et par carte (`public/og/heros/`, `public/og/cartes/`, `bun run --filter './apps/web' generate:og-entities`, à relancer quand un héros ou une carte sort : liste dans `packages/db/src/catalog.ts`).
 - Footer avec liens internes et mention « non affilié à Blizzard ».
 
 ## À faire en production (hors code)
@@ -53,7 +53,6 @@ Pages volontairement **non** publiées : historique et détail des parties (`/ma
 ## Pistes suivantes
 
 - **Volume de données** : avec peu de parties, winrates et matchups sont bruités (les seuils minimums et la mention « échantillon faible » limitent la casse). Le SEO des fiches héros repose d'abord sur les talents en français ; plus il y aura de parties, plus les pages auront de valeur.
-- Image OG dynamique par héros (1200x630 avec portrait + winrate) au lieu du portrait carré.
 - Page « Patch notes / changements de talents » à partir de `changedIn` (contenu frais, requêtes « patch HotS »).
 - Pages « Héros X contre héros Y » ou « meilleurs héros [rôle] » une fois l'échantillon suffisant.
 - Version anglaise (`/en/...` + `hreflang`) : les noms/descriptions EN des talents sont déjà disponibles.

@@ -5,7 +5,7 @@ import {
   type PublicHeroListResponse,
 } from "@hots-stats/shared-types";
 import type { HeroTalentFile } from "~/types/talents";
-import { breadcrumbJsonLd, publicPaths } from "~/utils/seo";
+import { breadcrumbJsonLd, heroOgImage, publicPaths } from "~/utils/seo";
 
 definePageMeta({ layout: "public" });
 
@@ -81,7 +81,7 @@ useSiteSeo({
   description: () =>
     `${hero.value.heroName} sur Heroes of the Storm : ${played.value ? `${formatPercent(hero.value.winrate)} de winrate sur ${hero.value.gamesPlayed} parties, ` : ""}talents du patch ${patch} expliqués en français, build populaire, meilleurs et pires matchups.`,
   path: publicPaths.hero(heroId),
-  image: `/images/heroes/square/${heroId}.png`,
+  image: heroOgImage(heroId),
 });
 const siteUrl = useRuntimeConfig().public.siteUrl as string;
 useJsonLd(() =>

@@ -4,7 +4,17 @@
  * side and server/routes/sitemap.xml.ts for the sitemap.
  */
 
+import ogEntities from "~/data/og-entities.json";
+
 export const SITE_NAME = "HotS Analytics";
+
+/** Share card of a hero/map page (scripts/generate-og-entities.ts), or the section's generic one. */
+export function heroOgImage(heroId: string): string {
+  return ogEntities.heroes.includes(heroId) ? `/og/heros/${heroId}.jpg` : "/og/meta-heros-index.png";
+}
+export function mapOgImage(mapId: string): string {
+  return ogEntities.maps.includes(mapId) ? `/og/cartes/${mapId}.jpg` : "/og/meta-cartes-index.png";
+}
 
 /** "https://x.com/" + "/meta" -> "https://x.com/meta"; absolute inputs are kept. */
 export function absoluteUrl(siteUrl: string, path: string): string {

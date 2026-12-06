@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MAP_META_MIN_GAMES, type PublicMapDetailResponse } from "@hots-stats/shared-types";
-import { breadcrumbJsonLd, publicPaths } from "~/utils/seo";
+import { breadcrumbJsonLd, mapOgImage, publicPaths } from "~/utils/seo";
 
 definePageMeta({ layout: "public" });
 
@@ -25,7 +25,7 @@ useSiteSeo({
       ? `Meilleurs héros sur ${map.value.mapName} (Heroes of the Storm) en partie classée : ${top.value.join(", ")}... Winrate, popularité et KDA sur ${data.value!.rankedMatches} parties.`
       : `${map.value.mapName} sur Heroes of the Storm : statistiques de la communauté, durée moyenne des parties et meilleurs héros en partie classée.`,
   path: publicPaths.map(mapId),
-  image: `/images/maps/thumb/${mapId}.webp`,
+  image: mapOgImage(mapId),
   // An unplayed map is a thin page: kept reachable, not indexed.
   index: () => map.value.totalMatches > 0,
 });

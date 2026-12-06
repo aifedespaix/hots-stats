@@ -273,7 +273,8 @@ checks it); keep it that way, and never make per-match or per-player pages publi
 calls `useSiteSeo` (canonical, absolute og:url/og:image, robots) and `useJsonLd`; `?mode=` variants
 canonicalise to the unfiltered page. `/sitemap.xml` and `/robots.txt` are Nitro routes
 (`apps/web/server/routes/`) built from `app/utils/seo.ts` (add a new private section to
-`PRIVATE_PATH_PREFIXES`). Needs `NUXT_PUBLIC_SITE_URL` in production; `NUXT_PUBLIC_SITE_INDEXABLE=false`
+`PRIVATE_PATH_PREFIXES`). Hero/map share cards are static JPEGs (`scripts/generate-og-entities.ts`, from `packages/db/src/catalog.ts`, the
+hero/map list `seed.ts` inserts): re-run `generate:og-entities` when a hero or map ships. Needs `NUXT_PUBLIC_SITE_URL` in production; `NUXT_PUBLIC_SITE_INDEXABLE=false`
 noindexes a staging deployment.
 
 ## Auth
