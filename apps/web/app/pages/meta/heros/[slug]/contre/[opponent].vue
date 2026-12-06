@@ -138,7 +138,7 @@ useSiteSeo({
         :to="paths.hero(side.heroId)"
         class="flex items-center gap-4 rounded-lg border border-border bg-surface p-4 hover:border-brand"
       >
-        <HeroesHeroAvatar :hero-id="side.heroId" :name="side.heroName" :role="side.heroRole" :size="48" />
+        <HeroesHeroAvatar decorative :hero-id="side.heroId" :name="side.heroName" :role="side.heroRole" :size="48" />
         <span class="min-w-0 flex-1">
           <span class="block font-medium">{{ side.heroName }}</span>
           <span class="block text-xs text-muted">

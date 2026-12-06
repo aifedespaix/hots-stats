@@ -48,6 +48,23 @@ Pages volontairement **non** publiées : historique et détail des parties (`/ma
 - Footer avec liens internes et mention « non affilié à Blizzard ».
 - **Bilingue** : chaque page méta déclare ses deux versions (`<link rel="alternate" hreflang="fr|en|x-default">`, x-default = FR), `og:locale` / `og:locale:alternate`, `<html lang>` ; le sitemap liste les deux langues avec leurs `xhtml:link` ; un sélecteur FR/EN dans l'en-tête et le pied de page renvoie vers la même page dans l'autre langue. La landing et le dashboard restent en français (la landing pointe vers `/en/meta`).
 
+## Core Web Vitals (Lighthouse 12, mobile simulé, build de prod en local)
+
+| Page | Perf. avant | Perf. après | LCP avant -> après | FCP avant -> après | CLS | SEO | Accessibilité |
+|---|---|---|---|---|---|---|---|
+| `/` (pré-rendue) | 58 | 82 | 11,6 s -> 4,3 s | 7,5 s -> 2,4 s | 0 | 100 | 100 |
+| `/meta` | 56 | 68 | 12,3 s -> 5,7 s | 10,0 s -> 4,4 s | 0,03 | 100 | 92 -> 100 |
+| `/meta/heros` | 56 | 66 | 11,4 s -> 5,4 s | 9,0 s -> 4,1 s | 0 | 100 | 93 -> 96 |
+| `/meta/heros/alarak` | 56 | 58-68 | 12,2 s -> 5,0 s | 11,4 s -> 4,4 s | 0 | 100 | 92 -> 96 |
+
+(Mesures locales, sans CDN : les scores bougent de ±10 d'un passage à l'autre.) Corrections :
+- **Compression** : rien n'était compressé côté Nuxt (~900 Kio de trop sur une fiche héros). `nitro.compressPublicAssets` sert des copies brotli/gzip des JS/CSS/JSON (CSS 263 -> 27 Kio), et `server/plugins/compress-html.ts` compresse le HTML rendu côté serveur (fiche héros 141 -> 25 Kio). Un proxy qui compresse aussi (Cloudflare, Traefik) laisse passer une réponse déjà encodée.
+- **Polices** : les 4 graisses de Bw Modelica utilisées sont servies en WOFF2 (75 -> 36 Kio chacune), OTF en repli.
+- **Cache** : `/fonts`, `/images`, `/og`, `/screens` (noms non hachés) en cache navigateur 7 jours (`routeRules`) ; `/_nuxt` l'était déjà (immutable).
+- **Accessibilité** : contraste de l'onglet/lien actif des pages publiques, nom accessible du logo et du sélecteur de langue, avatars décoratifs (`alt=""`) à côté du nom du héros.
+
+Reste (hors pages publiques) : ~200 Kio de JS préchargés par Nuxt/Nuxt UI sur chaque page, avatars PNG (une conversion WebP/AVIF ferait gagner ~120 Kio sur `/meta/heros`), contraste de `text-muted` et du sélecteur de langue des talents (tokens globaux du thème). À revérifier en prod avec PageSpeed Insights, qui donne aussi les données réelles (CrUX) une fois le trafic suffisant.
+
 ## À faire en production (hors code)
 
 1. **Définir `NUXT_PUBLIC_SITE_URL`** (ex. `https://mondomaine.fr`) sur le frontend, sinon canonical/sitemap pointent vers `http://localhost:3000`.
@@ -59,4 +76,3 @@ Pages volontairement **non** publiées : historique et détail des parties (`/ma
 
 - **Volume de données** : avec peu de parties, winrates et matchups sont bruités (les seuils minimums et la mention « échantillon faible » limitent la casse). Le SEO des fiches héros repose d'abord sur les talents en français ; plus il y aura de parties, plus les pages auront de valeur.
 - Les images de partage (`/og/*`) restent en français sur les pages anglaises.
-- Mesurer les Core Web Vitals (Lighthouse / PageSpeed) sur la landing et une fiche héros.

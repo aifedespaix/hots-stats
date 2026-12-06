@@ -23,6 +23,12 @@ export default defineNuxtConfig({
     "/": { prerender: true },
     // English has no landing: its home is the /meta section.
     "/en": { redirect: { to: "/en/meta", statusCode: 301 } },
+    // Static files with stable names (not content-hashed like /_nuxt): cached a
+    // week by browsers, revalidated after that.
+    "/fonts/**": { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
+    "/images/**": { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
+    "/og/**": { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
+    "/screens/**": { headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" } },
   },
   hooks: {
     // The public /meta section also exists in English, at /en/meta/... with
@@ -36,6 +42,9 @@ export default defineNuxtConfig({
     // Only "/" is prerendered. Crawling its links would also prerender /login and friends,
     // whose SSR reads the session from the API at build time.
     prerender: { crawlLinks: false, routes: ["/"] },
+    // Pre-compressed .br/.gz copies of the JS/CSS/JSON, served to browsers that accept
+    // them (the CSS alone goes from ~260 KB to ~35 KB) -- whatever sits in front.
+    compressPublicAssets: { gzip: true, brotli: true },
   },
   // Type safety is enforced by the separate `bun run typecheck` (nuxt typecheck)
   // command, not in-process here: `typeCheck: true` spawns vue-tsc as a live

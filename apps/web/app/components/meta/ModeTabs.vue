@@ -25,7 +25,7 @@ function linkFor(key: string) {
       rel="nofollow"
       :aria-current="mode === key ? 'page' : undefined"
       class="rounded-full px-3 py-1 transition-colors"
-      :class="mode === key ? 'bg-brand text-white' : 'text-muted hover:text-foreground'"
+      :class="mode === key ? 'bg-brand/25 font-medium text-foreground ring-1 ring-brand' : 'text-muted hover:text-foreground'"
     >
       {{ i18n.mode(key) }}
     </NuxtLink>

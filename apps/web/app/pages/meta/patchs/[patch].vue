@@ -48,7 +48,7 @@ useSiteSeo({
     <section v-for="hero in patch.heroes" :key="hero.heroName.en" :aria-label="hero.heroName[locale]" class="rounded-lg border border-border bg-surface p-5">
       <h2 class="font-heading text-lg font-medium">
         <NuxtLink v-if="hero.heroSlug" :to="paths.hero(hero.heroSlug)" class="flex items-center gap-3 hover:text-brand">
-          <HeroesHeroAvatar :hero-id="hero.heroSlug" :name="hero.heroName[locale]" :size="36" />
+          <HeroesHeroAvatar decorative :hero-id="hero.heroSlug" :name="hero.heroName[locale]" :size="36" />
           {{ hero.heroName[locale] }}
         </NuxtLink>
         <template v-else>{{ hero.heroName[locale] }}</template>

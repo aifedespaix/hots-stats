@@ -73,7 +73,7 @@ const columns = computed<{ key: SortKey; label: string; numeric: boolean }[]>(()
         <tr v-for="hero in sorted" :key="hero.heroId" class="border-t border-border" :class="hero.gamesPlayed === 0 ? 'opacity-60' : ''">
           <th scope="row" class="px-3 py-2 text-left font-normal">
             <NuxtLink :to="paths.hero(hero.heroId)" class="flex items-center gap-2.5 hover:text-brand">
-              <HeroesHeroAvatar :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="28" />
+              <HeroesHeroAvatar decorative :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="28" />
               <span>
                 <span class="block font-medium">{{ hero.heroName }}</span>
                 <span class="block text-xs text-muted">{{ role(hero.heroRole) }}</span>

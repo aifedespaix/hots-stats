@@ -57,7 +57,7 @@ const modeLabels = computed(() =>
         <ol v-if="data.mostPlayed.length > 0" class="mt-3 space-y-2">
           <li v-for="hero in data.mostPlayed" :key="hero.heroId">
             <NuxtLink :to="paths.hero(hero.heroId)" class="flex items-center gap-3 rounded-md p-1.5 hover:bg-background">
-              <HeroesHeroAvatar :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="32" />
+              <HeroesHeroAvatar decorative :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="32" />
               <span class="flex-1 font-medium">{{ hero.heroName }}</span>
               <span class="font-mono text-sm text-muted">{{ t.overview.ofGames(formatPercent(hero.pickRate)) }}</span>
             </NuxtLink>
@@ -71,7 +71,7 @@ const modeLabels = computed(() =>
         <ol v-if="data.bestWinrates.length > 0" class="mt-3 space-y-2">
           <li v-for="hero in data.bestWinrates" :key="hero.heroId">
             <NuxtLink :to="paths.hero(hero.heroId)" class="flex items-center gap-3 rounded-md p-1.5 hover:bg-background">
-              <HeroesHeroAvatar :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="32" />
+              <HeroesHeroAvatar decorative :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="32" />
               <span class="flex-1 font-medium">{{ hero.heroName }}</span>
               <span class="font-mono text-sm" :class="TONE_TEXT_CLASS[winrateTone(hero.winrate)]">
                 {{ formatPercent(hero.winrate) }}

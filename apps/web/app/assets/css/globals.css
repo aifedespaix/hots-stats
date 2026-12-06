@@ -88,7 +88,9 @@
 
 @font-face {
   font-family: "BW Modelica";
-  src: url("/fonts/Bw%20Modelica/otf/BwModelica-Regular.otf") format("opentype");
+  src:
+    url("/fonts/Bw%20Modelica/woff2/BwModelica-Regular.woff2") format("woff2"),
+    url("/fonts/Bw%20Modelica/otf/BwModelica-Regular.otf") format("opentype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -96,7 +98,9 @@
 
 @font-face {
   font-family: "BW Modelica";
-  src: url("/fonts/Bw%20Modelica/otf/BwModelica-Medium.otf") format("opentype");
+  src:
+    url("/fonts/Bw%20Modelica/woff2/BwModelica-Medium.woff2") format("woff2"),
+    url("/fonts/Bw%20Modelica/otf/BwModelica-Medium.otf") format("opentype");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -104,7 +108,9 @@
 
 @font-face {
   font-family: "BW Modelica";
-  src: url("/fonts/Bw%20Modelica/otf/BwModelica-Bold.otf") format("opentype");
+  src:
+    url("/fonts/Bw%20Modelica/woff2/BwModelica-Bold.woff2") format("woff2"),
+    url("/fonts/Bw%20Modelica/otf/BwModelica-Bold.otf") format("opentype");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -112,7 +118,9 @@
 
 @font-face {
   font-family: "BW Modelica";
-  src: url("/fonts/Bw%20Modelica/otf/BwModelica-ExtraBold.otf") format("opentype");
+  src:
+    url("/fonts/Bw%20Modelica/woff2/BwModelica-ExtraBold.woff2") format("woff2"),
+    url("/fonts/Bw%20Modelica/otf/BwModelica-ExtraBold.otf") format("opentype");
   font-weight: 800;
   font-style: normal;
   font-display: swap;

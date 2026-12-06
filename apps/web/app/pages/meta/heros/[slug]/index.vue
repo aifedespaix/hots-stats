@@ -178,7 +178,7 @@ useSiteSeo({
               <NuxtLink
                 v-if="row.talent?.changedIn"
                 :to="paths.patch(patchLabel(row.talent.changedIn))"
-                class="mt-1 inline-block rounded bg-brand/10 px-1.5 py-px text-[10px] text-brand hover:underline"
+                class="mt-1 inline-block rounded bg-brand/15 px-1.5 py-px text-[11px] text-foreground/90 hover:underline"
               >
                 {{ t.hero.changedIn(patchLabel(row.talent.changedIn)) }}
               </NuxtLink>
@@ -219,7 +219,7 @@ useSiteSeo({
             :to="paths.versus(heroId, entry.heroId)"
             class="flex items-center gap-3 rounded-lg border border-border bg-surface p-2.5 text-sm hover:border-brand"
           >
-            <HeroesHeroAvatar :hero-id="entry.heroId" :name="entry.heroName" :role="entry.heroRole" :size="28" />
+            <HeroesHeroAvatar decorative :hero-id="entry.heroId" :name="entry.heroName" :role="entry.heroRole" :size="28" />
             <span class="min-w-0 flex-1 truncate">{{ t.hero.against(entry.heroName) }}</span>
             <span class="font-mono text-xs" :class="entry.deltaWinrate >= 0 ? 'text-success' : 'text-danger'">
               {{ formatSignedPercent(entry.deltaWinrate) }}
@@ -253,7 +253,7 @@ useSiteSeo({
       <ul class="flex flex-wrap gap-2">
         <li v-for="other in sameRole" :key="other.heroId">
           <NuxtLink :to="paths.hero(other.heroId)" class="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3 text-sm hover:border-brand">
-            <HeroesHeroAvatar :hero-id="other.heroId" :name="other.heroName" :role="other.heroRole" :size="24" />
+            <HeroesHeroAvatar decorative :hero-id="other.heroId" :name="other.heroName" :role="other.heroRole" :size="24" />
             {{ other.heroName }}
           </NuxtLink>
         </li>

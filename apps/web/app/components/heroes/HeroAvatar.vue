@@ -9,12 +9,15 @@ const props = withDefaults(
     shape?: "circle" | "square";
     /** Colored ring by role -- reserved for higher-emphasis spots (Hero ID Card, Versus) so it doesn't add noise to dense lists. */
     ring?: boolean;
+    /** Next to the hero's name (same link or row): empty alt, so screen readers don't read the name twice. */
+    decorative?: boolean;
   }>(),
   {
     role: null,
     size: 28,
     shape: "circle",
     ring: false,
+    decorative: false,
   },
 );
 
@@ -34,7 +37,7 @@ const shapeClass = computed(() => (props.shape === "circle" ? "rounded-full" : "
   <img
     v-if="!broken"
     :src="src"
-    :alt="name"
+    :alt="decorative ? '' : name"
     loading="lazy"
     decoding="async"
     :width="size"

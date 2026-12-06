@@ -72,7 +72,7 @@ useSiteSeo({
               <td class="px-3 py-2 font-mono text-muted">{{ index + 1 }}</td>
               <th scope="row" class="px-3 py-2 text-left font-normal">
                 <NuxtLink :to="paths.hero(hero.heroId)" class="flex items-center gap-2.5 hover:text-brand">
-                  <HeroesHeroAvatar :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="28" />
+                  <HeroesHeroAvatar decorative :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="28" />
                   <span class="font-medium">{{ hero.heroName }}</span>
                 </NuxtLink>
               </th>

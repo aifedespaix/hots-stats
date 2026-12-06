@@ -49,7 +49,7 @@ function isActive(to: string) {
   <div class="flex min-h-screen flex-col bg-background text-foreground font-body">
     <header class="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <NuxtLink :to="paths.home ?? paths.meta" class="flex shrink-0 items-center gap-2.5">
+        <NuxtLink :to="paths.home ?? paths.meta" class="flex shrink-0 items-center gap-2.5" aria-label="HotS Analytics">
           <img src="/favicon.svg" alt="" width="32" height="32" class="h-8 w-8">
           <span class="hidden font-heading text-lg font-semibold tracking-tight sm:inline">HotS Analytics</span>
         </NuxtLink>
@@ -61,7 +61,7 @@ function isActive(to: string) {
             :to="item.to"
             :aria-current="isActive(item.to) ? 'page' : undefined"
             class="rounded-md px-2.5 py-1.5 transition-colors"
-            :class="isActive(item.to) ? 'bg-brand/15 text-brand' : 'text-muted hover:text-foreground'"
+            :class="isActive(item.to) ? 'bg-brand/20 font-medium text-foreground' : 'text-muted hover:text-foreground'"
           >
             {{ item.label }}
           </NuxtLink>
@@ -72,11 +72,10 @@ function isActive(to: string) {
             :to="switchTo"
             :hreflang="otherLocale"
             :lang="otherLocale"
-            :aria-label="t.lang.switchLabel"
             :title="t.lang.switchLabel"
             class="rounded-md border border-border px-2 py-1 text-xs font-semibold uppercase text-muted transition-colors hover:text-foreground"
           >
-            {{ otherLocale }}
+            {{ otherLocale }}<span class="sr-only"> - {{ t.lang.switchLabel }}</span>
           </NuxtLink>
           <div class="hidden sm:block">
             <UiThemeSwitcher />

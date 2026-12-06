@@ -74,7 +74,7 @@ useSiteSeo({
         <li v-for="(hero, index) in best" :key="hero.heroId">
           <NuxtLink :to="paths.hero(hero.heroId)" class="flex items-center gap-3 rounded-lg border border-border bg-surface p-4 hover:border-brand">
             <span class="font-mono text-lg text-muted">{{ index + 1 }}</span>
-            <HeroesHeroAvatar :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="40" />
+            <HeroesHeroAvatar decorative :hero-id="hero.heroId" :name="hero.heroName" :role="hero.heroRole" :size="40" />
             <span class="min-w-0">
               <span class="block truncate font-medium">{{ hero.heroName }}</span>
               <span class="block text-xs text-muted">
