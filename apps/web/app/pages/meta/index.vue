@@ -101,7 +101,7 @@ const modeLabels = computed(() =>
       </ul>
     </section>
 
-    <section aria-labelledby="explore-title" class="grid gap-4 sm:grid-cols-2">
+    <section aria-labelledby="explore-title" class="grid gap-4 sm:grid-cols-3">
       <h2 id="explore-title" class="sr-only">Explorer</h2>
       <NuxtLink :to="publicPaths.heroes" class="rounded-lg border border-border bg-surface p-5 transition-colors hover:border-brand">
         <p class="font-heading text-lg font-medium">Tier list des héros</p>
@@ -110,6 +110,10 @@ const modeLabels = computed(() =>
       <NuxtLink :to="publicPaths.maps" class="rounded-lg border border-border bg-surface p-5 transition-colors hover:border-brand">
         <p class="font-heading text-lg font-medium">Héros par carte</p>
         <p class="mt-1 text-sm text-muted">Les héros qui gagnent le plus sur chaque champ de bataille en partie classée.</p>
+      </NuxtLink>
+      <NuxtLink :to="publicPaths.patches" class="rounded-lg border border-border bg-surface p-5 transition-colors hover:border-brand">
+        <p class="font-heading text-lg font-medium">Talents modifiés par patch</p>
+        <p class="mt-1 text-sm text-muted">Ce qui a changé à chaque mise à jour, héros par héros, avec les descriptions en français.</p>
       </NuxtLink>
     </section>
 

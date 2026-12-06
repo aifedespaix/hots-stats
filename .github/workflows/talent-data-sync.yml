@@ -49,7 +49,7 @@ jobs:
         env:
           VERSION: ${{ steps.sync.outputs.version }}
         run: |
-          git add apps/web/app/data apps/web/public/data/talents apps/web/public/images/talents
+          git add apps/web/app/data apps/web/public/data/talents apps/web/public/data/talent-changes.json apps/web/public/images/talents
           if git diff --cached --quiet; then
             echo "No change to commit."
             exit 0

@@ -1,5 +1,6 @@
 import type { PublicSitemapResponse } from "@hots-stats/shared-types";
 import { PUBLIC_ROLE_PAGES } from "~/utils/publicRoles";
+import type { TalentChangesFile } from "~/utils/talentChanges";
 import { type SitemapEntry, publicPaths, sitemapXml } from "~/utils/seo";
 
 /**
@@ -17,6 +18,14 @@ export default defineEventHandler(async (event) => {
     data = await $fetch<PublicSitemapResponse>("/public/meta/sitemap", { baseURL: config.public.apiBase as string });
   } catch {
     // API down: still serve the static part rather than a 500 crawlers would cache.
+  }
+
+  let patches: string[] = [];
+  try {
+    const changes = await $fetch<TalentChangesFile>("/data/talent-changes.json");
+    patches = changes.patches.map((p) => p.patch);
+  } catch {
+    // Static file missing: no patch pages listed.
   }
 
   const last = data?.lastMatchAt ?? null;
@@ -44,6 +53,8 @@ export default defineEventHandler(async (event) => {
       changefreq: "weekly" as const,
       priority: 0.5,
     })),
+    { path: publicPaths.patches, changefreq: "weekly" as const, priority: 0.6 },
+    ...patches.map((patch) => ({ path: publicPaths.patch(patch), changefreq: "monthly" as const, priority: 0.5 })),
     // Unplayed maps are noindex (thin page): not listed.
     ...(data?.maps ?? [])
       .filter((map) => map.lastPlayedAt !== null)

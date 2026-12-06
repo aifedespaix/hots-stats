@@ -2,6 +2,7 @@ import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/prom
 import { existsSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { writeTalentChanges } from "./build-talent-changes";
 import {
   applyJsonPatch,
   buildOfVersion,
@@ -443,6 +444,9 @@ async function main() {
   index.fr = sortKeys(index.fr);
   await writeFile(INDEX_PATH, `${JSON.stringify(index)}\n`);
   await writeFile(CATALOG_PATH, `${JSON.stringify(sortKeys(catalog))}\n`);
+
+  const patchCount = await writeTalentChanges();
+  console.log(`public/data/talent-changes.json: ${patchCount} patches.`);
 
   const changed = [...changedIn.values()].filter(Boolean).length;
   await writeOutput({ updated: "true", version: latest.version });

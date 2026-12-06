@@ -140,5 +140,7 @@ export const publicPaths = {
   versus: (heroId: string, opponentId: string) => `/meta/heros/${heroId}/contre/${opponentId}`,
   role: (slug: string) => `/meta/roles/${slug}`,
   maps: "/meta/cartes",
+  patches: "/meta/patchs",
+  patch: (patch: string) => `/meta/patchs/${patch}`,
   map: (mapId: string) => `/meta/cartes/${mapId}`,
 } as const;

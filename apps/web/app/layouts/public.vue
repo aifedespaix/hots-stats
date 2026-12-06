@@ -72,6 +72,7 @@ function isActive(to: string) {
             <li><NuxtLink :to="publicPaths.meta" class="hover:text-foreground">Méta de la communauté</NuxtLink></li>
             <li><NuxtLink :to="publicPaths.heroes" class="hover:text-foreground">Tier list et stats des héros</NuxtLink></li>
             <li><NuxtLink :to="publicPaths.maps" class="hover:text-foreground">Meilleurs héros par carte</NuxtLink></li>
+            <li><NuxtLink :to="publicPaths.patches" class="hover:text-foreground">Talents modifiés par patch</NuxtLink></li>
             <li v-for="rolePage in PUBLIC_ROLE_PAGES" :key="rolePage.slug">
               <NuxtLink :to="publicPaths.role(rolePage.slug)" class="hover:text-foreground">Meilleurs {{ rolePage.plural }}</NuxtLink>
             </li>
