@@ -45,7 +45,7 @@ function isActive(to: string) {
           <div class="hidden sm:block">
             <UiThemeSwitcher />
           </div>
-          <UButton v-if="authData?.user" to="/" color="primary" size="sm" icon="i-heroicons-squares-2x2">
+          <UButton v-if="authData?.user" to="/dashboard" color="primary" size="sm" icon="i-heroicons-squares-2x2">
             <span class="hidden sm:inline">Mon dashboard</span>
           </UButton>
           <UButton v-else to="/login" color="primary" size="sm">Se connecter</UButton>

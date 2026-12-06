@@ -8,7 +8,13 @@ HotS Analytics: a Heroes of the Storm stats-tracking app. A Windows daemon (Pyth
 `.StormReplay` files and POSTs the extracted stats to an API (Hono/Bun); a Nuxt frontend renders
 them. Monorepo managed with Bun workspaces.
 
-- **`apps/web`** — Nuxt 3 (SSR) + Nuxt UI, Pinia, Chart.js.
+- **`apps/web`** — Nuxt (SSR) + Nuxt UI, Pinia, Chart.js. `/` is the public **landing page**, prerendered
+  at build time (SSG: `routeRules` + `nitro.prerender` in `nuxt.config.ts`, `crawlLinks: false`, so nothing
+  session-dependent is ever rendered at build); it must not read the session during render -- a signed-in
+  visitor is sent to `/dashboard` client-side after hydration. The dashboard lives at `/dashboard`; every other
+  route is server-rendered, behind the `auth` middleware except the public pages (`/meta/*`, `/u/:handle`,
+  see "Public pages & SEO"). Landing data (the hero timeline) is a static trim of a
+  real replay in `app/data/landing-match.ts`; its screenshots are `public/screens/*.webp`.
 - **`apps/api`** — Hono on Bun; session-cookie auth for the web app, Personal Access Token
   (Bearer) auth for the daemon.
 - **`packages/db`** — Drizzle ORM schema/client for PostgreSQL (`packages/db/src/schema/`).
@@ -259,8 +265,7 @@ paste build codes), the hero page's full talent tree and `/analysis`.
 ## Public pages & SEO
 
 Anonymous visitors get a public, indexable site (`docs/seo.md` has the audit and the rationale):
-`/` renders `HomeLanding` (public layout) when signed out and `HomeDashboard` when signed in
-(`pages/index.vue`, `layout: false`); the `/meta` section (`/meta`, `/meta/heros[/:slug]`,
+the prerendered landing (`/`, see above) links into the `/meta` section, which (`/meta`, `/meta/heros[/:slug]`,
 `/meta/cartes[/:mapId]`, layout `public`) reads `GET /public/meta/*` (`routes/public.ts`,
 `services/public-meta.service.ts`) through `usePublicApi` (no cookie, no header mode/account filter).
 Those endpoints return **aggregates only** -- never a BattleTag, user or match id (`routes/public.test.ts`

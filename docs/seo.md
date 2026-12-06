@@ -20,7 +20,7 @@
 
 | URL | Contenu | Indexée |
 |---|---|---|
-| `/` (anonyme) | Landing : proposition de valeur, chiffres de la communauté en direct, héros du moment, liens vers toutes les cartes, FAQ, CTA inscription. Connecté : le dashboard, comme avant. | oui |
+| `/` | Landing pré-rendue (SSG) ; section « Jette un œil à la méta, sans compte » et liens de pied de page vers `/meta`. Le dashboard est sur `/dashboard`. | oui |
 | `/meta` | Vue d'ensemble : parties, joueurs, héros joués, durée moyenne, héros les plus joués, meilleurs winrates (Wilson, min. 20 parties), répartition par mode. | oui |
 | `/meta/heros` | Tier list : winrate, popularité (% des parties), KDA, participation aux kills, tri/recherche/filtre rôle. | oui |
 | `/meta/heros/:slug` | Fiche héros : stats, build le plus joué (+ code de build), **arbre de talents avec descriptions FR rendues côté serveur**, matchups, winrate par carte, héros du même rôle (maillage interne). | oui (même à 0 partie : les talents suffisent) |

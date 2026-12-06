@@ -11,7 +11,7 @@ const { data: authData } = await useAuthUser();
     <h2 class="font-heading text-lg font-semibold">{{ title }}</h2>
     <p class="mt-1.5 max-w-2xl text-sm text-muted">{{ text }}</p>
     <div class="mt-4 flex flex-wrap gap-2">
-      <UButton v-if="authData?.user" to="/" color="primary" icon="i-heroicons-squares-2x2">Ouvrir mon dashboard</UButton>
+      <UButton v-if="authData?.user" to="/dashboard" color="primary" icon="i-heroicons-squares-2x2">Ouvrir mon dashboard</UButton>
       <UButton v-else to="/login" color="primary" icon="i-heroicons-arrow-right-on-rectangle">Créer mon compte gratuitement</UButton>
     </div>
   </aside>

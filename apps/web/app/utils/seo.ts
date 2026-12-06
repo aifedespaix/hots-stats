@@ -70,6 +70,7 @@ export function websiteJsonLd(siteUrl: string, description: string) {
 export const PRIVATE_PATH_PREFIXES = [
   "/admin",
   "/analysis",
+  "/dashboard",
   "/daemon",
   "/draft",
   "/face-a-face",

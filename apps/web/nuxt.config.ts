@@ -4,6 +4,16 @@ export default defineNuxtConfig({
   modules: ["@nuxt/ui", "@nuxt/fonts", "@pinia/nuxt"],
   css: ["~/assets/css/globals.css"],
   ssr: true,
+  // The public landing page is generated at build time (SSG, for SEO and speed). Every
+  // other route stays server-rendered: they depend on the visitor's session cookie.
+  routeRules: {
+    "/": { prerender: true },
+  },
+  nitro: {
+    // Only "/" is prerendered. Crawling its links would also prerender /login and friends,
+    // whose SSR reads the session from the API at build time.
+    prerender: { crawlLinks: false, routes: ["/"] },
+  },
   // Type safety is enforced by the separate `bun run typecheck` (nuxt typecheck)
   // command, not in-process here: `typeCheck: true` spawns vue-tsc as a live
   // build-time checker, which is memory-hungry enough to abort the build on

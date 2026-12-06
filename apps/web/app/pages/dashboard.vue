@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// The signed-in home page (pages/index.vue renders HomeLanding instead for
-// anonymous visitors and crawlers).
 import type { DriversResponse, SessionRecapResponse, TrendResponse } from "@hots-stats/shared-types";
 import type { MatchListResponse, StatsSummary } from "~/types/matches";
 import type { NavCardColor } from "~/components/ui/NavCard.vue";
 import { selectWorkAxes } from "~/composables/useProgression";
 import { formatDriverMetric } from "~/utils/driverDisplay";
 import { useSessionRecap } from "~/composables/useSessionRecap";
+
+definePageMeta({ middleware: "auth" });
 
 useSeoMeta({
   title: "Dashboard",
